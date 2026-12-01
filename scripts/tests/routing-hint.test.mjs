@@ -22,7 +22,7 @@ function run(stdin, env = {}) {
 
 test("a high-confidence prompt yields exactly one identifier-only line; the rest yield nothing", () => {
   const hit = decide(prompt("yayına al: sürüm çıkar, etiket oluştur ve GitHub release yap"), index, null);
-  assert.match(hit.line, /^AgentChef route \d+\.\d+\.\d+: release-or-publish \(high\) \| load skill: shipping-and-launch \| verifier: release_verifier \(required\) \| agents: release_verifier, test_verifier \| auto-spawn cap: 2$/);
+  assert.match(hit.line, /^AgentChef route \d+\.\d+\.\d+: release-or-publish \(high\) \| load skill: shipping-and-launch \| verifier: release_verifier \(required\) \| agents: release_verifier, test_verifier | general-purpose: last resort | auto-spawn cap: 2$\| auto-spawn cap: 2$/);
   assert.ok(hit.line.length <= 300);
   assert.equal(decide(prompt("devam"), index, null).skipped, "short");
   assert.equal(decide(prompt("/agentchef:fetch"), index, null).skipped, "synthetic");

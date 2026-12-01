@@ -25,6 +25,7 @@
 
 - Classify non-trivial work against installed agents, skills, MCPs, and profile/config flags, then use the narrowest useful route.
 - Use `$adaptive-agent-routing` when routing details, aliases, specialist ownership, or surface placement materially affect the task.
+- Delegate to the cataloged specialist for the work type: a bug or regression to `root_cause_debugger`, performance to `performance_auditor`, rendered UI to `frontend_verifier`, checks and tests to `test_verifier`, a diff to `code_reviewer`, a release to `release_verifier`, security to `security_auditor`. A generic agent (`general-purpose`) is the last resort: use it only when no specialist fits, and state the reason in one line of its brief.
 - Agent role selection is automatic when delegation is useful; keep the session's own model and profile, let delegated roles run on the catalog worker model with inherited reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
 - Treat `agents.max_threads = 10` (alias of `agents.max_concurrent_threads_per_session`) as a capacity ceiling, not a target. Size the workers per task to the work and to the live capacity recommendation (`beyin kapasite`, or free RAM at 1.5 GB per worker), never above 8; a request above the recommendation is refused with the measured reason (a coordinator is not counted).
 - "Takım koşusu" (team run) means `beyin takim`, the AgentChef team run with Codex workers and the `baslat`/`birlestir` gates.

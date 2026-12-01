@@ -127,7 +127,7 @@ test("confidence is judged against the whole ranking, not the shown slice", () =
 
 test("the hint line is built only from catalog identifiers", () => {
   const line = formatRoutingHint({ id: "security-sensitive", confidence: "high", autoSkill: "security-best-practices", autoSkillMode: "suggest", verifier: "security_auditor", autoVerify: true, agents: ["security_auditor", "code_reviewer", "extra_agent"] }, { version: "1.3.4", cap: 2 });
-  assert.equal(line, "AgentChef route 1.3.4: security-sensitive (high) | suggest skill: security-best-practices | verifier: security_auditor (required) | agents: security_auditor, code_reviewer | auto-spawn cap: 2");
+  assert.equal(line, "AgentChef route 1.3.4: security-sensitive (high) | suggest skill: security-best-practices | verifier: security_auditor (required) | agents: security_auditor, code_reviewer | general-purpose: last resort | auto-spawn cap: 2");
   assert.ok(line.length <= 300);
   assert.throws(() => formatRoutingHint({ id: "ok; rm -rf", confidence: "high", agents: [] }, { version: "1.3.4", cap: 2 }), /identifier/);
   assert.throws(() => formatRoutingHint({ id: "code-review", confidence: "high", agents: ["x y"] }, { version: "1.3.4", cap: 2 }), /identifier/);
