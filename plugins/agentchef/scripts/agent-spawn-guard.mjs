@@ -61,20 +61,6 @@ export function decide(input) {
   return `${PLUGIN}:${caller} may spawn only ${[...policy.allowed].join(", ")} (use the full ${PLUGIN}: name); "${requested || "(none)"}" is outside its workers. Escalate other domains to the parent session.`;
 }
 
-// The main session is never blocked, but general-purpose is the last resort:
-// when it asks for one (or names no type, which means general-purpose) without
-// a stated reason, it gets a reminder naming the specialist for the work type.
-const SPECIALISTS = "bug/regression -> agentchef:root-cause-debugger, performance -> agentchef:performance-auditor, UI -> agentchef:frontend-verifier, tests/checks -> agentchef:test-verifier, review -> agentchef:code-reviewer, release -> agentchef:release-verifier, security -> agentchef:security-auditor, docs/API facts -> agentchef:docs-researcher, code map -> agentchef:code-mapper";
-const REASON = /\b(?:reason|gerek(?:ç|c)e)\s*:/i;
-export function advise(input) {
-  if (!["Agent", "Task"].includes(input?.tool_name) || input.agent_type) return null;
-  const requested = String(input.tool_input?.subagent_type || "").trim().toLowerCase();
-  if (requested && requested !== "general-purpose") return null;
-  const text = `${input.tool_input?.description || ""}\n${input.tool_input?.prompt || ""}`;
-  if (REASON.test(text)) return null;
-  return `AgentChef routing: general-purpose is the last resort. Prefer the specialist for the work type (${SPECIALISTS}). If no specialist fits, keep general-purpose and add a one-line "Reason:" to the prompt.`;
-}
-
 function main() {
   let raw = "";
   try {
@@ -89,12 +75,7 @@ function main() {
     return;
   }
   const reason = decide(input);
-  if (!reason) {
-    const advice = advise(input);
-    // Advice never blocks: it is added to the model's context and the call proceeds.
-    if (advice) process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: advice } })}\n`);
-    return;
-  }
+  if (!reason) return;
   // Exit code 2 blocks the tool call and shows stderr to the caller.
   process.stderr.write(`${reason}\n`);
   process.exitCode = 2;
