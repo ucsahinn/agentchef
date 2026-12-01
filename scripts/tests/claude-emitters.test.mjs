@@ -202,6 +202,14 @@ test("the Agent spawn guard keeps coordinators to their workers and workers from
   const { decide } = await import(new URL("../../plugins/agentchef/scripts/agent-spawn-guard.mjs", import.meta.url));
   const call = (caller, target) => decide({ tool_name: "Agent", agent_type: caller, tool_input: { subagent_type: target } });
   assert.equal(decide({ tool_name: "Agent", tool_input: { subagent_type: "general-purpose" } }), null, "main session is never blocked");
+  const { advise } = await import(new URL("../../plugins/agentchef/scripts/agent-spawn-guard.mjs", import.meta.url));
+  const main = (type, prompt) => advise({ tool_name: "Agent", tool_input: { subagent_type: type, description: "task", prompt } });
+  assert.match(main("general-purpose", "fix the crash"), /last resort.*agentchef:root-cause-debugger.*Reason:/, "general-purpose without a reason gets the specialist list");
+  assert.match(main(undefined, "fix the crash"), /last resort/, "no type means general-purpose");
+  assert.equal(main("general-purpose", "Reason: no specialist covers spreadsheet export"), null, "a stated reason silences the advice");
+  assert.equal(main("general-purpose", "Gerekçe: uzman yok"), null, "the Turkish reason label counts");
+  assert.equal(main("agentchef:root-cause-debugger", "fix the crash"), null, "a specialist gets no advice");
+  assert.equal(advise({ tool_name: "Agent", agent_type: "Explore", tool_input: { subagent_type: "general-purpose" } }), null, "only the main session is advised");
   assert.equal(call("Explore", "general-purpose"), null, "a user's own agent is not ours to police");
   assert.equal(call("agentchef:qa-coordinator", "agentchef:test-verifier"), null);
   assert.match(call("agentchef:qa-coordinator", "test-verifier"), /use the full agentchef: name/, "a bare name resolves to a user agent first");

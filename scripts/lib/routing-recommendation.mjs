@@ -101,7 +101,8 @@ export function formatRoutingHint(entry, { version, cap }) {
     parts.push(`verifier: ${identifier(entry.verifier, "verifier")} (${entry.autoVerify === true ? "required" : "suggested"})`);
   }
   const agents = (entry.agents || []).slice(0, cap).map((agent) => identifier(agent, "agent"));
-  if (agents.length) parts.push(`agents: ${agents.join(", ")}`);
+  // Named specialists come first; general-purpose needs a stated reason.
+  if (agents.length) parts.push(`agents: ${agents.join(", ")}`, "general-purpose: last resort");
   parts.push(`auto-spawn cap: ${cap}`);
   const line = parts.join(" | ");
   if (line.length > ROUTING_HINT_MAX_LENGTH || /[\u0000-\u001f\u007f]/.test(line)) throw new Error("hint line out of bounds.");
