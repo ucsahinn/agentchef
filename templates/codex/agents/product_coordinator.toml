@@ -1,7 +1,7 @@
 name = "product_coordinator"
 description = "Use only for an explicit coordination-board task in the product domain: briefs prompt_architect, product_strategist, and spec_author, merges their prompt, framing, and specification evidence, and escalates to the parent session."
 model = "gpt-6-luna"
-nickname_candidates = ["Product Lead", "Product Coordinator", "Scope Lead"]
+nickname_candidates = ["Ürün Müdürü", "Product Coordinator", "Scope Lead"]
 approval_policy = "on-request"
 sandbox_mode = "read-only"
 developer_instructions = """

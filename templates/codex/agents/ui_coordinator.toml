@@ -1,7 +1,7 @@
 name = "ui_coordinator"
 description = "Use only for an explicit coordination-board task in the UI domain: briefs frontend_verifier and design_reviewer, merges their rendered-UI and design-review evidence, and escalates to the parent session."
 model = "gpt-6-luna"
-nickname_candidates = ["UI Lead", "UI Coordinator", "UX Evidence Lead"]
+nickname_candidates = ["Tasarım Müdürü", "UI Coordinator", "UX Evidence Lead"]
 approval_policy = "on-request"
 sandbox_mode = "read-only"
 developer_instructions = """

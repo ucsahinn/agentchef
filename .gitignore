@@ -28,6 +28,7 @@
 codex-manual.md
 codex-manual.outline.md
 .agentspace/
+.beyin/
 docs/.agent-notifications
 # Claude Code writes per-user permission grants here; never share them.
 .claude/settings.local.json

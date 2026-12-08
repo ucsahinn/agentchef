@@ -684,6 +684,7 @@ function validatePortabilityContracts() {
     ".next",
     ".serena",
     ".agentspace",
+    ".beyin",
     "agent-results",
     "build",
     "coverage",

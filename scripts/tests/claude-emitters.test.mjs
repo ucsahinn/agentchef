@@ -198,10 +198,20 @@ test("every role runs on the catalog worker model; the orchestrating session kee
   }
 });
 
-test("the Agent spawn guard keeps coordinators to their workers and workers from spawning", async () => {
+test("the Agent spawn guard requires a specialist for main-session general-purpose calls", async () => {
   const { decide } = await import(new URL("../../plugins/agentchef/scripts/agent-spawn-guard.mjs", import.meta.url));
   const call = (caller, target) => decide({ tool_name: "Agent", agent_type: caller, tool_input: { subagent_type: target } });
-  assert.equal(decide({ tool_name: "Agent", tool_input: { subagent_type: "general-purpose" } }), null, "main session is never blocked");
+  const mainCall = (target, prompt = "review this code", dependencies) => decide({ tool_name: "Agent", tool_input: { subagent_type: target, prompt } }, dependencies);
+  const deniedMain = mainCall("general-purpose");
+  assert.match(deniedMain, /agentchef:.*genel-gerekce:/);
+  assert.ok((deniedMain.match(/agentchef:[a-z0-9-]+/g) || []).length >= 3, "the denial names at least three specialists");
+  assert.match(mainCall(undefined), /agentchef:/);
+  assert.match(mainCall("", "deploy and publish the release"), /agentchef:release-verifier/);
+  assert.equal(mainCall("general-purpose", "genel-gerekce: no specialist covers this niche task\nDo the task"), null);
+  assert.equal(mainCall("agentchef:code-mapper"), null);
+  assert.equal(mainCall("Explore"), null);
+  assert.match(mainCall("general-purpose", "genel-gerekce: \nempty reason"), /genel-gerekce:/);
+  assert.equal(mainCall("general-purpose", "task", { recommendProfiles() { throw new Error("broken matcher"); } }), null);
   assert.equal(call("Explore", "general-purpose"), null, "a user's own agent is not ours to police");
   assert.equal(call("agentchef:qa-coordinator", "agentchef:test-verifier"), null);
   assert.match(call("agentchef:qa-coordinator", "test-verifier"), /use the full agentchef: name/, "a bare name resolves to a user agent first");

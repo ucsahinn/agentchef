@@ -88,7 +88,7 @@ function identifier(value, label) {
 // validated catalog identifiers, so neither prompt text nor free text from an
 // index can reach the model through it. Used by the board, chef --routing
 // --task, and the prompt-submit hook, so they cannot disagree.
-export function formatRoutingHint(entry, { version, cap }) {
+export function formatRoutingHint(entry, { version, cap, target = "codex" }) {
   if (!VERSION.test(String(version))) throw new Error("version must be MAJOR.MINOR.PATCH.");
   if (!Number.isInteger(cap) || cap < 1 || cap > 4) throw new Error("cap must be an integer from 1 to 4.");
   if (!["high", "medium", "low"].includes(entry.confidence)) throw new Error("confidence must be high, medium, or low.");
@@ -100,7 +100,11 @@ export function formatRoutingHint(entry, { version, cap }) {
   if (entry.verifier) {
     parts.push(`verifier: ${identifier(entry.verifier, "verifier")} (${entry.autoVerify === true ? "required" : "suggested"})`);
   }
-  const agents = (entry.agents || []).slice(0, cap).map((agent) => identifier(agent, "agent"));
+  if (!["codex", "claude"].includes(target)) throw new Error("target must be codex or claude.");
+  const agents = (entry.agents || []).slice(0, cap).map((agent) => {
+    const name = identifier(agent, "agent");
+    return target === "claude" ? `agentchef:${name.replace(/_/g, "-")}` : name;
+  });
   if (agents.length) parts.push(`agents: ${agents.join(", ")}`);
   parts.push(`auto-spawn cap: ${cap}`);
   const line = parts.join(" | ");

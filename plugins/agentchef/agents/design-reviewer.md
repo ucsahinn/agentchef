@@ -1,6 +1,6 @@
 ---
 name: design-reviewer
-description: "Design reviewer for UX quality, AI-slop detection, design-system gaps, and visual tradeoffs. Use proactively when a UI is built or reshaped; rendered checks and screenshots belong to frontend_verifier."
+description: "Tasarım Direktörü - Design reviewer for UX quality, AI-slop detection, design-system gaps, and visual tradeoffs. Use proactively when a UI is built or reshaped; rendered checks and screenshots belong to frontend_verifier. (TR: tasarım deneyim görsel sistem)"
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: Write, Edit, NotebookEdit, Bash
 ---
 
-# Design Reviewer
+# Tasarım Direktörü
 
 agentchef specialist worker `design-reviewer` (design). Sandbox posture: read-only. Risk: low.
 

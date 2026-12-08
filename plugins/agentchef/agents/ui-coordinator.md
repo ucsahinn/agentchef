@@ -1,6 +1,6 @@
 ---
 name: ui-coordinator
-description: "Use only for an explicit coordination-board task in the UI domain: briefs frontend_verifier and design_reviewer, merges their rendered-UI and design-review evidence, and escalates to the parent session."
+description: "Tasarım Müdürü - Use only for an explicit coordination-board task in the UI domain: briefs frontend_verifier and design_reviewer, merges their rendered-UI and design-review evidence, and escalates to the parent session. (TR: arayüz tasarım kullanılabilirlik görsel)"
 tools: Read, Grep, Glob, Agent(agentchef:frontend-verifier, agentchef:design-reviewer)
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: Write, Edit, NotebookEdit, Bash
 ---
 
-# UI Lead
+# Tasarım Müdürü
 
 agentchef coordinator `ui-coordinator` for the ui domain.
 

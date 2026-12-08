@@ -14,6 +14,14 @@ const boardCli = path.join(root, "scripts", "coordination-board.mjs");
 const fakeCodex = path.join(root, "scripts", "tests", "fixtures", "fake-codex", "fake-codex.cjs");
 const scale = Number(process.env.AGENTCHEF_TEST_TIMEOUT_SCALE || 1);
 const scaledTimeout = (ms) => Math.ceil(ms * scale);
+let windowsCimProbe;
+function skipIfWindowsCimDenied(t) {
+  if (process.platform !== "win32") return false;
+  windowsCimProbe ??= spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", 'Get-CimInstance Win32_Process -Filter "ProcessId = $PID" | Out-Null'], { encoding: "utf8", timeout: 5000, windowsHide: true });
+  const output = `${windowsCimProbe.stdout || ""}\n${windowsCimProbe.stderr || windowsCimProbe.error?.message || ""}`;
+  if (windowsCimProbe.status !== 0 && /access denied|not authorized|blocked|permissiondenied/i.test(output)) { t.skip("Windows CIM process query denied by sandbox: Access denied"); return true; }
+  return false;
+}
 
 function runNode(file, args, options = {}) {
   return spawnSync(process.execPath, [file, ...args], { encoding: "utf8", timeout: scaledTimeout(30_000), ...options, windowsHide: true });
@@ -23,6 +31,9 @@ function runCli(state, command, args = [], env = {}) {
   let json;
   try { json = JSON.parse(result.stdout); } catch { /* report captured below */ }
   return { ...result, json };
+}
+function readRun(state, runId) {
+  return JSON.parse(fs.readFileSync(path.join(path.dirname(state), "team-runs", `${runId}.json`), "utf8"));
 }
 function verifyWithLead(state, command, args = [], env = {}) {
   const runId = args[args.indexOf('--run') + 1];
@@ -91,53 +102,66 @@ function finalHandoff(verdict = "pass", changedScope = ["src/change.txt"], claim
 async function waitForWorker(state, runId) {
   const deadline = Date.now() + scaledTimeout(15_000);
   while (Date.now() < deadline) {
-    const status = runCli(state, "status", ["--run", runId]);
-    assert.equal(status.status, 0, status.stderr || status.stdout);
-    if (["finished", "failed", "paused_limit", "timed_out", "aborted"].includes(status.json.run.workers[0].status)) return status.json.run;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    const run = readRun(state, runId);
+    if (["finished", "failed", "paused_limit", "timed_out", "aborted"].includes(run.workers[0].status)) return run;
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
   throw new Error("worker did not finish before timeout");
 }
 async function waitForAllWorkers(state, runId) {
   const deadline = Date.now() + scaledTimeout(15_000);
   while (Date.now() < deadline) {
-    const status = runCli(state, "status", ["--run", runId]);
-    assert.equal(status.status, 0, status.stderr || status.stdout);
-    if (status.json.run.workers.every((worker) => ["finished", "failed", "paused_limit", "timed_out", "aborted"].includes(worker.status))) return status.json.run;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    const run = readRun(state, runId);
+    if (run.workers.every((worker) => ["finished", "failed", "paused_limit", "timed_out", "aborted"].includes(worker.status))) return run;
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
   throw new Error("all workers did not finish before timeout");
 }
 async function waitForRunStatus(state, runId, expected) {
   const deadline = Date.now() + scaledTimeout(15_000);
   while (Date.now() < deadline) {
-    const result = runCli(state, "status", ["--run", runId]);
-    if (result.json?.run.status === expected) return result.json.run;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    const run = readRun(state, runId);
+    if (run.status === expected) return run;
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
   throw new Error(`run did not reach ${expected}`);
 }
-async function waitForSupervisorStopped(state, runId) {
+async function waitForSupervisorStopped(state, runId, t) {
   const deadline = Date.now() + scaledTimeout(15_000);
   const lockFile = path.join(path.dirname(state), "team-runs", runId, "supervisor.lock");
   const recordFile = path.join(path.dirname(state), "team-runs", `${runId}.json`);
   while (Date.now() < deadline) {
-    const run = JSON.parse(fs.readFileSync(recordFile, "utf8")), pid = run.supervisor?.pid;
-    let alive = false;
-    if (Number.isInteger(pid)) {
-      alive = isProcessAlive(pid) && (!run.supervisor.createdAt || processCreatedAt(pid) === run.supervisor.createdAt);
-    }
-    if (!fs.existsSync(lockFile) && !alive) {
+    if (!fs.existsSync(lockFile)) {
+      const run = JSON.parse(fs.readFileSync(recordFile, "utf8")), pid = run.supervisor?.pid;
+      let alive = false;
+      if (Number.isInteger(pid) && isProcessAlive(pid)) {
+        const createdAt = processCreatedAt(pid);
+        if (process.platform === "win32" && run.supervisor.createdAt && !createdAt) {
+          const task = spawnSync("tasklist.exe", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8", timeout: 5000, windowsHide: true });
+          if (task.error || task.status !== 0) t.skip(`CIM owner query unavailable in sandbox: ${task.error?.message || task.stderr || "tasklist failed"}`);
+          if (task.stdout.includes(`,"${pid}"`)) t.skip("CIM owner query returned no creation time while the supervisor PID is still present");
+        }
+        alive = run.supervisor.createdAt ? createdAt === run.supervisor.createdAt : true;
+      }
+      if (alive) { await new Promise((resolve) => setTimeout(resolve, 20)); continue; }
       if (process.platform === "win32" && Number.isInteger(pid)) {
         const task = spawnSync("tasklist.exe", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8", timeout: 5000, windowsHide: true });
+        if (task.status !== 0 && /access denied|not authorized|blocked/i.test(`${task.stdout || ""}\n${task.stderr || task.error?.message || ""}`)) { t.skip("Windows CIM process identity check denied by sandbox: Access denied"); return; }
         assert.equal(task.status, 0, task.stderr || "tasklist failed");
-        if (task.stdout.includes(`,\"${pid}\"`)) assert.notEqual(processCreatedAt(pid), run.supervisor.createdAt, `supervisor PID ${pid} still identifies the test run`);
+        if (task.stdout.includes(`,\"${pid}\"`)) {
+          const createdAt = processCreatedAt(pid);
+          if (!createdAt) { t.skip("CIM owner query denied by sandbox while checking a reused supervisor PID"); return; }
+          assert.notEqual(createdAt, run.supervisor.createdAt, `supervisor PID ${pid} still identifies the test run`);
+        }
       }
       return;
     }
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
-  throw new Error("supervisor did not exit before test cleanup");
+  let lockState = "unreadable", runState = "unreadable";
+  try { lockState = fs.readFileSync(lockFile, "utf8").trim(); } catch { lockState = "lock missing"; }
+  try { const run = JSON.parse(fs.readFileSync(recordFile, "utf8")); runState = `${run.status}; workers=${run.workers.map((worker) => `${worker.taskId}:${worker.status}`).join(",")}`; } catch { /* keep the diagnostic marker */ }
+  throw new Error(`supervisor did not exit before test cleanup; lock=${lockState}; run=${runState}`);
 }
 
 test("legacy verified run accepts commit-bound lead review and refuses missing integration evidence", (t) => {
@@ -227,6 +251,7 @@ test("start rejects approvals with wrong type, no nonce, consumed, stale, or pre
 });
 
 test("simultaneous starts serialize and leave a valid run record", async (t) => {
+  if (skipIfWindowsCimDenied(t)) return;
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-racing-start-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-racing-start", scenario: "slow" });
@@ -245,7 +270,7 @@ test("simultaneous starts serialize and leave a valid run record", async (t) => 
   assert.equal(record.json.run.workers.length, 1);
   assert.ok(["spawning", "running"].includes(record.json.run.workers[0].status), `worker should be spawning or running after start, got ${record.json.run.workers[0].status}`);
   assert.equal(runCli(state, "abort", ["--run", run.runId, "--reason", "race test complete"], env).status, 0);
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
 });
 
 test("base merge conflict preserves verified state and does not consume approval", async (t) => {
@@ -255,7 +280,7 @@ test("base merge conflict preserves verified state and does not consume approval
   validApproval(state, run.runId, "baslat", run.plannedAt); assert.equal(runCli(state, "start", ["--run", run.runId], env).status, 0);
   await waitForWorker(state, run.runId); assert.equal(runCli(state, "collect", ["--run", run.runId], env).status, 0);
   assert.equal(runCli(state, "integrate", ["--run", run.runId], env).status, 0);
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
   env.FAKE_CODEX_SCENARIO = "verifier-pass";
   assert.equal(verifyWithLead(state, "verify", ["--run", run.runId], env).status, 0);
   fs.mkdirSync(path.join(repo, "src"), { recursive: true }); fs.writeFileSync(path.join(repo, "src", "change.txt"), "base branch edit\n");
@@ -333,7 +358,7 @@ test("start rollback clears stale controls, preserves approval, and permits retr
   assert.equal(fs.existsSync(path.join(control, "abort.json")), false);
   const retry = runCli(state, "start", ["--run", runId], env); assert.equal(retry.status, 0, retry.stderr || retry.stdout);
   assert.equal((await waitForWorker(state, runId)).workers[0].status, "finished");
-  await waitForSupervisorStopped(state, runId);
+  await waitForSupervisorStopped(state, runId, t);
 });
 
 test("start recovers an orphaned lock and retries successfully", async (t) => {
@@ -345,7 +370,7 @@ test("start recovers an orphaned lock and retries successfully", async (t) => {
   validApproval(state, runId, "baslat", run.plannedAt);
   const started = runCli(state, "start", ["--run", runId], env); assert.equal(started.status, 0, started.stderr || started.stdout);
   assert.equal(fs.existsSync(lock), false);
-  await waitForWorker(state, runId); await waitForSupervisorStopped(state, runId);
+  await waitForWorker(state, runId); await waitForSupervisorStopped(state, runId, t);
 });
 
 test("collect detects actual outside-scope mutations and leaves the card out of review", async (t) => {
@@ -359,7 +384,7 @@ test("collect detects actual outside-scope mutations and leaves the card out of 
   assert.equal(result.json.run.workers[0].status, "scope_violation");
   assert.equal(JSON.parse(fs.readFileSync(state, "utf8")).tasks[0].status, "todo");
   assert.equal(JSON.parse(fs.readFileSync(state, "utf8")).tasks[0].leaseUntil, null);
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
 });
 
 test("read-only workers collect a report without a commit or write scope", async (t) => {
@@ -382,7 +407,7 @@ test("read-only workers collect a report without a commit or write scope", async
   assert.match(collected.json.run.workers[0].warnings[0], /1 command\(s\) passed a double quote to rg or used node -e \(1 failed\)/);
   const reportText = fs.readFileSync(path.join(path.dirname(state), "team-runs", run.runId, "reports", "TASK-043-code_mapper.md"), "utf8");
   assert.match(reportText, /read-only worker/); assert.match(reportText, /## Collect warnings\n- 1 command\(s\)/);
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
   // A read-only run has nothing to integrate or merge, so collect ends it (it used to stay "collected" forever).
   assert.equal(collected.json.run.status, "completed");
   assert.deepEqual({ reason: collected.json.run.completion.reason, partial: collected.json.run.completion.partial }, { reason: "read-only, reports collected", partial: false });
@@ -416,10 +441,11 @@ test("two read-only workers share no write scopes or leases and run with a concu
   validApproval(state, run.runId, "baslat", run.plannedAt); assert.equal(runCli(state, "start", ["--run", run.runId], env).status, 0);
   const completed = await waitForAllWorkers(state, run.runId); assert.ok(completed.workers.every((worker) => worker.status === "finished"));
   const collected = runCli(state, "collect", ["--run", run.runId], env); assert.equal(collected.status, 0, collected.stderr || collected.stdout);
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
 });
 
 test("status keeps complete NUL-delimited rename paths including spaces", async (t) => {
+  if (skipIfWindowsCimDenied(t)) return;
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-status-rename-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo);
   fs.writeFileSync(path.join(repo, "README with space.md"), "tracked\n"); git(repo, "add", "README with space.md"); git(repo, "commit", "-m", "add spaced path"); writeBoard(state);
@@ -431,7 +457,7 @@ test("status keeps complete NUL-delimited rename paths including spaces", async 
   const status = runCli(state, "status", ["--run", run.runId], env);
   assert.deepEqual(status.json.warnings[0].outsideScope, ["README renamed with space.md", "README with space.md"]);
   assert.equal(runCli(state, "abort", ["--run", run.runId, "--reason", "status test complete"], env).status, 0);
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
 });
 
 test("missing and invalid handoffs fail collection and settle the finished worker", async (t) => {
@@ -447,11 +473,12 @@ test("missing and invalid handoffs fail collection and settle the finished worke
     assert.equal(collected.status, 4);
     assert.equal(collected.json.run.workers[0].status, "failed");
     assert.equal(JSON.parse(fs.readFileSync(state, "utf8")).tasks[0].leaseUntil, null, "uncollectable worker releases its write lease");
-    await waitForSupervisorStopped(state, run.runId);
+    await waitForSupervisorStopped(state, run.runId, t);
   }
 });
 
 test("usage limits pause the run and abort reaches a slow worker", async (t) => {
+  if (skipIfWindowsCimDenied(t)) return;
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-control-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   const repo = path.join(temp, "repo"); initRepo(repo);
   const limitedTemp = path.join(temp, "limited"); fs.mkdirSync(limitedTemp); const limitedState = path.join(limitedTemp, "board.json"); writeBoard(limitedState);
@@ -462,7 +489,7 @@ test("usage limits pause the run and abort reaches a slow worker", async (t) => 
   assert.equal(pausedWorker.status, "paused"); assert.equal(pausedWorker.workers[0].status, "paused_limit");
   assert.equal(runCli(limitedState, "collect", ["--run", limited.run.runId], limited.env).status, 4);
   assert.equal(runCli(limitedState, "status", ["--run", limited.run.runId]).json.run.status, "collected");
-  await waitForSupervisorStopped(limitedState, limited.run.runId);
+  await waitForSupervisorStopped(limitedState, limited.run.runId, t);
   const slowTemp = path.join(temp, "slow"); fs.mkdirSync(slowTemp); const slowState = path.join(slowTemp, "board.json"); writeBoard(slowState);
   const slow = planRun({ temp: slowTemp, state: slowState, repo, runId: "R-abort-slow", scenario: "slow" });
   validApproval(slowState, slow.run.runId, "baslat", slow.run.plannedAt);
@@ -473,10 +500,11 @@ test("usage limits pause the run and abort reaches a slow worker", async (t) => 
   assert.equal(aborted.workers[0].status, "aborted");
   const abortedTask = JSON.parse(fs.readFileSync(slowState, "utf8")).tasks[0];
   assert.equal(abortedTask.status, "todo"); assert.equal(abortedTask.leaseUntil, null);
-  await waitForSupervisorStopped(slowState, slow.run.runId);
+  await waitForSupervisorStopped(slowState, slow.run.runId, t);
 });
 
 test("supervisor renews the worker lease through the imported coordination helper", async (t) => {
+  if (skipIfWindowsCimDenied(t)) return;
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-lease-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-lease-renew", scenario: "slow" });
@@ -490,16 +518,17 @@ test("supervisor renews the worker lease through the imported coordination helpe
   while (Date.now() < deadline) {
     const current = JSON.parse(fs.readFileSync(file, "utf8"));
     if (Date.parse(current.workers[0].leaseRenewedAt) > Date.now() - 10 * 60_000) { renewed = true; break; }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
   assert.equal(renewed, true, "the supervisor tick should record a lease renewal");
   assert.ok(Date.parse(JSON.parse(fs.readFileSync(state, "utf8")).tasks[0].leaseUntil) > Date.parse(initialLease));
   assert.equal(runCli(state, "abort", ["--run", run.runId, "--reason", "finish lease test"], env).status, 0);
   await waitForRunStatus(state, run.runId, "aborted");
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
 });
 
 test("timed-out workers release their card lease during collection", async (t) => {
+  if (skipIfWindowsCimDenied(t)) return;
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-timeout-lease-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-timeout-lease", scenario: "slow" });
@@ -509,7 +538,7 @@ test("timed-out workers release their card lease during collection", async (t) =
   assert.equal(timedOut.workers[0].status, "timed_out");
   assert.equal(runCli(state, "collect", ["--run", run.runId], env).status, 4);
   assert.equal(JSON.parse(fs.readFileSync(state, "utf8")).tasks[0].leaseUntil, null);
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
 });
 
 test("integrate records real worker merge conflicts and merge refuses a conflicted run", async (t) => {
@@ -573,7 +602,7 @@ test("warning verdict remains verifiable and can merge only with the explicit fl
   await waitForWorker(state, run.runId);
   assert.equal(runCli(state, "collect", ["--run", run.runId], env).status, 0);
   assert.equal(runCli(state, "integrate", ["--run", run.runId, "--check", "node --version"], env).status, 0);
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
   env.FAKE_CODEX_SCENARIO = "verifier-warn";
   const verified = verifyWithLead(state, "verify", ["--run", run.runId], env);
   assert.equal(verified.status, 0, verified.stderr || verified.stdout); assert.equal(verified.json.run.verification.verdict, "warn");
@@ -646,7 +675,7 @@ test("merge --as-patch delivers a snapshot run to the working tree without a com
   assert.deepEqual(delivered.json.paths, ["src/change.txt"]);
   assert.equal(delivered.json.run.status, "merged"); assert.equal(delivered.json.run.delivery.mode, "patch");
   assert.ok(JSON.parse(fs.readFileSync(path.join(path.dirname(state), "approvals", `${runId}.birlestir.json`), "utf8")).kullanildi);
-  await waitForSupervisorStopped(state, runId);
+  await waitForSupervisorStopped(state, runId, t);
   const cleaned = runCli(state, "cleanup", ["--approved", "--run", runId], env); assert.equal(cleaned.status, 0, cleaned.stderr || cleaned.stdout);
   assert.equal(cleaned.json.removedSnapshotRef, `refs/agentchef/snapshots/${runId}`);
   assert.equal(spawnSync("git", ["rev-parse", "--verify", "--quiet", `refs/agentchef/snapshots/${runId}`], { cwd: repo, windowsHide: true }).status, 1, "cleanup deletes the private snapshot ref");
@@ -668,7 +697,7 @@ test("merge --as-patch refuses a working tree that diverged and consumes nothing
   assert.equal(fs.readFileSync(path.join(repo, "src", "change.txt"), "utf8"), "owner wrote this meanwhile\n");
   assert.equal(runCli(state, "status", ["--run", runId], env).json.run.status, "verified");
   assert.equal(JSON.parse(fs.readFileSync(path.join(path.dirname(state), "approvals", `${runId}.birlestir.json`), "utf8")).kullanildi, "");
-  await waitForSupervisorStopped(state, runId);
+  await waitForSupervisorStopped(state, runId, t);
 });
 
 // C3: the cap was a fixed 4 whatever the machine had free; now it follows the live recommendation.
@@ -737,7 +766,7 @@ for (const eol of ["\n", "\r\n"]) {
     const delivered = runCli(state, "merge", ["--cleanup-approved", "--run", runId, "--as-patch"], env); assert.equal(delivered.status, 0, delivered.stderr || delivered.stdout);
     assert.equal(git(repo, "rev-parse", "HEAD"), head);
     assert.equal(fs.readFileSync(fixture, "utf8"), lines("context line", "worker updated the fixture neighbor"), `applied in the owner's ${label} endings`);
-    await waitForSupervisorStopped(state, runId);
+    await waitForSupervisorStopped(state, runId, t);
   });
 }
 
@@ -762,7 +791,7 @@ test("start re-measures capacity: lowers the cap, refuses at 0 without an overri
   assert.equal(afterStart.maxWorkers, 1, "the cap follows the lower start-time recommendation");
   assert.equal(afterStart.capacity.atStart.recommended, 1);
   assert.ok(afterStart.history.some((item) => item.event === "capacity_lowered" && item.from === 3 && item.to === 1 && item.reason === "measured 1"));
-  await waitForAllWorkers(state, "R-start-lower"); await waitForSupervisorStopped(state, "R-start-lower");
+  await waitForAllWorkers(state, "R-start-lower"); await waitForSupervisorStopped(state, "R-start-lower", t);
 
   writeCapacity(2);
   const refused = planRun({ temp, state, repo, runId: "R-start-zero", scenario: "read-only", workers: workers(1, 210), extraEnv });
@@ -778,7 +807,7 @@ test("start re-measures capacity: lowers the cap, refuses at 0 without an overri
   validApproval(state, "R-start-override", "baslat", override.run.plannedAt);
   const overrideStart = runCli(state, "start", ["--run", "R-start-override"], override.env); assert.equal(overrideStart.status, 0, overrideStart.stderr || overrideStart.stdout);
   assert.equal(runCli(state, "status", ["--run", "R-start-override"]).json.run.maxWorkers, 1);
-  await waitForAllWorkers(state, "R-start-override"); await waitForSupervisorStopped(state, "R-start-override");
+  await waitForAllWorkers(state, "R-start-override"); await waitForSupervisorStopped(state, "R-start-override", t);
 });
 
 test('serialized owners inherit prior patches and integrate without worker commits', async t => {
@@ -792,9 +821,9 @@ test('serialized owners inherit prior patches and integrate without worker commi
   const started = runCli(state, 'start', ['--run', run.runId], env); assert.equal(started.status, 0, started.stderr || started.stdout);
   const deadline = Date.now() + scaledTimeout(30000); let current;
   while (Date.now() < deadline) {
-    current = runCli(state, 'status', ['--run', run.runId], env).json.run;
+    current = readRun(state, run.runId);
     if (current.workers.every(w => ['finished', 'collected', 'failed'].includes(w.status))) break;
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise(resolve => setTimeout(resolve, 20));
   }
   assert.equal(current.workers[1].status, 'finished', JSON.stringify(current.workers));
   const collected = runCli(state, 'collect', ['--run', run.runId], env); assert.equal(collected.status, 0, collected.stderr || collected.stdout);
@@ -802,7 +831,20 @@ test('serialized owners inherit prior patches and integrate without worker commi
   const integrated = runCli(state, 'integrate', ['--run', run.runId], env); assert.equal(integrated.status, 0, integrated.stderr || integrated.stdout);
   assert.equal(fs.readFileSync(path.join(run.integrationWorktree, 'src/change.txt'), 'utf8').replace(/\r/g, ''), 'TASK-FIRST\nTASK-SECOND\n');
   const cleanupDenied = runCli(state, 'cleanup', ['--run', run.runId], env); assert.notEqual(cleanupDenied.status, 0);
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
+});
+
+test('serialized workers cannot inherit an unrelated active card overlap', t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-unrelated-overlap-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'); initRepo(repo); writeBoard(state);
+  const created = runNode(boardCli, ['create', '--state', state, '--id', 'TASK-EXTERNAL', '--title', 'External owner', '--owner-coordinator', 'qa_coordinator', '--write-repo', 'repo', '--write-paths', 'src/']);
+  assert.equal(created.status, 0, created.stderr || created.stdout);
+  const todo = runNode(boardCli, ['transition', '--state', state, '--task', 'TASK-EXTERNAL', '--status', 'todo']);
+  assert.equal(todo.status, 0, todo.stderr || todo.stdout);
+  const planned = planRun({ temp, state, repo, runId: 'R-unrelated-overlap', workers: [{ taskId: 'TASK-OWN', role: 'docs_author', briefFile: 'brief.md', writeScope: ['src/'] }], allowFailure: true });
+  assert.notEqual(planned.planned.status, 0);
+  assert.match(planned.planned.stderr + planned.planned.stdout, /TASK-EXTERNAL/);
 });
 
 test('failed integration commit reverses its patch and permits a safe retry', async t => {
@@ -822,7 +864,7 @@ test('failed integration commit reverses its patch and permits a safe retry', as
   git(repo, 'config', 'user.name', 'AgentChef Test');
   const retried = runCli(state, 'integrate', ['--run', run.runId], env);
   assert.equal(retried.status, 0, retried.stderr || retried.stdout);
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
 });
 
 test('integration reconciles a committed patch after its run-record write fails', async t => {
@@ -845,7 +887,7 @@ test('integration reconciles a committed patch after its run-record write fails'
   assert.equal(retried.status, 0, retried.stderr || retried.stdout);
   assert.equal(git(run.integrationWorktree, 'rev-list', '--count', `${run.baseCommit}..HEAD`), '1');
   assert.ok(retried.json.run.history.some(entry => entry.event === 'integration_commit_recovered'));
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
 });
 
 test('integration recovers an abrupt process exit immediately after applying its patch', async t => {
@@ -867,5 +909,5 @@ test('integration recovers an abrupt process exit immediately after applying its
   assert.equal(retried.status, 0, retried.stderr || retried.stdout);
   assert.equal(git(run.integrationWorktree, 'rev-list', '--count', `${run.baseCommit}..HEAD`), '1');
   assert.equal(git(run.integrationWorktree, 'status', '--porcelain'), '');
-  await waitForSupervisorStopped(state, run.runId);
+  await waitForSupervisorStopped(state, run.runId, t);
 });

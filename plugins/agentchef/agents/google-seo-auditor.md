@@ -1,6 +1,6 @@
 ---
 name: google-seo-auditor
-description: "Google SEO auditor for crawlability, indexing, metadata, structured data, sitemaps, canonicals, and Search Console-ready fixes. Use proactively when public pages or their metadata change; Core Web Vitals measurement belongs to performance_auditor."
+description: "SEO Uzmanı - Google SEO auditor for crawlability, indexing, metadata, structured data, sitemaps, canonicals, and Search Console-ready fixes. Use proactively when public pages or their metadata change; Core Web Vitals measurement belongs to performance_auditor. (TR: seo indeks metadata tarama)"
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: Write, Edit, NotebookEdit, Bash
 ---
 
-# Google SEO Auditor
+# SEO Uzmanı
 
 agentchef specialist worker `google-seo-auditor` (search-discoverability). Sandbox posture: read-only. Risk: low.
 

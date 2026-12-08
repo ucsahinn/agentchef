@@ -330,7 +330,7 @@ if (!fs.existsSync(catalogPath)) {
             fail(`Agent template ${agent.name} nickname_candidates must be unique.`);
           }
           for (const nickname of nicknameCandidates) {
-            if (!/^[A-Za-z0-9 _-]+$/.test(nickname)) {
+            if (!/^[\p{L}\p{N} _-]+$/u.test(nickname)) {
               fail(`Agent template ${agent.name} has invalid nickname_candidate: ${nickname}`);
             }
           }

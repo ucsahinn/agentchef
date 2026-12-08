@@ -281,8 +281,11 @@ and `cancelled`. The allowed moves:
   report inside the state file's directory (up to 64 KB) after secret scanning;
   its filename supplies `--report-id` and must start with `<TASK>-`. The older
   `--report-id`-only form remains available. `show` derives `evidenceMissing`
-  for open tasks without storing it. `create` returns live `scopeConflicts`;
-  add `--strict-scope` to reject them. Glob scopes compare conservatively from
+  for open tasks without storing it. `create` and `assign` reject active
+  `scopeConflicts` by default; `claim` follows the same rule. Use
+  `--allow-overlap` to opt out. `ready` lists
+  todo cards without active scope conflicts (the current schema has no
+  dependency field). Glob scopes compare conservatively from
   their literal prefix, and moving to `blocked` releases the lease.
 - Board and run-record writes retry a brief Windows sharing violation (`EPERM`,
   `EACCES`, `EBUSY`) instead of failing, and the team supervisor fails a run only

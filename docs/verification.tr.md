@@ -7,6 +7,13 @@ Commit, push veya başka bir kullanıcıya kurulum önermeden önce tam lokal ga
 npm run check
 ```
 
+Yerel yinelemede `npm run check:fast`, depo biçimini ve üretilen hedef
+dosyalarını doğrular; ardından değişen dosyalardan ve statik test importlarından
+seçilen testleri çalıştırır. Paket, katalog, şablon veya çok sayıda testin
+kullandığı ortak kütüphane değişikliklerinde tüm testlere döner. `npm test`,
+`check` içindeki test bölümünü çalıştırır; `npm run check:full` tam kapının açık
+adlı karşılığıdır.
+
 Bu komut şunları çalıştırır:
 
 - `scripts/validate-repo.mjs`: repo yapısı, JSON/TOML heuristics, plugin

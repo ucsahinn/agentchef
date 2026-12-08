@@ -1,6 +1,6 @@
 ---
 name: prompt-architect
-description: "Read-only prompt and instruction designer for task briefs, mode contracts, and reusable agent workflows. Use proactively when a request is vague or multi-step and needs a plan before a brief; not for implementation."
+description: "İstem Tasarımcısı - Read-only prompt and instruction designer for task briefs, mode contracts, and reusable agent workflows. Use proactively when a request is vague or multi-step and needs a plan before a brief; not for implementation. (TR: istem talimat brief iş akışı)"
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: Write, Edit, NotebookEdit, Bash
 ---
 
-# Prompt Architect
+# İstem Tasarımcısı
 
 agentchef specialist worker `prompt-architect` (prompt-engineering). Sandbox posture: read-only. Risk: low.
 

@@ -217,7 +217,7 @@ AgentChef 1.7.0 makes the coordination board harder to close on weak evidence an
 ### What Changed
 
 - **Board evidence.** Reports attach from a real, non-empty, secret-scanned file; open tasks show what evidence is missing; and a task reaches `review` only when its latest evidence names a `Verdict` and a `Mutation check`.
-- **Write-scope conflicts.** Conflicts list every task and path, glob scopes are compared conservatively, `create` warns (or rejects with `--strict-scope`), and a blocked task releases its lease.
+- **Write-scope conflicts.** `create` and `assign` reject overlapping active cards by default; `--allow-overlap` opts out. `ready` lists todo cards without active scope conflicts. The current board schema has no dependency field.
 - **Handoff contract.** The agent-brief skill and parser support `Verdict`, `Mutation check`, environment traps and isolation, a strict mode, and templates for conflict notices, QA attempts and escalations.
 - **Process-kill approvals.** `taskkill`, `tskill`, `kill`, `pkill`, `killall` and `wmic process` ask for approval in Codex and Claude.
 - **Windows reliability.** Board and run-record writes retry a brief sharing violation, and one failed supervisor tick no longer fails a running team.

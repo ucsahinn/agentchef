@@ -187,9 +187,30 @@ export function changedPaths(cwd=ROOT) {
 const mutate=(statePath,fn)=>{const lock=board.acquireCoordinationStateLock(statePath);try{const s=board.readState(statePath);const result=fn(s);board.writeState(statePath,s);return result;}finally{lock.release();}};
 export const createTask=(p,i)=>mutate(p,s=>board.createTask(s,i));
 export const setBrief=(p,i)=>mutate(p,s=>board.setBrief(s,i));
-export const assignTask=(p,i)=>mutate(p,s=>board.assignTask(s,i));
-export const renewLease=(p,i)=>mutate(p,s=>board.renewLease(s,i));
-export const transitionTask=(p,i)=>mutate(p,s=>board.transitionTask(s,i));
+export const assignTask=(p,i)=>mutate(p,s=>{
+  if (i.allowOverlapTaskIds) {
+    const task = s.tasks.find((entry) => entry.id === i.taskId);
+    if (!task) return board.assignTask(s, i);
+    const allowed = new Set(i.allowOverlapTaskIds);
+    const unrelated = board.scopeConflicts(s, task).filter((conflict) => !allowed.has(conflict.taskId));
+    if (unrelated.length) throw new Error(`Write scope conflicts with active cards: ${unrelated.map((conflict) => conflict.taskId).join(", ")}.`);
+    const { allowOverlapTaskIds, ...assignment } = i;
+    return board.assignTask(s, { ...assignment, allowOverlap: true });
+  }
+  return board.assignTask(s,i);
+});
+function withDependencyOverlap(state, input, operation) {
+  if (!input.allowOverlapTaskIds) return operation(state, input);
+  const task = state.tasks.find((entry) => entry.id === input.taskId);
+  if (!task) return operation(state, input);
+  const allowed = new Set(input.allowOverlapTaskIds);
+  const unrelated = board.scopeConflicts(state, task).filter((conflict) => !allowed.has(conflict.taskId));
+  if (unrelated.length) fail(`Write scope conflicts with active cards: ${unrelated.map((conflict) => conflict.taskId).join(", ")}.`);
+  const { allowOverlapTaskIds, ...operationInput } = input;
+  return operation(state, { ...operationInput, allowOverlap: true });
+}
+export const renewLease=(p,i)=>mutate(p,s=>withDependencyOverlap(s,i,board.renewLease));
+export const transitionTask=(p,i)=>mutate(p,s=>withDependencyOverlap(s,i,board.transitionTask));
 export const addEvidence=(p,i)=>mutate(p,s=>board.addEvidence(s,i));
 export const attachReport=(p,i)=>mutate(p,s=>board.attachReport(s,i));
 export function collectUsage(workers=[]) { return workers.reduce((sum,w)=>{for(const k of ["input_tokens","cached_input_tokens","output_tokens","turns"]) sum[k]=(sum[k]??0)+(Number(w.usage?.[k])||0); return sum;},{}); }

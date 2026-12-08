@@ -1,7 +1,7 @@
 name = "design_reviewer"
 description = "Design reviewer for UX quality, AI-slop detection, design-system gaps, and visual tradeoffs. Use proactively when a UI is built or reshaped; rendered checks and screenshots belong to frontend_verifier."
 model = "gpt-6-luna"
-nickname_candidates = ["Design Reviewer", "UX Reviewer", "Interface Reviewer"]
+nickname_candidates = ["Tasarım Direktörü", "UX Reviewer", "Interface Reviewer"]
 sandbox_mode = "read-only"
 web_search = "live"
 developer_instructions = """

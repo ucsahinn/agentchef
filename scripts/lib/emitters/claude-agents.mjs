@@ -95,13 +95,34 @@ function toolsFor(agent) {
   return { tools, disallowed };
 }
 
+const turkishTriggers = {
+  leadership_coordinator: "proje ekip koordinasyon teslimat", product_coordinator: "ürün kapsam strateji analiz",
+  backend_coordinator: "sunucu api hata entegrasyon", devops_coordinator: "operasyon kurulum performans izleme",
+  qa_coordinator: "kalite test doğrulama güvenlik", ui_coordinator: "arayüz tasarım kullanılabilirlik görsel",
+  marketing_coordinator: "pazarlama seo içerik keşif", product_strategist: "ürün değer kapsam seçenekler",
+  spec_author: "gereksinim kapsam ölçütler analiz", engineering_planner: "mimari veri akışı test planı",
+  context_architect: "talimat bağlam araç yerleşimi", prompt_architect: "istem talimat brief iş akışı",
+  design_reviewer: "tasarım deneyim görsel sistem", mcp_integrator: "mcp bağlantı izin güvenlik",
+  code_mapper: "kod dosya çağrı sahiplik", root_cause_debugger: "hata regresyon kök neden",
+  qa_lead: "senaryo regresyon kullanıcı testi", test_verifier: "test lint doğrulama kanıt",
+  frontend_verifier: "tarayıcı ekran etkileşim responsive", code_reviewer: "kod diff güvenlik inceleme",
+  security_auditor: "güvenlik yetki sır erişim", performance_auditor: "performans hız kaynak maliyet",
+  google_seo_auditor: "seo indeks metadata tarama", release_verifier: "yayın sürüm artefakt kontrol",
+  docs_author: "dokümantasyon rehber içerik", docs_researcher: "güncel kaynak api standart",
+  devex_auditor: "geliştirici kurulum başlangıç deneyim", codex_doctor: "kurulum codex mcp yapılandırma"
+};
+
+function roleDescription(role) {
+  return `${role.title} - ${role.description} (TR: ${turkishTriggers[role.name]})`;
+}
+
 export function emitWorkerAgent(agent, roleToml, { pluginName, workerModel }) {
   const role = parseRoleToml(roleToml);
   const { tools, disallowed } = toolsFor(agent);
   const frontmatter = [
     "---",
     `name: ${kebab(agent.name)}`,
-    `description: ${yamlString(agent.description)}`,
+    `description: ${yamlString(roleDescription(agent))}`,
     `tools: ${tools.join(", ")}`,
     ...(workerModel ? [`model: ${workerModel}`] : []),
     ...preloadLines(agent.preloadSkill, pluginName),
@@ -133,7 +154,7 @@ export function emitCoordinatorAgent(coordinator, roleToml, { pluginName, worker
   const frontmatter = [
     "---",
     `name: ${kebab(coordinator.name)}`,
-    `description: ${yamlString(coordinator.description)}`,
+    `description: ${yamlString(roleDescription(coordinator))}`,
     `tools: ${readOnlyTools.join(", ")}, Agent(${coordinator.workers.map((worker) => `${pluginName}:${kebab(worker)}`).join(", ")})`,
     ...(workerModel ? [`model: ${workerModel}`] : []),
     ...preloadLines(coordinator.preloadSkill, pluginName),

@@ -125,6 +125,16 @@ function scopesOverlap(left, right) {
   const norm = (x) => x.toLocaleLowerCase("en-US");
   return left.some((a) => right.some((b) => { const x = norm(a), y = norm(b); return x === "." || y === "." || x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`); }));
 }
+function dependencyRelatedTaskIds(run, taskId) {
+  const ancestorsOf = (id, seen = new Set()) => {
+    const worker = run.workers.find((entry) => entry.taskId === id);
+    for (const dependency of worker?.dependsOn || []) if (!seen.has(dependency)) { seen.add(dependency); ancestorsOf(dependency, seen); }
+    return seen;
+  };
+  const related = ancestorsOf(taskId);
+  for (const worker of run.workers) if (worker.taskId !== taskId && ancestorsOf(worker.taskId).has(taskId)) related.add(worker.taskId);
+  return [...related];
+}
 function ensureTeamExecutionEnabled() {
   if (!teamExecutionEnabled()) {
     const error = new Error(`Team execution is switched off; unset ${CONTRACT.execution.optInEnv}=off to use it.`); error.exitCode = 1; error.code = "team-mode-disabled"; throw error;
@@ -196,7 +206,8 @@ function planCommand(options) {
       const taskInfo = { id: w.taskId, title: `Team run ${id}: ${w.role}`, ownerCoordinator: w.coordinator || "leadership_coordinator", ownerAgent: "codex", ownerSession: `team-${id}`, ...(w.sandbox === "read-only" ? {} : { writeRepo: path.basename(repo), writePaths: w.writeScope.join(", ") }) };
       createTask(options.state, taskInfo);
       setBrief(options.state, { taskId: w.taskId, brief: w.briefText });
-      assignTask(options.state, { taskId: w.taskId, ownerAgent: "codex", ownerSession: `team-${id}`, ownerCoordinator: w.coordinator || "leadership_coordinator" });
+      const dependencyIds = dependencyRelatedTaskIds(run, w.taskId);
+      assignTask(options.state, { taskId: w.taskId, ownerAgent: "codex", ownerSession: `team-${id}`, ownerCoordinator: w.coordinator || "leadership_coordinator", ...(dependencyIds.length ? { allowOverlapTaskIds: dependencyIds } : {}) });
       transitionTask(options.state, { taskId: w.taskId, status: "todo" });
     }
   } catch (error) { updateRunRecord(runFile(options.state, id), (current) => ({ ...current, status: "failed", failure: error.message, history: [...current.history, { at: now(), event: "planning_failed" }] })); throw error; }
@@ -339,8 +350,9 @@ function startCommandLocked(options, wasInterrupted = () => false, lockedAt = no
       fs.writeFileSync(promptPath, prompt, "utf8"); fs.writeFileSync(schema, JSON.stringify(HANDOFF_SCHEMA, null, 2), "utf8"); generatedFiles.push(promptPath, schema);
       updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, worktree: wt, branch, promptHash: crypto.createHash("sha256").update(prompt).digest("hex") } : w) }));
       if (!(worker.dependsOn || []).length) {
-        if (worker.sandbox !== "read-only") renewLease(options.state, { taskId: worker.taskId, minutes: CONTRACT.limits.leaseMinutes });
-        transitionTask(options.state, { taskId: worker.taskId, status: "in_progress" }); activatedTasks.push(worker.taskId);
+        const allowOverlapTaskIds = dependencyRelatedTaskIds(run, worker.taskId);
+        if (worker.sandbox !== "read-only") renewLease(options.state, { taskId: worker.taskId, minutes: CONTRACT.limits.leaseMinutes, ...(allowOverlapTaskIds.length ? { allowOverlapTaskIds } : {}) });
+        transitionTask(options.state, { taskId: worker.taskId, status: "in_progress", ...(allowOverlapTaskIds.length ? { allowOverlapTaskIds } : {}) }); activatedTasks.push(worker.taskId);
       }
     }
     supervisor = spawn(process.execPath, [fileURLToPath(import.meta.url), "supervise", "--run", run.runId, "--state", path.resolve(options.state), "--json"], { cwd: run.repo, detached: true, stdio: "ignore", windowsHide: true });
@@ -454,7 +466,8 @@ function superviseCommand(options) {
     }
     for (const worker of run.workers) {
       if (worker.sandbox !== "read-only" && active.has(worker.taskId) && Date.now() - Date.parse(worker.leaseRenewedAt || worker.startedAt || heartbeatAt) > CONTRACT.limits.leaseRenewMinutes * 60_000) {
-        renewLease(options.state, { taskId: worker.taskId, minutes: CONTRACT.limits.leaseMinutes });
+        const allowOverlapTaskIds = dependencyRelatedTaskIds(run, worker.taskId);
+        renewLease(options.state, { taskId: worker.taskId, minutes: CONTRACT.limits.leaseMinutes, ...(allowOverlapTaskIds.length ? { allowOverlapTaskIds } : {}) });
         updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, leaseRenewedAt: heartbeatAt } : w) }));
       }
     }
@@ -552,9 +565,10 @@ function superviseCommand(options) {
         const deliveryBase = git(['write-tree'], worker.worktree);
         updateRunRecord(file, current => ({ ...current, workers: current.workers.map(w => w.taskId === worker.taskId ? { ...w, deliveryBase } : w) }));
         }
-        if (worker.sandbox !== 'read-only') renewLease(options.state, { taskId: worker.taskId, minutes: CONTRACT.limits.leaseMinutes });
+        const allowOverlapTaskIds = dependencyRelatedTaskIds(run, worker.taskId);
+        if (worker.sandbox !== 'read-only') renewLease(options.state, { taskId: worker.taskId, minutes: CONTRACT.limits.leaseMinutes, ...(allowOverlapTaskIds.length ? { allowOverlapTaskIds } : {}) });
         const task = JSON.parse(fs.readFileSync(options.state, 'utf8')).tasks.find(task => task.id === worker.taskId);
-        if (task?.status !== 'in_progress') transitionTask(options.state, { taskId: worker.taskId, status: 'in_progress' });
+        if (task?.status !== 'in_progress') transitionTask(options.state, { taskId: worker.taskId, status: 'in_progress', ...(allowOverlapTaskIds.length ? { allowOverlapTaskIds } : {}) });
       } catch (error) { settleWorker(file, worker.taskId, 'failed', 1, error.message); return; }
     }
     let execution;

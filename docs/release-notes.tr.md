@@ -216,7 +216,7 @@ AgentChef 1.7.0 koordinasyon panosunun zayıf kanıtla kapanmasını zorlaştır
 ### Neler Değişti
 
 - **Pano kanıtı.** Raporlar gerçek, boş olmayan ve sır taramasından geçmiş bir dosyadan iliştirilir; açık görevler eksik kanıtı gösterir; görev yalnız son kanıtı `Verdict` ve `Mutation check` içeriyorsa `review`'a geçer.
-- **Yazma kapsamı çakışmaları.** Çakışmalar her görevi ve yolu sayar, glob kapsamları temkinli karşılaştırılır, `create` uyarır (`--strict-scope` ile reddeder), engellenen görev kirasını bırakır.
+- **Yazma kapsam? ?ak??malar?.** `create` ve `assign` etkin kartlardaki ?rt??en kapsamlar? varsay?lan olarak reddeder; `--allow-overlap` bu kontrol? atlar. `ready`, etkin kapsam ?ak??mas? olmayan todo kartlar?n? listeler. Ge?erli pano ?emas?nda ba??ml?l?k alan? yoktur.
 - **Devir sözleşmesi.** agent-brief skill'i ve ayrıştırıcısı `Verdict`, `Mutation check`, ortam tuzakları ve izolasyonu, katı modu ve çakışma bildirimi, QA denemesi ve eskalasyon şablonlarını destekler.
 - **Süreç öldürme onayları.** `taskkill`, `tskill`, `kill`, `pkill`, `killall` ve `wmic process` Codex'te ve Claude'da onay ister.
 - **Windows güvenilirliği.** Pano ve koşu kaydı yazımları kısa bir paylaşım ihlalinde yeniden dener; tek bir gözetmen tick hatası artık çalışan bir takımı düşürmez.

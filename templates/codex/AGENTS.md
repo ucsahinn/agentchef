@@ -87,7 +87,7 @@
 - Disabling a local MCP in a profile parks its launcher without removing its definition; agents, skills, remote OpenAI docs, built-in memories, hooks, and apps stay available.
 - Audit Codex/MCP ownership before cleanup. Active Codex descendants, recent unowned trees, PID-reused processes, and unrelated Node/Python runtimes must never be cleanup candidates.
 - Manual stale cleanup requires the exact preview/apply path `npm run chef -- --processes --cleanup-stale [--apply]`. Do not broaden it to name-based process killing.
-- AgentChef's reviewed hooks are the only hook context in this setup: the routing hint adds one advisory line of profile, skill, and role identifiers per prompt, and the session-end process sweep is fail-closed and owner-scoped. Do not bypass hook trust, add other context-injecting hooks, or turn these into broad lifecycle automation.
+- AgentChef's reviewed hooks provide its own routing and process context. Reviewed companion hooks that the user installs, such as Beyin's vault-context hooks, may also provide context. Keep this limited to reviewed companions; do not add ad-hoc, unreviewed context-injecting hooks or turn hooks into broad lifecycle automation. Do not bypass hook trust; the session-end process sweep remains fail-closed and owner-scoped.
 
 ## Token Budget Discipline
 

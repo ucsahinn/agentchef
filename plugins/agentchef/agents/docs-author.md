@@ -1,6 +1,6 @@
 ---
 name: docs-author
-description: "Documentation author for Diataxis coverage, stale claims, release docs, and missing guides. Use proactively when behavior, install steps, or public copy changed and the docs must follow; code review belongs to code_reviewer."
+description: "Teknik Yazar - Documentation author for Diataxis coverage, stale claims, release docs, and missing guides. Use proactively when behavior, install steps, or public copy changed and the docs must follow; code review belongs to code_reviewer. (TR: dokümantasyon rehber içerik)"
 tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: NotebookEdit
 ---
 
-# Docs Author
+# Teknik Yazar
 
 agentchef specialist worker `docs-author` (documentation). Sandbox posture: workspace-write. Risk: medium.
 

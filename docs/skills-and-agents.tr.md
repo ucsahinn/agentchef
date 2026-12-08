@@ -286,13 +286,10 @@ Durumlar `backlog`, `todo`, `in_progress`, `review`, `done`, `blocked` ve
 - Kimlik bilgisine benzeyen metin reddedilir; buna artık Bearer token'lar,
   JWT'ler ve URL içindeki kimlik bilgileri de dahildir.
 - `attach-report --task <id> --report-path <dosya>`, state dosyasının
-  klasöründeki boş olmayan Markdown raporunu (en çok 64 KB) sır taramasından
-  geçirerek iliştirir; dosya adı `--report-id` olur ve `<TASK>-` ile başlamalıdır.
-  Eski yalnızca `--report-id` biçimi çalışmayı sürdürür. `show`, açık görevler
-  için state'e yazılmayan `evidenceMissing` alanını türetir. `create`, canlı
-  kira çakışmalarını `scopeConflicts` olarak döndürür; `--strict-scope` bunları
-  ret sebebi yapar. Glob kapsamları jokerlerden önceki literal önekle temkinli
-  karşılaştırılır; `blocked` geçişi kirayı bırakır.
+  create ve assign etkin kapsam ?ak??malar?n? varsay?lan olarak reddeder; `--allow-overlap`
+  bu denetimi atlar. `ready`, etkin kapsam ?ak??mas? olmayan todo kartlar?n? listeler
+  (ge?erli ?emada ba??ml?l?k alan? yoktur). Glob kapsamlar? temkinli kar??la?t?r?l?r;
+  `blocked` ge?i?i kiray? b?rak?r.
 - Pano ve koşu kaydı yazımları kısa süren bir Windows paylaşım ihlalinde
   (`EPERM`, `EACCES`, `EBUSY`) düşmek yerine yeniden dener; takım gözetmeni bir
   koşuyu ancak art arda beş tick hatasından sonra başarısız sayar. Böylece koşu

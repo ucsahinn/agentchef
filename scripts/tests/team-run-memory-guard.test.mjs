@@ -10,7 +10,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const cli = path.join(root, "scripts/team-run.mjs");
 const boardCli = path.join(root, "scripts/coordination-board.mjs");
 const fakeCodex = path.join(root, "scripts/tests/fixtures/fake-codex/fake-codex.cjs");
-const gitCommand = process.platform === "win32" ? "C:/Program Files/Git/mingw64/bin/git.exe" : "git";
+// Resolve git from PATH: a hardcoded Git for Windows layout (mingw64) fails on installs that ship git elsewhere (ucrt64, cmd shim, scoop).
+const gitCommand = process.env.AGENTCHEF_TEST_GIT || "git";
 function node(file, args, options = {}) { return spawnSync(process.execPath, [file, ...args], { cwd: root, encoding: "utf8", windowsHide: true, ...options }); }
 function git(cwd, ...args) { const result = spawnSync(gitCommand, args, { cwd, encoding: "utf8", windowsHide: true }); assert.equal(result.status, 0, result.stderr || result.error?.message); return result.stdout.trim(); }
 function initRepo(dir) { fs.mkdirSync(dir, { recursive: true }); git(dir, "init", "-b", "main"); git(dir, "config", "user.name", "AgentChef Test"); git(dir, "config", "user.email", "agentchef-test@example.invalid"); fs.writeFileSync(path.join(dir, "README.md"), "base\n"); git(dir, "add", "README.md"); git(dir, "commit", "-m", "base"); }

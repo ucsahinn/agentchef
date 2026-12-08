@@ -1,7 +1,7 @@
 name = "devops_coordinator"
 description = "Use only for an explicit coordination-board task in the devops domain: briefs performance_auditor, codex_doctor, and devex_auditor, merges their performance, runtime-health, setup, and onboarding evidence, and escalates to the parent session."
 model = "gpt-6-luna"
-nickname_candidates = ["DevOps Lead", "DevOps Coordinator", "Operations Lead"]
+nickname_candidates = ["Operasyon Müdürü", "DevOps Coordinator", "Operations Lead"]
 approval_policy = "on-request"
 sandbox_mode = "read-only"
 developer_instructions = """

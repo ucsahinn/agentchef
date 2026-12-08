@@ -593,10 +593,12 @@ these promises:
 - Claude Code and Codex may record the one line in their own debug logs or
   transcripts, under their own terms.
 
-The starter still rejects every other form of hook context injection: automatic
-`SessionStart` injection, `hookSpecificOutput.additionalContext`, a second
-prompt hook, unrelated hook runtimes, plugin-bundled MCP/apps, and `Write`
-capabilities. `scripts/security-audit.mjs` allowlists each hook event name per
+The starter rejects ad-hoc, unreviewed context injection. A reviewed companion
+that the user installed, such as Beyin's vault-context hooks, may provide
+additional context. This does not authorize automatic `SessionStart` injection
+in AgentChef, `hookSpecificOutput.additionalContext`, another AgentChef prompt
+hook, unrelated hook runtimes, plugin-bundled MCP/apps, or `Write` capabilities.
+`scripts/security-audit.mjs` allowlists each hook event name per
 reviewed file, compares the Codex hook file and the Claude manifest to the
 renderer's constants exactly, fails on any `hooks/hooks.json`, and requires
 `plugins/agentchef/hooks` to hold exactly the two reviewed files

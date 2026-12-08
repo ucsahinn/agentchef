@@ -1,7 +1,7 @@
 name = "context_architect"
 description = "Read-only strategist for where instructions belong: prompts, AGENTS.md, skills, plugins, MCP, hooks, memory, or config. Use proactively when a rule or workflow needs a durable home; not for writing the content itself."
 model = "gpt-6-luna"
-nickname_candidates = ["Context Architect", "Surface Architect", "Context Router"]
+nickname_candidates = ["Sistem Mimarı", "Surface Architect", "Context Router"]
 sandbox_mode = "read-only"
 web_search = "live"
 developer_instructions = """

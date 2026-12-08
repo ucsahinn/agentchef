@@ -158,7 +158,9 @@ test("Windows workers and the verifier read file text with quote-free native for
   assert.ok(!composeWorkerPrompt({ roleInstructions: "ROLE", runId: "R1", taskId: "TASK-1", role: "code_reviewer", brief, platform: "linux" }).includes(WINDOWS_TEXT_READS[0]));
 });
 
-test("every read form named in the Windows rule returns Turkish text intact under ConstrainedLanguage mode", { skip: process.platform !== "win32" }, () => {
+test("every read form named in the Windows rule returns Turkish text intact under ConstrainedLanguage mode", { skip: process.platform !== "win32" }, (t) => {
+  const rgProbe = spawnSync("rg", ["--version"], { encoding: "utf8", windowsHide: true });
+  if (rgProbe.error?.code === "ENOENT" || (rgProbe.status !== 0 && /not recognized|not found/i.test(rgProbe.stderr ?? ""))) return t.skip("rg executable is not available on PATH");
   const dir = fs.mkdtempSync(path.join(os.homedir(), "agentchef-clm-")); // git refuses some temp roots; home is safe and removed below
   try {
     const text = "Kendi Sunucunda Barındırma · Şifre Yöneticisi · Ayrıcalıklı Erişim · ğüşöçİı";

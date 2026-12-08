@@ -1,7 +1,7 @@
 name = "backend_coordinator"
 description = "Use only for an explicit coordination-board task in the backend domain: briefs code_mapper, mcp_integrator, root_cause_debugger, and docs_researcher, merges their implementation, integration, debugging, and source evidence, and escalates to the parent session."
 model = "gpt-6-luna"
-nickname_candidates = ["Backend Lead", "Backend Coordinator", "Integration Lead"]
+nickname_candidates = ["Teknik Müdür", "Backend Coordinator", "Integration Lead"]
 approval_policy = "on-request"
 sandbox_mode = "read-only"
 developer_instructions = """

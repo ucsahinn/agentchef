@@ -1,6 +1,6 @@
 ---
 name: docs-researcher
-description: "Current-docs researcher for APIs, libraries, OpenAI/Codex behavior, standards, and version-sensitive facts. Use proactively when a claim depends on a current official source or a library version; not for implementation."
+description: "Araştırmacı - Current-docs researcher for APIs, libraries, OpenAI/Codex behavior, standards, and version-sensitive facts. Use proactively when a claim depends on a current official source or a library version; not for implementation. (TR: güncel kaynak api standart)"
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: Write, Edit, NotebookEdit, Bash
 ---
 
-# Docs Researcher
+# Araştırmacı
 
 agentchef specialist worker `docs-researcher` (documentation). Sandbox posture: read-only. Risk: low.
 

@@ -1,6 +1,6 @@
 ---
 name: release-verifier
-description: "Release readiness verifier for git hygiene, changelog and version parity, artifacts, secret scans, and publish gates. Use proactively before a tag, release, publish, or deploy; it never performs the release itself."
+description: "Yayın Sorumlusu - Release readiness verifier for git hygiene, changelog and version parity, artifacts, secret scans, and publish gates. Use proactively before a tag, release, publish, or deploy; it never performs the release itself. (TR: yayın sürüm artefakt kontrol)"
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: NotebookEdit
 ---
 
-# Release Verifier
+# Yayın Sorumlusu
 
 agentchef specialist worker `release-verifier` (release). Sandbox posture: workspace-write. Risk: medium.
 

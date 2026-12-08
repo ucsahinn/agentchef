@@ -89,7 +89,7 @@ tablolari veya `npm run chef -- --routing --task "<istek>"`.
 | Buyuk skills ve agents katalogu | Validasyonlu `catalog/skills.json` ve `catalog/agents.json`. | Genis cross-harness kataloglari komple import etmez. |
 | Manifest-driven install | `manifests/install-plan.json` ve `scripts/plan-install.mjs`. | Plan preview'da gorunmeyen global write yok. |
 | Doctor/status komutlari | `npm run codex:doctor` ve JSON cikti. | Diagnostic sirasinda user secret okumaz veya global Codex state yazmaz. |
-| Plugin dagitimi | Üç incelenmiş hook taşıyan lokal `agentchef` plugin'i: Agent spawn guard'ı, SessionEnd süreç taraması ve 1.3.4 ile prompt gönderiminde çalışan routing hint (katalog tanımlayıcılarından tek satır, prompt metni saklanmaz). | Başka hiçbir context ekleyen hook, genis MCP veya external auth yok. |
+| Plugin dagitimi | Üç incelenmiş hook taşıyan lokal `agentchef` plugin'i: Agent spawn guard'ı, SessionEnd süreç taraması ve 1.3.4 ile prompt gönderiminde çalışan routing hint (katalog tanımlayıcılarından tek satır, prompt metni saklanmaz). | Ad-hoc ve incelenmemiş context hook'ları, geniş MCP veya external auth yok. Beyin gibi kullanıcının kurduğu incelenmiş companion'lar context ekleyebilir. |
 | Legacy command uyumlulugu | Slash-like adlari Codex yuzeylerine map eden dokuman. | 80+ command shim veya deprecated prompt wrapper yok. |
 | Security/runtime hardening | Gitleaks, workflow hardening, MCP least privilege, install backup ve bekleme sonrası sahiplik kapsamlı stale-MCP temizliği. | Genis cleanup, auto-publish, token scraping veya genis command allow rule yok. |
 

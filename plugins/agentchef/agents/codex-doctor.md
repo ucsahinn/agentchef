@@ -1,6 +1,6 @@
 ---
 name: codex-doctor
-description: "Controlled setup diagnostician for AgentChef and Codex starter health, catalog drift, install-plan coverage, and safe next checks. Use proactively when install, config, MCP, or plugin state looks wrong; it changes nothing without approval."
+description: "Kurulum Doktoru - Controlled setup diagnostician for AgentChef and Codex starter health, catalog drift, install-plan coverage, and safe next checks. Use proactively when install, config, MCP, or plugin state looks wrong; it changes nothing without approval. (TR: kurulum codex mcp yapılandırma)"
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: NotebookEdit
 ---
 
-# Codex Doctor
+# Kurulum Doktoru
 
 agentchef specialist worker `codex-doctor` (diagnostics). Sandbox posture: workspace-write. Risk: medium.
 

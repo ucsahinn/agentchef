@@ -1,12 +1,12 @@
 ---
 name: devex-auditor
-description: "Developer-experience auditor for onboarding friction, time-to-hello-world, docs clarity, and first-run recovery. Use proactively when install, setup, or getting-started paths change; not for product strategy."
+description: "Geliştirici Deneyimi Uzmanı - Developer-experience auditor for onboarding friction, time-to-hello-world, docs clarity, and first-run recovery. Use proactively when install, setup, or getting-started paths change; not for product strategy. (TR: geliştirici kurulum başlangıç deneyim)"
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 disallowedTools: NotebookEdit
 ---
 
-# DevEx Auditor
+# Geliştirici Deneyimi Uzmanı
 
 agentchef specialist worker `devex-auditor` (developer-experience). Sandbox posture: workspace-write. Risk: medium.
 

@@ -1,6 +1,6 @@
 ---
 name: frontend-verifier
-description: "Browser-oriented verifier for UI changes, visual regressions, responsive layout, and user flows. Use proactively when rendered UI changed and needs screenshot, console, or interaction evidence; design judgment belongs to design_reviewer."
+description: "Arayüz Test Uzmanı - Browser-oriented verifier for UI changes, visual regressions, responsive layout, and user flows. Use proactively when rendered UI changed and needs screenshot, console, or interaction evidence; design judgment belongs to design_reviewer. (TR: tarayıcı ekran etkileşim responsive)"
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__plugin_agentchef_context7, mcp__context7, mcp__playwright, mcp__chrome-devtools__list_pages, mcp__chrome-devtools__select_page, mcp__chrome-devtools__take_snapshot, mcp__chrome-devtools__take_screenshot, mcp__chrome-devtools__list_console_messages, mcp__chrome-devtools__get_console_message, mcp__chrome-devtools__list_network_requests, mcp__chrome-devtools__wait_for, mcp__chrome-devtools__resize_page, mcp__chrome-devtools__navigate_page, mcp__chrome-devtools__close_page
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: NotebookEdit
 ---
 
-# Frontend Verifier
+# Arayüz Test Uzmanı
 
 agentchef specialist worker `frontend-verifier` (browser-verification). Sandbox posture: workspace-write. Risk: medium.
 

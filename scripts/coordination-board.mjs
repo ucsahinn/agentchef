@@ -28,6 +28,7 @@ const COMMANDS = {
   init: [],
   create: ["id", "title", "owner-coordinator", "owner-agent", "owner-session", "write-repo", "write-paths", "strict-scope"],
   assign: ["task", "owner-agent", "owner-session", "owner-coordinator", "by"],
+  claim: ["task", "owner-agent", "owner-session", "owner-coordinator", "by"],
   transition: ["task", "status", "verified-by", "reason", "by"],
   handoff: ["task", "source-coordinator", "target-coordinator", "question", "evidence", "conflict", "decision-needed", "verification-need"],
   "resolve-handoff": ["task", "handoff", "answer"],
@@ -37,7 +38,8 @@ const COMMANDS = {
   "handoff-check": ["handoff", "handoff-file"],
   "renew-lease": ["task", "minutes", "by"],
   "add-evidence": ["task", "evidence", "evidence-file"],
-  show: ["task", "status", "owner"]
+  show: ["task", "status", "owner"],
+  ready: []
 };
 const STATELESS = new Set(["brief-check", "handoff-check"]);
 const USAGE = `Usage: coordination-board <${Object.keys(COMMANDS).join("|")}> --state <path> [--json]`;
@@ -52,7 +54,7 @@ function parse(argv) {
     const token = rest[index];
     if (!token.startsWith("--")) throw new Error(`Unexpected argument: ${token}`);
     const key = token.slice(2);
-    if (key === "json" || key === "strict-scope") { options[key.replaceAll("-", "")] = true; continue; }
+    if (key === "json" || key === "strict-scope" || key === "strictscope" || key === "allow-overlap") { options[key.replaceAll("-", "")] = true; continue; }
     if (key === "help") return { help: true };
     if (!accepted.has(key)) throw new Error(`${command} does not accept --${key}. Accepted: ${[...accepted].map((name) => `--${name}`).join(", ")}.`);
     // A value may itself start with "--" (evidence such as "--json works");
@@ -101,7 +103,7 @@ function mutate(statePath, callback) {
 try {
   const parsedArgs = parse(process.argv.slice(2));
   if (parsedArgs.help) {
-    console.log(USAGE);
+    console.log(`${USAGE}\nready lists todo cards without active write-scope conflicts; this board schema has no dependency field. --strictscope remains accepted for compatibility; use --allow-overlap to opt out of strict write-scope checks.`);
   } else {
     const { command, options } = parsedArgs;
     let task;
@@ -119,14 +121,20 @@ try {
           task = mutate(options.state, (current) => {
             const created = createTask(current, { id: options.id, title: options.title, ownerCoordinator: options["owner-coordinator"], ownerAgent: options["owner-agent"], ownerSession: options["owner-session"], writeRepo: options["write-repo"], writePaths: options["write-paths"] });
             conflicts = scopeConflicts(current, created, Date.now());
-            if (options.strictscope && conflicts.length) throw new Error(`Write scope conflicts with live leases: ${conflicts.map((entry) => entry.taskId).join(", " )}.`);
+            if (!options.allowoverlap && conflicts.length) throw new Error(`Write scope conflicts with active cards: ${conflicts.map((entry) => entry.taskId).join(", ")}.`);
             return created;
           });
           output({ ok: true, task, scopeConflicts: conflicts });
         }
         break;
       case "assign":
-        task = mutate(options.state, (current) => assignTask(current, { taskId: options.task, ownerAgent: options["owner-agent"], ownerSession: options["owner-session"], ownerCoordinator: options["owner-coordinator"], by: options.by }));
+      case "claim":
+        task = mutate(options.state, (current) => {
+          const target = current.tasks.find((entry) => entry.id === options.task);
+          const conflicts = target ? scopeConflicts(current, target) : [];
+          if (!options.allowoverlap && conflicts.length) throw new Error(`Write scope conflicts with active cards: ${conflicts.map((entry) => entry.taskId).join(", ")}.`);
+          return assignTask(current, { taskId: options.task, ownerAgent: options["owner-agent"], ownerSession: options["owner-session"], ownerCoordinator: options["owner-coordinator"], by: options.by, allowOverlap: options.allowoverlap });
+        });
         output({ ok: true, task });
         break;
       case "transition":
@@ -206,6 +214,13 @@ try {
       case "show":
         output({ ok: true, ...showTasks(readState(options.state), options.task, { status: options.status, owner: options.owner }) });
         break;
+      case "ready": {
+        const state = readState(options.state);
+        const ready = state.tasks.filter((entry) => entry.status === "todo" && scopeConflicts(state, entry).length === 0)
+          .sort((a, b) => (Number(a.priority ?? 0) - Number(b.priority ?? 0)) || String(a.createdAt).localeCompare(String(b.createdAt)));
+        output({ ok: true, tasks: ready, note: "Board schema has no dependency field; todo cards are filtered by active write-scope conflicts." });
+        break;
+      }
       default:
         throw new Error(`Unknown command: ${command}`);
     }

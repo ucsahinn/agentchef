@@ -1,6 +1,6 @@
 ---
 name: context-architect
-description: "Read-only strategist for where instructions belong: prompts, AGENTS.md, skills, plugins, MCP, hooks, memory, or config. Use proactively when a rule or workflow needs a durable home; not for writing the content itself."
+description: "Sistem Mimarı - Read-only strategist for where instructions belong: prompts, AGENTS.md, skills, plugins, MCP, hooks, memory, or config. Use proactively when a rule or workflow needs a durable home; not for writing the content itself. (TR: talimat bağlam araç yerleşimi)"
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: Write, Edit, NotebookEdit, Bash
 ---
 
-# Context Architect
+# Sistem Mimarı
 
 agentchef specialist worker `context-architect` (context-engineering). Sandbox posture: read-only. Risk: low.
 
