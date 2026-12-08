@@ -287,7 +287,7 @@ Durumlar `backlog`, `todo`, `in_progress`, `review`, `done`, `blocked` ve
   JWT'ler ve URL içindeki kimlik bilgileri de dahildir.
 - `attach-report --task <id> --report-path <dosya>`, state dosyasının
   create ve assign etkin kapsam ?ak??malar?n? varsay?lan olarak reddeder; `--allow-overlap`
-  bu denetimi atlar. `ready`, etkin kapsam ?ak??mas? olmayan todo kartlar?n? listeler
+  bu denetimi atlar. `ready`, etkin kapsam ?ak??mas? olmayan `todo` kartlar?n? listeler
   (ge?erli ?emada ba??ml?l?k alan? yoktur). Glob kapsamlar? temkinli kar??la?t?r?l?r;
   `blocked` ge?i?i kiray? b?rak?r.
 - Pano ve koşu kaydı yazımları kısa süren bir Windows paylaşım ihlalinde
