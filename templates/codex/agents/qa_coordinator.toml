@@ -1,7 +1,7 @@
 name = "qa_coordinator"
 description = "Use only for an explicit coordination-board task in the QA domain: briefs qa_lead, test_verifier, and security_auditor, merges their quality, verification, and security evidence, and escalates to the parent session."
 model = "gpt-6-luna"
-nickname_candidates = ["QA Coordinator", "Assurance Lead", "Quality Lead"]
+nickname_candidates = ["Kalite Müdürü", "Assurance Lead", "Quality Lead"]
 approval_policy = "on-request"
 sandbox_mode = "read-only"
 developer_instructions = """

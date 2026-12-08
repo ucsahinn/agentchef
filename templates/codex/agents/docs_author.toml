@@ -1,7 +1,7 @@
 name = "docs_author"
 description = "Documentation author for Diataxis coverage, stale claims, release docs, and missing guides. Use proactively when behavior, install steps, or public copy changed and the docs must follow; code review belongs to code_reviewer."
 model = "gpt-6-luna"
-nickname_candidates = ["Docs Author", "Guide Author", "Docs Writer"]
+nickname_candidates = ["Teknik Yazar", "Guide Author", "Docs Writer"]
 sandbox_mode = "workspace-write"
 web_search = "live"
 developer_instructions = """

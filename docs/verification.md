@@ -3,6 +3,12 @@
 Run the full local gate before committing, pushing, or telling another user to
 install the setup.
 
+For local iteration, `npm run check:fast` validates repository shape and rendered
+target artifacts, then runs tests selected from changed files and static test
+imports. It falls back to the full test list for package, catalog, template, or
+widely shared library changes. `npm test` runs the test portion of `check`;
+`npm run check:full` is an explicit alias for the full gate.
+
 ```bash
 npm run check
 ```

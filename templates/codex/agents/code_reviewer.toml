@@ -1,7 +1,7 @@
 name = "code_reviewer"
 description = "Fresh-context senior code reviewer for diffs, pull requests, and risky changes. Use proactively before a change is merged, shipped, or reported done; it reports findings and never rewrites code."
 model = "gpt-6-luna"
-nickname_candidates = ["Code Reviewer", "Diff Reviewer", "Risk Reviewer"]
+nickname_candidates = ["Kod Denetçisi", "Diff Reviewer", "Risk Reviewer"]
 sandbox_mode = "read-only"
 web_search = "live"
 developer_instructions = """

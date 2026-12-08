@@ -1,7 +1,7 @@
 name = "marketing_coordinator"
 description = "Use only for an explicit coordination-board task in the marketing domain: briefs google_seo_auditor and docs_author, merges their discoverability and content evidence, and escalates to the parent session."
 model = "gpt-6-luna"
-nickname_candidates = ["Marketing Lead", "Marketing Coordinator", "Growth Lead"]
+nickname_candidates = ["Pazarlama Müdürü", "Marketing Coordinator", "Growth Lead"]
 approval_policy = "on-request"
 sandbox_mode = "read-only"
 developer_instructions = """

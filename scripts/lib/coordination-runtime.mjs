@@ -182,7 +182,7 @@ export function scopeConflicts(state, task, now = Date.now()) {
   if (!task.writeScope) return [];
   const conflicts = [];
   for (const other of state.tasks) {
-    if (other === task || TERMINAL.has(other.status) || !other.writeScope || !leaseLive(other, now)) continue;
+    if (other === task || (!(["todo", "in_progress", "review"].includes(other.status)) && !leaseLive(other, now)) || !other.writeScope) continue;
     if (other.writeScope.repo.toLowerCase() !== task.writeScope.repo.toLowerCase()) continue;
     const clash = task.writeScope.paths.find((mine) => other.writeScope.paths.some((theirs) => pathsOverlap(mine, theirs)));
     if (clash) conflicts.push({ taskId: other.id, repo: other.writeScope.repo, path: clash });
@@ -374,6 +374,7 @@ export function createTask(state, input) {
 
 export function assignTask(state, input) {
   const task = openTask(state, input.taskId, "assign");
+  if (!input.allowOverlap) assertNoScopeConflict(state, task, Date.now());
   if (!input.ownerAgent && !input.ownerCoordinator) fail("assign needs --owner-agent or --owner-coordinator.");
   const from = task.owner?.agent ?? null;
   if (input.ownerAgent) {
@@ -426,7 +427,7 @@ export function transitionTask(state, input) {
     if (task.writeScope && !leaseLive(task, now)) {
       fail("A task with a write scope needs a live lease before in_progress (coordination-board renew-lease).");
     }
-    assertNoScopeConflict(state, task, now);
+    if (!input.allowOverlap) assertNoScopeConflict(state, task, now);
   }
   if (target === "review" && task.evidence.length === 0) {
     fail("Evidence is required before in_progress can transition to review (coordination-board add-evidence).");
@@ -529,7 +530,7 @@ export function renewLease(state, input) {
     fail(`${task.id} is owned by ${task.owner.agent}; ${by} cannot renew its lease (reassign it first).`);
   }
   const now = input.now ?? Date.now();
-  assertNoScopeConflict(state, task, now);
+  if (!input.allowOverlap) assertNoScopeConflict(state, task, now);
   task.leaseUntil = new Date(now + minutes * 60_000).toISOString();
   record(task, input, { action: "renew-lease", to: task.leaseUntil, ...(by ? { by } : {}) });
   return task;

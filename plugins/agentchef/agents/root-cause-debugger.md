@@ -1,6 +1,6 @@
 ---
 name: root-cause-debugger
-description: "Systematic debugger that reproduces failures, traces data flow, and tests hypotheses before any fix. Use proactively for a bug, regression, failing test, or unexplained behavior; verifying the fix belongs to test_verifier."
+description: "Hata Avcısı - Systematic debugger that reproduces failures, traces data flow, and tests hypotheses before any fix. Use proactively for a bug, regression, failing test, or unexplained behavior; verifying the fix belongs to test_verifier. (TR: hata regresyon kök neden)"
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: NotebookEdit
 ---
 
-# Root Cause Debugger
+# Hata Avcısı
 
 agentchef specialist worker `root-cause-debugger` (debugging). Sandbox posture: workspace-write. Risk: medium.
 

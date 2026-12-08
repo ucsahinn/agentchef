@@ -200,10 +200,10 @@ test("releasing a task frees its lease; two open tasks cannot lease overlapping 
   ok(run(["init", "--state", state]));
   toReview(state, "TASK-80", { scope: "scripts/lib" });
   ok(move(state, "TASK-80", "in_progress", ["--reason", "rework"]));
-  ok(run(["create", "--state", state, "--id", "TASK-81", "--title", "Overlap", "--owner-coordinator", "qa_coordinator", "--owner-agent", "claude", "--write-repo", "AgentChef", "--write-paths", "Scripts/lib/board.mjs"]));
-  assert.match(run(["renew-lease", "--state", state, "--task", "TASK-81", "--minutes", "30"]).stderr, /TASK-80 holds a live lease on agentchef:Scripts\/lib\/board\.mjs/);
-  ok(move(state, "TASK-80", "todo", ["--reason", "handing over"]));
+  assert.match(run(["create", "--state", state, "--id", "TASK-81", "--title", "Overlap", "--owner-coordinator", "qa_coordinator", "--owner-agent", "claude", "--write-repo", "AgentChef", "--write-paths", "Scripts/lib/board.mjs"]).stderr, /TASK-80/);
+  ok(move(state, "TASK-80", "blocked", ["--reason", "handing over"]));
   assert.equal(ok(run(["show", "--state", state, "--task", "TASK-80"])).task.leaseUntil, null);
+  ok(run(["create", "--state", state, "--id", "TASK-81", "--title", "Overlap", "--owner-coordinator", "qa_coordinator", "--owner-agent", "claude", "--write-repo", "AgentChef", "--write-paths", "Scripts/lib/board.mjs"]));
   ok(run(["renew-lease", "--state", state, "--task", "TASK-81", "--minutes", "30"]));
 });
 
@@ -510,14 +510,30 @@ test("attach-report validates report files and records their byte count", () => 
   assert.match(run(["attach-report", "--state", state, "--task", "TASK-RPT", "--report-path", secret]).stderr, /contains a .* rejected/);
 });
 
-test("create reports live scope conflicts and strict-scope rejects them", () => {
+test("create and assign reject active scope conflicts unless overlap is explicitly allowed", () => {
   const { state } = fixture();
   ok(run(["init", "--state", state]));
   ok(run(["create", "--state", state, "--id", "TASK-GLOB", "--title", "Glob", "--owner-coordinator", "qa_coordinator", "--owner-agent", "codex", "--write-repo", "agentchef", "--write-paths", "docs/**"]));
-  ok(run(["renew-lease", "--state", state, "--task", "TASK-GLOB", "--minutes", "10"]));
-  const result = ok(run(["create", "--state", state, "--id", "TASK-FILE", "--title", "File", "--owner-coordinator", "qa_coordinator", "--owner-agent", "claude", "--write-repo", "agentchef", "--write-paths", "docs/a.md"]));
-  assert.deepEqual(result.scopeConflicts.map((entry) => entry.taskId), ["TASK-GLOB"]);
-  assert.match(run(["create", "--state", state, "--id", "TASK-STRICT", "--title", "Strict", "--owner-coordinator", "qa_coordinator", "--write-repo", "agentchef", "--write-paths", "docs/b.md", "--strict-scope"]).stderr, /TASK-GLOB/);
+  ok(move(state, "TASK-GLOB", "todo"));
+  assert.match(run(["create", "--state", state, "--id", "TASK-FILE", "--title", "File", "--owner-coordinator", "qa_coordinator", "--owner-agent", "claude", "--write-repo", "agentchef", "--write-paths", "docs/a.md"]).stderr, /TASK-GLOB/);
+  const allowed = ok(run(["create", "--state", state, "--id", "TASK-FILE", "--title", "File", "--owner-coordinator", "qa_coordinator", "--owner-agent", "claude", "--write-repo", "agentchef", "--write-paths", "docs/a.md", "--allow-overlap"]));
+  assert.deepEqual(allowed.scopeConflicts.map((entry) => entry.taskId), ["TASK-GLOB"]);
+  assert.match(run(["assign", "--state", state, "--task", "TASK-FILE", "--owner-agent", "codex"]).stderr, /TASK-GLOB/);
+  ok(run(["assign", "--state", state, "--task", "TASK-FILE", "--owner-agent", "codex", "--allow-overlap"]));
+  assert.equal(run(["create", "--state", state, "--id", "TASK-COMPAT", "--title", "Compat", "--owner-coordinator", "qa_coordinator", "--write-repo", "agentchef", "--write-paths", "docs/b.md", "--strictscope"]).status, 1, "strictscope remains accepted; overlap checks stay strict by default");
+});
+
+test("ready lists todo tasks without active scope conflicts in priority then creation order", () => {
+  const { state } = fixture();
+  ok(run(["init", "--state", state]));
+  ok(run(["create", "--state", state, "--id", "TASK-A", "--title", "A", "--owner-coordinator", "qa_coordinator", "--write-repo", "agentchef", "--write-paths", "a.mjs"]));
+  ok(run(["create", "--state", state, "--id", "TASK-B", "--title", "B", "--owner-coordinator", "qa_coordinator", "--write-repo", "agentchef", "--write-paths", "b.mjs"]));
+  ok(run(["create", "--state", state, "--id", "TASK-C", "--title", "C", "--owner-coordinator", "qa_coordinator", "--write-repo", "agentchef", "--write-paths", "a.mjs"]));
+  ok(move(state, "TASK-A", "todo"));
+  ok(move(state, "TASK-B", "todo"));
+  const ready = ok(run(["ready", "--state", state]));
+  assert.deepEqual(ready.tasks.map((task) => task.id), ["TASK-A", "TASK-B"]);
+  assert.match(ready.note, /no dependency field/);
 });
 
 test("replaceFileSync retries transient Windows sharing errors and rethrows the rest", async () => {

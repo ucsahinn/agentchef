@@ -12,9 +12,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { recommendProfiles } from "./routing-recommendation.mjs";
 
 const PLUGIN = "agentchef";
 const agentsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "agents");
+const repositoryRoot = path.resolve(agentsDirectory, "..", "..", "..");
 
 // Claude Code names a plugin agent "agentchef:<role>" in the Agent tool and,
 // in some hook inputs, "plugin_agentchef_<role>" or "plugin:agentchef:<role>".
@@ -41,9 +43,29 @@ function spawnPolicy(role) {
   return { worker: false, allowed: new Set(list[1].split(",").map((entry) => entry.trim()).filter(Boolean)) };
 }
 
-export function decide(input) {
+export function decide(input, dependencies = {}) {
   // "Task" is the Agent tool's earlier name.
-  if (!["Agent", "Task"].includes(input?.tool_name) || !input.agent_type) return null;
+  if (!["Agent", "Task"].includes(input?.tool_name)) return null;
+  if (!input.agent_type) {
+    try {
+      const target = String(input.tool_input?.subagent_type ?? "").trim();
+      const prompt = typeof input.tool_input?.prompt === "string" ? input.tool_input.prompt : "";
+      if (target && target !== "general-purpose") return null;
+      if (/^genel-gerekce:[^\S\r\n]*\S[^\r\n]*(?:\r?\n|$)/i.test(prompt)) return null;
+      const routing = dependencies.routing ?? JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "routing-index.json"), "utf8"));
+      const catalog = dependencies.catalog ?? JSON.parse(fs.readFileSync(path.join(repositoryRoot, "catalog", "agents.json"), "utf8"));
+      const specialistNames = [...new Set(catalog.coordinatorDomains.flatMap((domain) => domain.specialists))];
+      const specialists = new Set(specialistNames);
+      const match = (dependencies.recommendProfiles ?? recommendProfiles)(routing.profiles, prompt, 1)[0];
+      let choices = (match?.profile.agents || []).filter((name) => specialists.has(name)).slice(0, 5);
+      choices = [...choices, ...specialistNames.filter((name) => !choices.includes(name))].slice(0, 5);
+      if (!choices.length) return null;
+      return `Choose a matching AgentChef specialist: ${choices.map((name) => `agentchef:${name.replace(/_/g, "-")}`).join(", ")}. If no specialist fits, put this as the first line of the prompt: genel-gerekce: <why no specialist fits>.`;
+    } catch {
+      // Guard errors must never prevent a tool call.
+      return null;
+    }
+  }
   const caller = roleName(input.agent_type);
   if (!caller) return null;
   const policy = spawnPolicy(caller);

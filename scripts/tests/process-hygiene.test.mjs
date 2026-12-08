@@ -526,7 +526,7 @@ test("the SessionEnd hook records only the owner, from the chain the wrapper pas
   assert.equal(fs.existsSync(record), false, "no owner, no sweep");
 });
 
-test("the Windows hook wrapper passes a readable owner chain within Codex's three seconds", { skip: process.platform !== "win32" }, () => {
+test("the Windows hook wrapper passes a readable owner chain within Codex's three seconds", { skip: process.platform !== "win32" }, (t) => {
   const config = JSON.parse(fs.readFileSync(path.join(root, "plugins", "agentchef", "hooks", "process-hygiene.json"), "utf8"));
   const command = config.hooks.SessionEnd[0].hooks[0].commandWindows;
   const inner = /^powershell\.exe -NoProfile -NonInteractive -Command "(.*)"$/s.exec(command)[1];
@@ -534,8 +534,10 @@ test("the Windows hook wrapper passes a readable owner chain within Codex's thre
   const probe = inner.replace(/; & node .*$/s, "; $c -join ','");
   const started = Date.now();
   const run = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", probe], { encoding: "utf8", windowsHide: true, timeout: 30_000 });
-  assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout.trim(), /^\d+:\d+:[^,]+(,\d+:\d+:[^,]+)*$/, "pid:startMs:name entries");
+  const output = `${run.stdout}\n${run.stderr}`;
+  if (/Get-CimInstance|Get-WmiObject/i.test(output) && /denied|not authorized|access is denied|blocked/i.test(output)) return t.skip(`CIM owner-chain query denied by sandbox: ${output.trim()}`);
+  assert.equal(run.status, 0, `stdout: ${run.stdout}\nstderr: ${run.stderr}`);
+  assert.match(run.stdout.trim(), /^\d+:\d+:[^,]+(,\d+:\d+:[^,]+)*$/, `pid:startMs:name entries; stdout: ${run.stdout}; stderr: ${run.stderr}`);
   // Recorded, not asserted: a loaded machine can exceed it, and then Codex
   // stops the hook and no sweep is scheduled (fail-closed).
   console.log(`owner-chain wrapper took ${Date.now() - started} ms`);

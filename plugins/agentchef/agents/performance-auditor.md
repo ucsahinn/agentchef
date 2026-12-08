@@ -1,6 +1,6 @@
 ---
 name: performance-auditor
-description: "Performance auditor for page speed, Core Web Vitals, resource budgets, and post-change regressions. Use proactively when a change can affect load time, bundle size, or runtime cost; search-facing metadata and indexing belongs to google_seo_auditor."
+description: "Performans Uzmanı - Performance auditor for page speed, Core Web Vitals, resource budgets, and post-change regressions. Use proactively when a change can affect load time, bundle size, or runtime cost; search-facing metadata and indexing belongs to google_seo_auditor. (TR: performans hız kaynak maliyet)"
 tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch, mcp__plugin_agentchef_context7, mcp__context7, mcp__chrome-devtools__list_pages, mcp__chrome-devtools__select_page, mcp__chrome-devtools__take_snapshot, mcp__chrome-devtools__take_screenshot, mcp__chrome-devtools__list_console_messages, mcp__chrome-devtools__get_console_message, mcp__chrome-devtools__list_network_requests, mcp__chrome-devtools__wait_for, mcp__chrome-devtools__resize_page, mcp__chrome-devtools__navigate_page, mcp__chrome-devtools__close_page
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: NotebookEdit
 ---
 
-# Performance Auditor
+# Performans Uzmanı
 
 agentchef specialist worker `performance-auditor` (performance). Sandbox posture: workspace-write. Risk: medium.
 

@@ -91,7 +91,7 @@ AgentChef agent fits a task, use the single source: the tables in
 | Large skills and agents catalog | Reviewed `catalog/skills.json` and `catalog/agents.json` with validation gates. | Importing broad cross-harness catalogs wholesale. |
 | Manifest-driven install | `manifests/install-plan.json` plus `scripts/plan-install.mjs`. | Hidden global writes or install behavior not shown in the plan preview. |
 | Doctor/status commands | `npm run codex:doctor` and JSON output. | Reading user secrets or mutating global Codex state during diagnostics. |
-| Plugin distribution | Local `agentchef` plugin with three reviewed hooks: the Agent spawn guard, the SessionEnd process sweep, and, from 1.3.4, the prompt-submit routing hint (one catalog-identifier line, no stored prompt text). | Any other context-injecting hook, broad MCP, or external auth. |
+| Plugin distribution | Local `agentchef` plugin with three reviewed hooks: the Agent spawn guard, the SessionEnd process sweep, and, from 1.3.4, the prompt-submit routing hint (one catalog-identifier line, no stored prompt text). | Ad-hoc unreviewed context hooks, broad MCP, or external auth. User-installed reviewed companions such as Beyin may add context. |
 | Legacy command compatibility | Documentation that maps slash-like names to Codex surfaces. | 80+ command shims or deprecated prompt wrappers. |
 | Security/runtime hardening | Gitleaks, workflow hardening, MCP least privilege, install backups, and owner-scoped stale-MCP cleanup after a grace period. | Broad cleanup, auto-publish, token scraping, or broad command allow rules. |
 

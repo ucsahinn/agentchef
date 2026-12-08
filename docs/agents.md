@@ -251,10 +251,14 @@ on the `Agent` tool (`plugins/agentchef/scripts/agent-spawn-guard.mjs`):
   so it is denied.
 - Any spawn by an AgentChef worker is denied, and so is any spawn by an
   AgentChef-named caller the plugin has no agent file for.
-- The main session, your own agents, and non-AgentChef plugin agents are never
-  blocked, except a session started with `claude --agent agentchef:<role>`,
-  which runs under that role's rule. Input the hook cannot read is let
-  through, so Claude Code's own rules decide.
+- In the main session, a missing, blank, or `general-purpose` target is denied
+  once with 3–5 suggested `agentchef:<kebab-name>` specialists, selected from a
+  matched routing profile when possible. To deliberately use `general-purpose`,
+  start the prompt with `genel-gerekce: <why no specialist fits>`. A named
+  specialist, built-in, user agent, or other plugin agent passes this check.
+- A session started with `claude --agent agentchef:<role>` runs under that
+  role's existing rule. Input the hook cannot read, or an internal guard error,
+  is let through so Claude Code's own rules decide.
 - The hook recognizes the caller as `agentchef:<role>`,
   `plugin_agentchef_<role>`, or `plugin:agentchef:<role>`, and the tool as
   `Agent` or its earlier name `Task`.

@@ -1,7 +1,7 @@
 name = "performance_auditor"
 description = "Performance auditor for page speed, Core Web Vitals, resource budgets, and post-change regressions. Use proactively when a change can affect load time, bundle size, or runtime cost; search-facing metadata and indexing belongs to google_seo_auditor."
 model = "gpt-6-luna"
-nickname_candidates = ["Performance Auditor", "Vitals Auditor", "Speed Auditor"]
+nickname_candidates = ["Performans Uzmanı", "Vitals Auditor", "Speed Auditor"]
 sandbox_mode = "workspace-write"
 web_search = "live"
 developer_instructions = """

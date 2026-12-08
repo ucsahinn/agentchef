@@ -251,9 +251,13 @@ agent türünü başlatabilir. 1.3.3 ile plugin bu açığı
   bu yüzden reddedilir.
 - Bir AgentChef worker'ının her spawn denemesi reddedilir; plugin'de agent
   dosyası olmayan AgentChef adlı bir çağıranınki de.
-- Ana oturum, senin kendi agent'ların ve AgentChef dışı plugin agent'ları
-  engellenmez; yalnız `claude --agent agentchef:<rol>` ile açılan oturum o rolün
-  kuralına tabidir. Hook'un okuyamadığı girdi geçirilir ve kararı Claude
+- Ana oturumda hedef eksik, boş veya `general-purpose` ise eşleşen routing
+  profilinden seçilmiş 3–5 `agentchef:<kebab-ad>` uzmanıyla bir kez reddedilir.
+  `general-purpose` kullanımını bilinçli seçmek için prompt'un ilk satırına
+  `genel-gerekce: <neden hiçbir uzman uygun değil>` yaz. Adlandırılmış uzman,
+  yerleşik, kullanıcıya ait veya başka plugin agent'ı bu kontrolden geçer.
+- `claude --agent agentchef:<rol>` ile açılan oturum mevcut rol kuralına tabidir.
+  Hook'un okuyamadığı girdi veya dahili guard hatası geçirilir ve kararı Claude
   Code'un kendi kuralları verir.
 - Hook çağıranı `agentchef:<rol>`, `plugin_agentchef_<rol>` ya da
   `plugin:agentchef:<rol>` olarak, aracı da `Agent` ya da eski adı `Task`

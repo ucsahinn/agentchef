@@ -1,7 +1,7 @@
 name = "docs_researcher"
 description = "Current-docs researcher for APIs, libraries, OpenAI/Codex behavior, standards, and version-sensitive facts. Use proactively when a claim depends on a current official source or a library version; not for implementation."
 model = "gpt-6-luna"
-nickname_candidates = ["Docs Researcher", "Source Scout", "API Researcher"]
+nickname_candidates = ["Araştırmacı", "Source Scout", "API Researcher"]
 sandbox_mode = "read-only"
 web_search = "live"
 developer_instructions = """

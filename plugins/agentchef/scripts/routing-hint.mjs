@@ -197,7 +197,7 @@ export function decide(input, index, state) {
     verifier: profile.verifier,
     autoVerify: profile.autoVerify,
     agents: profile.agents
-  }, { version: index.pluginVersion, cap: index.cap });
+  }, { version: index.pluginVersion, cap: index.cap, target: "claude" });
   if (/^[\[{]/.test(line)) return { line: null, skipped: "low" };
   return { line, skipped: null, profileId: profile.id };
 }

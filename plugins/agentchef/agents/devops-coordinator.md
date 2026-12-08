@@ -1,6 +1,6 @@
 ---
 name: devops-coordinator
-description: "Use only for an explicit coordination-board task in the devops domain: briefs performance_auditor, codex_doctor, and devex_auditor, merges their performance, runtime-health, setup, and onboarding evidence, and escalates to the parent session."
+description: "Operasyon Müdürü - Use only for an explicit coordination-board task in the devops domain: briefs performance_auditor, codex_doctor, and devex_auditor, merges their performance, runtime-health, setup, and onboarding evidence, and escalates to the parent session. (TR: operasyon kurulum performans izleme)"
 tools: Read, Grep, Glob, Agent(agentchef:performance-auditor, agentchef:codex-doctor, agentchef:devex-auditor)
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: Write, Edit, NotebookEdit, Bash
 ---
 
-# DevOps Lead
+# Operasyon Müdürü
 
 agentchef coordinator `devops-coordinator` for the devops domain.
 

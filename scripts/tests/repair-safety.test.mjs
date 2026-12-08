@@ -191,7 +191,7 @@ test("repair apply contends on AGENTS_HOME before it mutates CODEX_HOME", () => 
   try {
     const result = runRepair(target, ["--apply"]);
     const payload = report(result);
-    assert.equal(result.status, 1);
+    assert.equal(result.status, 1, `planned managed files: ${JSON.stringify(payload.managedFiles?.changed ?? payload.managedFiles?.plannedFiles ?? payload.managedFiles ?? null)}`);
     assert.match(payload.failures.join("\n"), /already in progress/i);
     assert.equal(fs.existsSync(path.join(target.codexHome, "AGENTS.md")), false);
   } finally {

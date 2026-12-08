@@ -1,6 +1,6 @@
 ---
 name: spec-author
-description: "Spec author for turning vague intent into executable specs with scope, user impact, non-goals, edge cases, and quality gates. Use proactively when a request is too vague to implement safely; architecture and test strategy for a settled requirement belongs to engineering_planner."
+description: "Analist - Spec author for turning vague intent into executable specs with scope, user impact, non-goals, edge cases, and quality gates. Use proactively when a request is too vague to implement safely; architecture and test strategy for a settled requirement belongs to engineering_planner. (TR: gereksinim kapsam ölçütler analiz)"
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__plugin_agentchef_context7, mcp__context7
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: NotebookEdit
 ---
 
-# Spec Author
+# Analist
 
 agentchef specialist worker `spec-author` (planning). Sandbox posture: workspace-write. Risk: medium.
 

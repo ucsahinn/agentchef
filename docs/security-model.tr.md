@@ -585,11 +585,13 @@ Tasarım ve tehditler
 - Claude Code ve Codex bu tek satırı kendi debug log'larında veya
   transcript'lerinde, kendi koşullarıyla kaydedebilir.
 
-Starter, hook context injection'ının diğer her biçimini reddetmeye devam eder:
-otomatik `SessionStart` injection'ı, `hookSpecificOutput.additionalContext`,
-ikinci bir prompt hook'u, ilgisiz hook runtime'ları, plugin-bundled MCP/app
-yüzeyleri ve `Write` capability'si. `scripts/security-audit.mjs` her hook olay
-adını yalnız ilgili incelenmiş dosya için allowlist'e alır, Codex hook dosyasını
+Starter, ad-hoc ve incelenmemiş context injection'ı reddeder. Kullanıcının
+kurduğu Beyin'in vault context hook'ları gibi incelenmiş bir companion ek
+context sağlayabilir. Bu izin, AgentChef içinde otomatik `SessionStart`
+injection'ını, `hookSpecificOutput.additionalContext` kullanımını, başka bir
+AgentChef prompt hook'unu, ilgisiz hook runtime'larını, plugin-bundled MCP/app
+yüzeylerini veya `Write` capability'sini kapsamaz. `scripts/security-audit.mjs`
+her hook olay adını yalnız ilgili incelenmiş dosya için allowlist'e alır, Codex hook dosyasını
 ve Claude manifestini renderer sabitleriyle birebir karşılaştırır, her
 `hooks/hooks.json` dosyasında fail eder ve `plugins/agentchef/hooks`
 klasörünün tam olarak iki incelenmiş dosyayı (`process-hygiene.json`,

@@ -1,6 +1,6 @@
 ---
 name: product-coordinator
-description: "Use only for an explicit coordination-board task in the product domain: briefs prompt_architect, product_strategist, and spec_author, merges their prompt, framing, and specification evidence, and escalates to the parent session."
+description: "Ürün Müdürü - Use only for an explicit coordination-board task in the product domain: briefs prompt_architect, product_strategist, and spec_author, merges their prompt, framing, and specification evidence, and escalates to the parent session. (TR: ürün kapsam strateji analiz)"
 tools: Read, Grep, Glob, Agent(agentchef:prompt-architect, agentchef:product-strategist, agentchef:spec-author)
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: Write, Edit, NotebookEdit, Bash
 ---
 
-# Product Lead
+# Ürün Müdürü
 
 agentchef coordinator `product-coordinator` for the product domain.
 

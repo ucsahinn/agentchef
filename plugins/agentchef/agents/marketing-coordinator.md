@@ -1,6 +1,6 @@
 ---
 name: marketing-coordinator
-description: "Use only for an explicit coordination-board task in the marketing domain: briefs google_seo_auditor and docs_author, merges their discoverability and content evidence, and escalates to the parent session."
+description: "Pazarlama Müdürü - Use only for an explicit coordination-board task in the marketing domain: briefs google_seo_auditor and docs_author, merges their discoverability and content evidence, and escalates to the parent session. (TR: pazarlama seo içerik keşif)"
 tools: Read, Grep, Glob, Agent(agentchef:google-seo-auditor, agentchef:docs-author)
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: Write, Edit, NotebookEdit, Bash
 ---
 
-# Marketing Lead
+# Pazarlama Müdürü
 
 agentchef coordinator `marketing-coordinator` for the marketing domain.
 

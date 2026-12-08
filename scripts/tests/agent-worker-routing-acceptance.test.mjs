@@ -164,6 +164,8 @@ test("repository validation ignores local AgentSpace notification and result art
 });
 
 test("installer alignment ignores local AgentSpace notification and result artifacts", () => {
+  assert.match(fs.readFileSync(path.join(root, ".gitignore"), "utf8"), /^\.beyin\/$/m);
+  assert.match(fs.readFileSync(path.join(root, "scripts", "validate-installer-alignment.mjs"), "utf8"), /"\.beyin"/);
   const result = execFileSync(process.execPath, [path.join(root, "scripts", "validate-installer-alignment.mjs")], {
     cwd: root,
     encoding: "utf8",
@@ -191,6 +193,7 @@ test("package validation excludes local AgentSpace notification and result artif
 });
 
 test("security audit ignores local AgentSpace notification and result artifacts", () => {
+  assert.match(fs.readFileSync(path.join(root, "scripts", "security-audit.mjs"), "utf8"), /"\.beyin"/);
   const result = execFileSync(process.execPath, [path.join(root, "scripts", "security-audit.mjs")], {
     cwd: root,
     encoding: "utf8",

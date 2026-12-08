@@ -1,6 +1,6 @@
 ---
 name: qa-coordinator
-description: "Use only for an explicit coordination-board task in the QA domain: briefs qa_lead, test_verifier, and security_auditor, merges their quality, verification, and security evidence, and escalates to the parent session."
+description: "Kalite Müdürü - Use only for an explicit coordination-board task in the QA domain: briefs qa_lead, test_verifier, and security_auditor, merges their quality, verification, and security evidence, and escalates to the parent session. (TR: kalite test doğrulama güvenlik)"
 tools: Read, Grep, Glob, Agent(agentchef:qa-lead, agentchef:test-verifier, agentchef:security-auditor)
 model: sonnet
 skills:
@@ -8,7 +8,7 @@ skills:
 disallowedTools: Write, Edit, NotebookEdit, Bash
 ---
 
-# QA Coordinator
+# Kalite Müdürü
 
 agentchef coordinator `qa-coordinator` for the qa domain.
 

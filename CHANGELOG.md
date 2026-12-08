@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Select tests that consume changed catalog files instead of forcing the full
+  suite; avoid repeated Windows CIM queries while waiting for team supervisors.
+- Split verification into full and affected-test fast gates; add board ready
+  queries and strict active write-scope conflict checks with `--allow-overlap`.
+- Improve sandbox-aware process and runtime diagnostics in tests.
+- Require Claude main-session Agent calls targeting `general-purpose` or no
+  target to choose a suggested AgentChef specialist or explain the deliberate
+  fallback with `genel-gerekce:`; format routing-hint agent names for each CLI.
+
 ## 1.10.0 - 2026-10-28
 
 - Add Claude's unchanged twenty-task model evaluation set and English rubric,
