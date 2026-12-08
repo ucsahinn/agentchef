@@ -4,7 +4,7 @@ These settings shape the project’s public first impression. Apply them manuall
 
 Release candidate baseline: **v1.3.5**.
 
-Development version **v1.10.0** adds the twenty-task model evaluation set, command-hint drift checks and remote approval guidance.
+Development version **v1.11.0** adds catalog-aware test selection, board ready queries with write-scope conflict checks, and specialist enforcement for Claude Agent calls.
 
 Live read-back after the approved account writes on 2026-07-29: secret scanning,
 push protection, vulnerability alerts, Dependabot security updates, and private

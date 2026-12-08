@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.0 - 2026-12-09
 
 - Select tests that consume changed catalog files instead of forcing the full
   suite; avoid repeated Windows CIM queries while waiting for team supervisors.
