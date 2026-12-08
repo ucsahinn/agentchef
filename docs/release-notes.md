@@ -1,5 +1,28 @@
 # Release Notes
 
+## v1.11.0 - 2026-12-09
+
+AgentChef 1.11.0 makes verification proportional to the change and tightens
+specialist routing on the existing 1.10.0 runtime.
+
+### What Changed
+
+- Changed catalog files select only the tests that consume them; the full suite
+  is no longer forced. Team supervisors stop repeating Windows CIM queries.
+- Verification splits into a full gate and an affected-test fast gate. The
+  coordination board gains `ready` queries and strict active write-scope
+  conflict checks, with an explicit `--allow-overlap` escape.
+- Claude main-session Agent calls that target `general-purpose`, or no type,
+  must pick a suggested AgentChef specialist or state the fallback reason with
+  `genel-gerekce:`. Routing hints print agent names in each CLI's own form.
+- A role-registry parity validator keeps Claude and Codex role catalogs aligned.
+
+### Verification Boundary
+
+`npm run check` and CI validate the repository. No account, credential or
+global configuration is changed by the release itself; updating an installed
+copy remains the user's `chef --update --apply` step.
+
 ## v1.10.0 - 2026-10-28
 
 AgentChef 1.10.0 completes the evaluation and guidance surfaces on the existing

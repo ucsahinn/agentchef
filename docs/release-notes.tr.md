@@ -1,5 +1,28 @@
 # Sürüm Notları
 
+## v1.11.0 - 2026-12-09
+
+AgentChef 1.11.0 doğrulamayı değişikliğin boyutuna göre ölçekler ve mevcut 1.10.0
+motoru üzerinde uzman yönlendirmesini sıkılaştırır.
+
+### Değişenler
+
+- Değişen katalog dosyaları yalnız onları kullanan testleri seçer; tam takım
+  artık zorlanmaz. Takım gözetmenleri Windows CIM sorgularını tekrarlamaz.
+- Doğrulama tam kapı ve etkilenen-test hızlı kapısı olarak ikiye ayrılır.
+  Koordinasyon panosuna `ready` sorguları ve açık `--allow-overlap` istisnalı
+  sıkı etkin yazma kapsamı çakışma denetimi eklenir.
+- Claude ana oturumunda `general-purpose` ya da tipsiz Agent çağrıları önerilen
+  bir AgentChef uzmanını seçmeli ya da `genel-gerekce:` ile gerekçe yazmalıdır.
+  Yönlendirme ipuçları ajan adlarını her CLI'nın kendi biçiminde basar.
+- Rol kayıt eşlik doğrulayıcısı Claude ve Codex rol kataloglarını hizalı tutar.
+
+### Doğrulama Sınırı
+
+`npm run check` ve CI depoyu doğrular. Yayının kendisi hesap, kimlik bilgisi veya
+global ayar değiştirmez; kurulu kopyayı güncellemek kullanıcının
+`chef --update --apply` adımıdır.
+
 ## v1.10.0 - 2026-10-28
 
 AgentChef 1.10.0 mevcut 1.9.0 motoru üzerinde değerlendirme ve rehber yüzeylerini
