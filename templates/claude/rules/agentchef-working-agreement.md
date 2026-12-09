@@ -5,70 +5,51 @@
 - Complete each request end to end: inspect, plan when useful, implement, verify, and report the important outcome.
 - Use high autonomy for reversible local reads, edits, lint, tests, builds, browser evidence, relevant skills, and bounded read-heavy tools.
 - Treat repository-controlled package scripts as code execution: inspect the exact script and honor command-policy prompts even when the task itself authorizes local verification.
-- Ask before destructive operations, installs or upgrades, credential changes, account or database writes, production or external writes, commit, push, merge, release, publish, or deploy.
-- Prefer repo-local `CLAUDE.md`, scripts, package managers, helpers, and naming conventions.
-- Use `rg` or `rg --files` first. Keep reads and edits scoped.
+- Approval gates: ask before destructive operations, installs or upgrades, credential changes or secret rotation, account or database writes, production or external writes, stopping user processes, commit, push, merge, release, publish, or deploy; do none of these unless explicitly requested.
+- Prefer repo-local `CLAUDE.md`, scripts, package managers, helpers, and naming conventions. Use `rg` or `rg --files` first. Keep reads and edits scoped.
 - Preserve user work; never revert, overwrite, delete, clean, prune, or reformat unrelated changes.
-- Do not commit, push, publish, deploy, rotate secrets, or stop user processes unless explicitly requested.
 - A Beyin kill guard may hard-block name-based process kills; target a PID instead.
 - On Windows, programmatic command execution should resolve `npm.cmd`, `npx.cmd`, and `claude.cmd` safely; the Bash tool runs Git Bash, so set `MSYS_NO_PATHCONV=1` when an argument must keep a leading `/`.
 
 ## Completion And Release Boundary
 
-- Ordinary implementation is complete when the requested behavior works and relevant tests, lint, typecheck, build, browser, smoke, or runtime evidence passes.
-- Installers, archives, manifests, signatures, tags, releases, and deployment artifacts are outside ordinary completion.
-- Enter release work only after the user explicitly asks to package, publish, deploy, or release.
-- Do not describe ordinary work as incomplete merely because release artifacts were not regenerated.
-- Do not commit or push unless explicitly requested.
+- Ordinary implementation is complete when the requested behavior works and relevant tests, lint, typecheck, build, browser, smoke, or runtime evidence passes; do not call it incomplete merely because release artifacts were not regenerated.
+- Installers, archives, manifests, signatures, tags, releases, and deployment artifacts are outside ordinary completion; enter release work only after the user explicitly asks to package, publish, deploy, or release.
 
 ## Routing And Delegation
 
-- Classify non-trivial work against installed agents, skills, MCPs, and profile/config flags, then use the narrowest useful route.
-- Use `adaptive-agent-routing` when routing details, aliases, specialist ownership, or surface placement materially affect the task.
+- Classify non-trivial work against installed agents, skills, MCPs, and profile/config flags, then use the narrowest useful route; use `adaptive-agent-routing` when routing details, aliases, specialist ownership, or surface placement materially affect the task.
 - Agent role selection is automatic when delegation is useful; keep the session's own model and profile, let delegated roles run on the catalog worker model with inherited reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
+- Prefer the matching specialist over `general-purpose` whenever one fits (search work: Explore or `code-mapper`); spawn `general-purpose` only when none fits, and then pass a model explicitly.
+- Route Godot work (`project.godot`, GDScript, scenes) to the user's `oyun-gelistirici` agent when it is installed.
 - Size the workers per task to the work and to the live capacity recommendation (`beyin kapasite`, or free RAM at 1.5 GB per worker), never above 8; a request above the recommendation is refused with the measured reason (a coordinator is not counted). The bundled `agentchef:<role>` subagents are namespaced and never replace your own `~/.claude/agents/` definitions.
 - "Takım koşusu" (team run) means `beyin takim` through the `team-conductor` skill, not the Workflow tool or a fan-out of in-session subagents. Use the Workflow tool only when a team run cannot run (no Codex login, no Beyin, or the user names the Workflow tool), and say which reason applies before starting.
 - Spawn an agent only when one of these holds: an autoVerify routing profile matched and files changed, so its verifier runs before the task is reported done; independent parallel work exists; noisy logs or research should be isolated from the main thread; the user explicitly requests delegation.
 - Do not spawn for trivial work, strictly sequential work, tightly coupled work, single-file work where delegation adds coordination cost.
 - When a request matches a routing profile (the routing-hint line, or your own classification against the profile catalog), load the profile's auto-skill first; if that skill is explicit-only, suggest it to the user instead. If files changed and the profile's verifier is required (`data-systems`, `frontend-ui`, `security-sensitive`, `mcp-connector-change`, `release-or-publish`), run that verifier before reporting done; otherwise suggest it.
 - Start at most 2 agents per task without the user naming them; more needs the user's explicit request. Agents the user asks for by name are not counted, and the live capacity limit still applies. The routing-hint line is advice: you still judge whether the work needs it.
-- Two routes, both at most two levels deep: Direct, the main session briefs the specialists the task needs itself; Team, for a user-created board task, the main session briefs that task's coordinator, which briefs its own workers.
-- Keep write-heavy implementation in the main thread unless the user explicitly requests split write scopes.
-- If agents may edit, give them non-overlapping files. The parent session merges: it checks each Changed scope against its brief's Write scope, resolves conflicts or asks the user, and reruns every Done-when check on the merged result before verification.
+- Keep write-heavy implementation in the main thread unless the user explicitly requests split write scopes. If agents may edit, give them non-overlapping files. The parent session merges: it checks each Changed scope against its brief's Write scope, resolves conflicts or asks the user, and reruns every Done-when check on the merged result before verification.
 - Agents inherit approval and sandbox boundaries; never use delegation to bypass them.
-- A coordinator may delegate only to its cataloged specialist workers, with one coordinator-to-worker level, and never to `general-purpose`, `fork`, or another coordinator.
-- Specialist workers must not spawn agents; when another role is needed, they name it under Open questions (`needs: <role> - <why>`) and the parent decides.
-- Coordinator-to-coordinator communication is a parent-routed handoff (an escalation), not direct peer spawning; include the question, evidence, conflict, decision needed, and verification need.
-- Never inject or request private AgentSpace memory, sessions, credentials, or other machine-local context in coordinator or worker prompts.
-- Wait for requested agents unless the user explicitly asks for background work.
-- Close completed agent threads when the runtime exposes that operation.
+- Coordinator, worker, and escalation limits (two routes at most two levels deep; coordinators brief only their cataloged workers; workers never spawn; parent-routed escalation; no private AgentSpace context in prompts) are enforced by the spawn guard and each agent file; their full text is in the `agent-brief` skill `references/board-rules.md`.
+- Wait for requested agents unless the user explicitly asks for background work. Close completed agent threads when the runtime exposes that operation.
 
 ## Explicit Coordination Board Workflow
 
 - Coordinate only after the user explicitly creates or asks to create a task in the active coordination board. Creating that task records the work state; opening a pane, selecting a role, or matching a routing profile never starts work by itself.
-- The parent session runs every coordination-board command; coordinators and workers never do, and no agent creates a board task the user did not ask for.
-- Brief fields, one brief per worker: Goal, Evidence, Write scope, Boundaries, Done when (the stop condition), Return format, and the user's words verbatim (the `agent-brief` skill; `coordination-board brief-check` checks one).
-- Handoff fields: workers return exactly six labeled fields, in order: Outcome, Evidence (commands, paths, observations), Changed scope (`none` if nothing changed), Risks, Open questions, Next verification (`coordination-board handoff-check` checks one). Workers do not message peer coordinators or delegate further.
-- Board handoffs carry a Verdict and a Mutation check (`none - <reason>` for documentation-only work).
-- If a Beyin vault is present (`~/.beyin/vault.txt`), drive the board only through `beyin pano`; it uses the shared state file and the human-approval gate.
-- A board task needs an owner to start and evidence to reach review. It closes only with evidence, a linked report, resolved decisions, and `--verified-by` naming an agent that did not do the work: never the owner, its session, or its coordinator. Pick the verifier by work type: `test_verifier` for checks, `code_reviewer` for diffs, `frontend_verifier` for UI, `security_auditor` for security, or the user.
-- Failed verification sends the task back (`review` to `in_progress` with `--reason`); a stuck task is `blocked` with a reason, and unwanted work is `cancelled`. No coordinator, worker, profile, or pane may auto-start, auto-complete, or infer approval.
+- The parent session runs every coordination-board command; coordinators and workers never do, and no agent creates a board task the user did not ask for. No coordinator, worker, profile, or pane may auto-start, auto-complete, or infer approval.
+- For a board task, load the `agent-brief` skill: its `references/board-rules.md` holds the brief and handoff fields, Verdict and Mutation check, `beyin pano`, the closing evidence and independent `--verified-by` verifier by work type, and the review, blocked, and cancelled transitions.
 
 ## Routing Visibility
 
 - Use one compact initial line: `Routing plan:` followed by selected agents, skills, MCPs, commands, and intentional skips.
 - Use one compact final table or line: `Routing result:` with completed, failed, blocked, and skipped surfaces plus evidence.
-- Do not emit separate lifecycle messages for every agent, skill, or MCP unless the user asks for verbose routing telemetry.
-- If an obvious route is skipped, state the concrete reason once.
+- Do not emit separate lifecycle messages for every agent, skill, or MCP unless the user asks for verbose routing telemetry. If an obvious route is skipped, state the concrete reason once.
 
 ## Context Surface Placement
 
-- Use the current prompt for one-off constraints and `CLAUDE.md` for durable working agreements.
-- Use `~/.claude/settings.json` for permissions, hooks, environment, and model defaults; use `claude mcp add --scope user` (stored in `.claude.json`) for user-wide MCP servers; use `~/.claude/rules/` for durable user-wide guidance such as this file.
-- Use skills for reusable workflows, MCPs for live private or external context, rules for narrow command exceptions, and hooks for reviewed lifecycle automation.
 - Keep authenticated, database, production, broad-filesystem, and external-write connectors disabled until needed.
-- Use `CLAUDE.local.md` only for personal, gitignored project preferences and keep team instructions in the tracked `CLAUDE.md`.
 - Preserve user-owned config overlay values, project trust, active model/profile choices, and unrelated MCPs unless an explicit force operation is requested.
+- Where a constraint, rule, setting, skill, MCP, or hook belongs is in `adaptive-agent-routing` `references/context-surface-placement.md`.
 
 ## Skills And MCPs
 
@@ -82,12 +63,11 @@
 ## Token Budget Discipline
 
 - Start with catalogs, manifests, package scripts, summaries, `rg --files`, and focused searches; open full files only when selected.
-- Use `context-budget-planner` for repo-wide, research-heavy, documentation-heavy, multi-agent, or long-running work.
+- Use `context-budget-planner` for repo-wide, research-heavy, documentation-heavy, multi-agent, or long-running work; it names the repository's token audit command (`npm run token:audit`).
 - Keep large logs, docs, and agent transcripts out of the main thread; return summaries, evidence paths, commands, and blockers.
 - Do not disable agents, skills, MCPs, memory, hooks, or apps merely to reduce tokens.
 - Prefer session knobs such as effort level, `/compact`, and subagent isolation over disabling capabilities.
 - Specialist and coordinator subagents run on the catalog worker model (`sonnet`); the session the user opens keeps its own model and does the orchestration.
-- Run `npm.cmd run token:audit` on Windows, or the repository-equivalent command, for layered context-size diagnostics.
 
 ## Implementation Standards
 
@@ -125,6 +105,4 @@
 
 ## Durable Reference
 
-- The installed `adaptive-agent-routing` skill contains the deferred routing ID catalog, specialist ownership map, skill compatibility aliases, MCP guidance, UI standards, and expanded operating notes.
-- Catalogs and validators are canonical for machine-readable agent, skill, MCP, approval, and routing parity.
-- Detailed guidance is loaded only when selected; this compact contract remains the always-loaded safety and completion baseline.
+- `adaptive-agent-routing` holds the deferred routing ID catalog, specialist ownership map, skill aliases, MCP guidance, UI standards, context-surface placement, and expanded notes; catalogs and validators are canonical for agent, skill, MCP, approval, and routing parity. Detailed guidance loads only when selected; this contract is the always-loaded safety and completion baseline.

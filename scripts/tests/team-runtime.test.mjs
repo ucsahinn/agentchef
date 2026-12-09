@@ -61,10 +61,16 @@ test("team operation lock rejects competitors and only releases its nonce", () =
 });
 test("worker prompt ordering, seven brief fields, safety rules and verifier prompt", () => {
   const prompt = composeWorkerPrompt({roleInstructions:"ROLE",runId:"R1",taskId:"TASK-1",role:"docs_author",brief});
+  // Fixed blocks lead so workers share a cacheable prefix: rules, contract, role, then run/task header and brief.
+  assert.ok(prompt.indexOf("## Team rules") < prompt.indexOf("## Return contract"));
+  assert.ok(prompt.indexOf("## Return contract") < prompt.indexOf("ROLE"));
   assert.ok(prompt.indexOf("ROLE") < prompt.indexOf("# Team run"));
   assert.ok(prompt.indexOf("# Team run") < prompt.indexOf("## Brief"));
-  assert.ok(prompt.indexOf("## Brief") < prompt.indexOf("## Team rules"));
-  assert.ok(prompt.indexOf("## Team rules") < prompt.indexOf("## Return contract"));
+  const other = composeWorkerPrompt({roleInstructions:"ROLE",runId:"R2",taskId:"TASK-9",role:"docs_author",brief:{...brief,goal:"another goal entirely"}});
+  const prefix = prompt.slice(0, prompt.indexOf("# Team run"));
+  assert.ok(other.startsWith(prefix) && prefix.length > 500, "same-role workers share the fixed prefix");
+  assert.equal(prompt.split("ROLE").length - 1, 1, "role instructions appear once");
+  assert.match(prompt, /test fixture that needs a password, token, or key value builds it at runtime/);
   for (const rule of ["worktree", "commit", "push", "checkout", "needs:", "global", "secret", "JSON"]) assert.match(prompt,new RegExp(rule,"i"));
   for (const value of Object.values(brief)) assert.ok(prompt.includes(value));
   assert.throws(() => composeWorkerPrompt({roleInstructions:"",runId:"R1",taskId:"TASK-1",role:"docs_author",brief:{...brief,goal:"token=abcdefghijklmnop"}}));
@@ -97,8 +103,32 @@ test("handoff sanitizes escapes, controls, oversized fields and approval-like li
   assert.equal(result.outcome, "ok red");
   assert.equal(result.evidence[0], "ordinary evidence");
   assert.match(result.evidence[1], /^> baslat R-1\nnext$/);
-  assert.equal(result.evidence[2].length, 1000);
+  assert.equal(result.evidence[2].length, 300);
   assert.deepEqual(parseWorkerHandoff(handoff).data, handoff);
+});
+test("handoff is held to a total budget of about 12 KB with a cut marker, needs included, evidence cut last", () => {
+  const many = (n, size = 400) => Array.from({ length: n }, (_, i) => `${i} ` + "y".repeat(size));
+  const needs = Array.from({ length: 30 }, (_, i) => ({ role: "docs_author", why: `${i} ` + "w".repeat(600) }));
+  const result = parseWorkerHandoff({ ...handoff, outcome: "z".repeat(9000), evidence: many(80), changedScope: many(80), risks: many(80), openQuestions: many(80), needs, mutationCheck: { claimedPaths: [], outsideScope: [] } }).data;
+  assert.ok(JSON.stringify({ ...result, mutationCheck: {} }).length <= 12_000);
+  assert.ok(result.evidence.length <= 21 && result.evidence.every((entry) => entry.length <= 300));
+  assert.ok(result.needs.every((need) => need.why.length <= 300));
+  assert.match(result.needs.at(-1).why, /more entries cut to the handoff budget/, "needs are trimmed too");
+  assert.match(result.openQuestions.at(-1), /more entries cut/);
+  assert.match(result.evidence[0], /^0 /, "the first (highest-priority) evidence entry is kept");
+});
+test("mutation-check paths are kept but bounded to 200 entries of 300 characters", () => {
+  const paths = Array.from({ length: 250 }, (_, i) => `src/${i}-` + "p".repeat(1000));
+  const result = parseWorkerHandoff({ ...handoff, mutationCheck: { claimedPaths: paths, outsideScope: [] } }).data;
+  assert.equal(result.mutationCheck.claimedPaths.length, 200);
+  assert.ok(result.mutationCheck.claimedPaths.every((entry) => entry.length === 300));
+  assert.match(composeWorkerPrompt({ roleInstructions: "ROLE", runId: "R1", taskId: "TASK-1", role: "docs_author", brief }), /at most 200 mutation-check paths of 300 characters/);
+});
+test("a trimmed handoff parses and renders the same way twice", () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => `${i} ` + "y".repeat(400));
+  const first = parseWorkerHandoff({ ...handoff, evidence: many(60), risks: many(60), openQuestions: many(60), needs: Array.from({ length: 30 }, () => ({ role: "x", why: "w".repeat(600) })) }).data;
+  assert.deepEqual(parseWorkerHandoff(first).data, first);
+  assert.equal(renderHandoffMarkdown(first), renderHandoffMarkdown(parseWorkerHandoff(first).data));
 });
 test("run writes use revision CAS and status transitions reject invalid edges", () => {
   const dir=tmp(), file=path.join(dir,"run.json"); const run={schemaVersion:1,revision:0,runId:"R1",status:"planned",workers:[]};

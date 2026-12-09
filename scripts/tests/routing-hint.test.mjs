@@ -5,7 +5,8 @@ import path from "node:path";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { decide } from "../../plugins/agentchef/scripts/routing-hint.mjs";
+import { decide, resolveTarget } from "../../plugins/agentchef/scripts/routing-hint.mjs";
+import { decide as guard } from "../../plugins/agentchef/scripts/agent-spawn-guard.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = path.join(root, "plugins", "agentchef", "scripts", "routing-hint.mjs");
@@ -22,7 +23,7 @@ function run(stdin, env = {}) {
 
 test("a high-confidence prompt yields exactly one identifier-only line; the rest yield nothing", () => {
   const hit = decide(prompt("yayına al: sürüm çıkar, etiket oluştur ve GitHub release yap"), index, null);
-  assert.match(hit.line, /^AgentChef route \d+\.\d+\.\d+: release-or-publish \(high\) \| load skill: shipping-and-launch \| verifier: release_verifier \(required\) \| agents: agentchef:release-verifier, agentchef:test-verifier \| auto-spawn cap: 2$/);
+  assert.match(hit.line, /^AgentChef route \d+\.\d+\.\d+: release-or-publish \(high\) \| Skill aracıyla shipping-and-launch yükle \| verifier: release_verifier \(required\) \| Agent: agentchef:release-verifier, agentchef:test-verifier \| auto-spawn cap: 2$/);
   assert.ok(hit.line.length <= 300);
   assert.equal(decide(prompt("devam"), index, null).skipped, "short");
   assert.equal(decide(prompt("/agentchef:fetch"), index, null).skipped, "synthetic");
@@ -123,4 +124,95 @@ test("the hook source stays inert: fixed imports, no process or network access, 
   for (const forbidden of ["child_process", "node:http", "node:https", "node:net", "node:dns", "node:tls", "worker_threads", "fetch(", "exitCode = 2", "exit(2)", "transcript_path", "console.error", "process.stderr", "import("]) {
     assert.ok(!source.includes(forbidden), `hook source contains ${forbidden}`);
   }
+});
+
+test("the hint target follows --target, then AGENTCHEF_ROUTING_TARGET, then the runtime's plugin-root variable", () => {
+  assert.equal(resolveTarget(["--target", "codex"], { CLAUDE_PLUGIN_ROOT: "x" }), "codex");
+  assert.equal(resolveTarget([], { AGENTCHEF_ROUTING_TARGET: "codex" }), "codex");
+  assert.equal(resolveTarget([], { PLUGIN_ROOT: "x" }), "codex");
+  assert.equal(resolveTarget([], { CLAUDE_PLUGIN_ROOT: "x", PLUGIN_ROOT: "y" }), "claude");
+  assert.equal(resolveTarget([], {}), "claude");
+  const text = "yayına al: sürüm çıkar, etiket oluştur ve GitHub release yap";
+  assert.match(decide(prompt(text), index, null, { target: "codex" }).line, /\| load skill: shipping-and-launch \|.*\| agents: release_verifier, test_verifier \|/);
+  const codexHook = JSON.parse(fs.readFileSync(path.join(root, "plugins", "agentchef", "hooks", "routing-hint.json"), "utf8")).hooks.UserPromptSubmit[0].hooks[0];
+  assert.match(codexHook.command, /\$PLUGIN_ROOT\/scripts\/routing-hint\.mjs" --target codex$/);
+  assert.match(codexHook.commandWindows, /\$env:PLUGIN_ROOT.*--target codex/);
+  const claudeHook = JSON.parse(fs.readFileSync(path.join(root, "plugins", "agentchef", ".claude-plugin", "plugin.json"), "utf8")).hooks.UserPromptSubmit[0].hooks[0];
+  assert.deepEqual(claudeHook.args, ["${CLAUDE_PLUGIN_ROOT}/scripts/routing-hint.mjs", "--target", "claude"]);
+  const run = spawnSync(process.execPath, [script, "--target", "codex"], { input: JSON.stringify(prompt(text, { session_id: "codex-target" })), encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-hint-target-")) } });
+  assert.match(run.stdout, /agents: release_verifier, test_verifier/);
+});
+
+test("domain profiles route Godot, video, YouTube, reverse engineering, Beyin, and research prompts in Turkish and English", () => {
+  const cases = [
+    ["Godot projesinde oyuncu zıplaması bozuk, gdscript düzelt", "game-dev-godot", /Skill aracıyla game-development yükle.*Agent: oyun-gelistirici/],
+    ["fix the jump in my Godot 4 project scene", "game-dev-godot", /oyun-gelistirici/],
+    ["videoyu türkçe kurgu yap ve ffmpeg ile render al", "video-edit-render", /Skill aracıyla yt-turkce-kurgu yükle.*Agent: kare-dogrulayici/],
+    ["youtube seo için başlık ve thumbnail öner", "youtube-channel", /Skill aracıyla yt-plan yükle/],
+    ["bu apk dosyasını decompile et, tersine mühendislik yap", "reverse-engineering", /Skill aracıyla reverse-engineer-anything yükle.*MCP: rea, reva/],
+    ["reverse engineer this binary with ghidra", "reverse-engineering", /reverse-engineer-anything/],
+    ["beyin hafıza vault bozuk, kontrol et", "beyin-memory", /Skill aracıyla beyin-doktor yükle/],
+    ["detaylı araştır ve kaynaklarla araştırma raporu yaz", "evidence-backed-research", /Skill aracıyla evidence-research yükle \| also: anthropic-skills:deep-research/]
+  ];
+  for (const [text, id, shape] of cases) {
+    const hit = decide(prompt(text), index, null);
+    assert.equal(hit.profileId, id, text);
+    assert.match(hit.line, shape, text);
+    assert.ok(hit.line.length <= 300);
+    // Codex never gets the user's Claude-only companion agents.
+    assert.doesNotMatch(decide(prompt(text), index, null, { target: "codex" }).line, /oyun-gelistirici|kare-dogrulayici/);
+  }
+  assert.notEqual(decide(prompt("beyin takim ile takım koşusu başlat"), index, null).profileId, "beyin-memory");
+});
+
+test("the spawn guard reads its specialist list from the plugin's own routing index", () => {
+  assert.ok(Array.isArray(index.specialists) && index.specialists.includes("code_mapper"));
+  const guardSource = fs.readFileSync(path.join(root, "plugins", "agentchef", "scripts", "agent-spawn-guard.mjs"), "utf8");
+  assert.doesNotMatch(guardSource, /"catalog"|agents.json|repositoryRoot/, "the guard must not read the repository catalog");
+  // A scratch copy with only the plugin's scripts directory (as in the installed cache) still nudges.
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-copy-"));
+  for (const name of ["agent-spawn-guard.mjs", "routing-recommendation.mjs", "routing-index.json"]) fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", name), path.join(copy, name));
+  const call = (text, type = "general-purpose") => spawnSync(process.execPath, [path.join(copy, "agent-spawn-guard.mjs")], { input: JSON.stringify({ tool_name: "Agent", tool_input: { subagent_type: type, prompt: text } }), encoding: "utf8" });
+  const godot = call("Godot projesinde gdscript hatasını düzelt");
+  assert.equal(godot.status, 2);
+  assert.match(godot.stderr, /^Choose a matching specialist instead of general-purpose: oyun-gelistirici, /);
+  assert.match(godot.stderr, /pass a model/);
+  const search = call("find where the config parser is defined");
+  assert.match(search.stderr, /: Explore, agentchef:code-mapper/);
+  assert.equal(call("genel-gerekce: mixed research and edits\nfind x").status, 0);
+  assert.equal(call("anything", "Explore").status, 0);
+});
+
+test("the spawn guard fails open, logs each distinct cause once, and falls back to the OS temp directory", () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-log-"));
+  const input = { tool_name: "Agent", tool_input: { subagent_type: "general-purpose", prompt: "do it" } };
+  const first = { routing: { profiles: [] }, dataDirectory: data, quiet: true };
+  assert.equal(guard(input, first), null);
+  assert.match(first.failOpenNotice, /failed open: routing index has no specialist list/);
+  const again = { routing: { profiles: [] }, dataDirectory: data, quiet: true };
+  assert.equal(guard(input, again), null);
+  assert.equal(again.failOpenNotice, undefined, "the same cause is not repeated");
+  const other = { routing: { profiles: [], specialists: ["code_mapper"] }, recommendProfiles: () => { throw new Error("scorer broke"); }, dataDirectory: data, quiet: true };
+  assert.equal(guard(input, other), null);
+  assert.match(other.failOpenNotice, /scorer broke/, "a new cause is recorded");
+  const log = fs.readFileSync(path.join(data, "agentchef-routing", "spawn-guard-fail-open.log"), "utf8");
+  assert.equal(log.split("\n").filter(Boolean).length, 2);
+  assert.ok(!log.includes("do it"));
+  // Installed copy without routing-index.json and without CLAUDE_PLUGIN_DATA: exit 0, one stderr line, OS temp log.
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-noindex-"));
+  for (const name of ["agent-spawn-guard.mjs", "routing-recommendation.mjs"]) fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", name), path.join(copy, name));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-tmp-"));
+  const env = { ...process.env, TEMP: tmp, TMP: tmp, TMPDIR: tmp }; delete env.CLAUDE_PLUGIN_DATA; delete env.PLUGIN_DATA;
+  const run = spawnSync(process.execPath, [path.join(copy, "agent-spawn-guard.mjs")], { input: JSON.stringify(input), encoding: "utf8", env });
+  assert.equal(run.status, 0);
+  assert.equal(run.stdout, "");
+  assert.match(run.stderr, /^agentchef spawn guard failed open: /);
+  assert.ok(fs.existsSync(path.join(tmp, "agentchef-routing", "spawn-guard-fail-open.log")));
+});
+test("beyin-memory needs a second signal and never takes team-run, board, capacity, or memory-leak prompts", () => {
+  for (const text of ["beyin takim kosusu baslat", "beyin takımı başlat", "beyin pano göster", "beyin kapasite -Json", "memory leak hafiza sizintisi var", "beyin ile ilgili bir şey sor", "beyin team run status", "beyin board list", "beyin capacity check"]) {
+    assert.notEqual(decide(prompt(text), index, null).profileId, "beyin-memory", text);
+  }
+  assert.equal(decide(prompt("beyin hafıza vault bozuk, kontrol et"), index, null).profileId, "beyin-memory");
+  assert.equal(decide(prompt("run beyin doktor on the vault"), index, null).profileId, "beyin-memory");
 });

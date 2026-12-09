@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pluginVersion": "1.11.0",
+  "pluginVersion": "1.11.1",
   "cap": 2,
   "profiles": [
     {
@@ -96,7 +96,12 @@
       "agents": [
         "code_mapper",
         "engineering_planner"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "current-docs-research",
@@ -178,7 +183,12 @@
       "autoVerify": false,
       "agents": [
         "docs_researcher"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "evidence-backed-research",
@@ -203,6 +213,18 @@
           ],
           [
             "derin arastirma",
+            12
+          ],
+          [
+            "detayli arastir",
+            12
+          ],
+          [
+            "arastirma raporu",
+            12
+          ],
+          [
+            "research report",
             12
           ]
         ],
@@ -273,7 +295,14 @@
       "agents": [
         "docs_researcher",
         "product_strategist"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "anthropic-skills:deep-research"
+        ],
+        "mcp": []
+      }
     },
     {
       "id": "context-surface-decision",
@@ -372,7 +401,12 @@
       "agents": [
         "context_architect",
         "prompt_architect"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "bug-root-cause",
@@ -488,7 +522,12 @@
         "root_cause_debugger",
         "qa_lead",
         "test_verifier"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "bounded-feature",
@@ -573,7 +612,12 @@
         "engineering_planner",
         "test_verifier",
         "code_reviewer"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "data-systems",
@@ -660,7 +704,12 @@
       "autoVerify": true,
       "agents": [
         "docs_researcher"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "frontend-ui",
@@ -792,7 +841,12 @@
         "design_reviewer",
         "frontend_verifier",
         "performance_auditor"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "security-sensitive",
@@ -895,7 +949,12 @@
       "agents": [
         "security_auditor",
         "code_reviewer"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "mcp-connector-change",
@@ -978,7 +1037,12 @@
       "agents": [
         "mcp_integrator",
         "security_auditor"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "code-review",
@@ -1070,7 +1134,12 @@
       "agents": [
         "code_reviewer",
         "test_verifier"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "release-or-publish",
@@ -1194,7 +1263,12 @@
         "release_verifier",
         "test_verifier",
         "security_auditor"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "seo-web-quality",
@@ -1286,7 +1360,12 @@
         "google_seo_auditor",
         "performance_auditor",
         "frontend_verifier"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "onboarding-support",
@@ -1376,7 +1455,12 @@
       "autoVerify": false,
       "agents": [
         "devex_auditor"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "docs-and-adrs",
@@ -1475,7 +1559,12 @@
       "agents": [
         "docs_author",
         "devex_auditor"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "external-deep-review",
@@ -1555,7 +1644,12 @@
         "code_reviewer",
         "security_auditor",
         "test_verifier"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "gptpro-project-context",
@@ -1643,7 +1737,12 @@
       "agents": [
         "code_reviewer",
         "test_verifier"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "gptpro-report-verification",
@@ -1722,7 +1821,12 @@
       "agents": [
         "code_reviewer",
         "test_verifier"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
     },
     {
       "id": "starter-health",
@@ -1821,7 +1925,472 @@
       "agents": [
         "codex_doctor",
         "test_verifier"
-      ]
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "game-dev-godot",
+      "match": {
+        "priority": 70,
+        "phrases": [
+          [
+            "project godot",
+            14
+          ],
+          [
+            "godot 4",
+            14
+          ],
+          [
+            "oyun gelistir",
+            12
+          ],
+          [
+            "game dev",
+            10
+          ],
+          [
+            "godot projesi",
+            14
+          ]
+        ],
+        "terms": [
+          [
+            "godot",
+            12
+          ],
+          [
+            "gdscript",
+            12
+          ],
+          [
+            "tscn",
+            10
+          ],
+          [
+            "oyun",
+            5
+          ],
+          [
+            "game",
+            4
+          ],
+          [
+            "sahne",
+            3
+          ],
+          [
+            "scene",
+            3
+          ],
+          [
+            "oyuncu",
+            4
+          ],
+          [
+            "player",
+            3
+          ],
+          [
+            "shader",
+            4
+          ]
+        ],
+        "excludeTerms": []
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "code_mapper",
+        "root_cause_debugger"
+      ],
+      "companions": {
+        "agents": [
+          "oyun-gelistirici"
+        ],
+        "skills": [
+          "game-development",
+          "game-designer"
+        ],
+        "mcp": []
+      }
+    },
+    {
+      "id": "video-edit-render",
+      "match": {
+        "priority": 65,
+        "phrases": [
+          [
+            "turkce kurgu",
+            14
+          ],
+          [
+            "yeniden kurgu",
+            14
+          ],
+          [
+            "video edit",
+            12
+          ],
+          [
+            "video kurgu",
+            14
+          ],
+          [
+            "kare kare",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "kurgu",
+            8
+          ],
+          [
+            "ffmpeg",
+            10
+          ],
+          [
+            "render",
+            4
+          ],
+          [
+            "altyazi",
+            8
+          ],
+          [
+            "subtitle",
+            6
+          ],
+          [
+            "dublaj",
+            10
+          ],
+          [
+            "video",
+            5
+          ],
+          [
+            "montaj",
+            8
+          ],
+          [
+            "kare",
+            4
+          ]
+        ],
+        "excludeTerms": [
+          "youtube seo",
+          "thumbnail"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "qa_lead"
+      ],
+      "companions": {
+        "agents": [
+          "kare-dogrulayici"
+        ],
+        "skills": [
+          "yt-turkce-kurgu",
+          "ffmpeg-skill",
+          "yt-edit"
+        ],
+        "mcp": []
+      }
+    },
+    {
+      "id": "youtube-channel",
+      "match": {
+        "priority": 60,
+        "phrases": [
+          [
+            "youtube seo",
+            14
+          ],
+          [
+            "youtube kanal",
+            14
+          ],
+          [
+            "youtube video",
+            12
+          ],
+          [
+            "video fikri",
+            12
+          ],
+          [
+            "kanal denetimi",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "youtube",
+            12
+          ],
+          [
+            "thumbnail",
+            8
+          ],
+          [
+            "shorts",
+            8
+          ],
+          [
+            "retention",
+            8
+          ],
+          [
+            "izlenme",
+            6
+          ],
+          [
+            "kanal",
+            5
+          ],
+          [
+            "baslik",
+            4
+          ],
+          [
+            "senaryo",
+            5
+          ],
+          [
+            "chapters",
+            6
+          ],
+          [
+            "bolumler",
+            4
+          ],
+          [
+            "viral",
+            6
+          ]
+        ],
+        "excludeTerms": []
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "product_strategist"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "yt-plan",
+          "yt-seo",
+          "yt-script"
+        ],
+        "mcp": []
+      }
+    },
+    {
+      "id": "reverse-engineering",
+      "match": {
+        "priority": 75,
+        "phrases": [
+          [
+            "reverse engineer",
+            14
+          ],
+          [
+            "tersine muhendislik",
+            14
+          ],
+          [
+            "reverse engineering",
+            14
+          ],
+          [
+            "binary analysis",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "decompile",
+            12
+          ],
+          [
+            "disassemble",
+            12
+          ],
+          [
+            "ghidra",
+            12
+          ],
+          [
+            "frida",
+            10
+          ],
+          [
+            "apk",
+            8
+          ],
+          [
+            "binary",
+            6
+          ],
+          [
+            "dll",
+            6
+          ],
+          [
+            "exe",
+            5
+          ],
+          [
+            "firmware",
+            8
+          ],
+          [
+            "tersine",
+            8
+          ],
+          [
+            "decompiler",
+            12
+          ]
+        ],
+        "excludeTerms": []
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "code_reviewer",
+      "autoVerify": false,
+      "agents": [
+        "code_mapper",
+        "security_auditor"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "reverse-engineer-anything"
+        ],
+        "mcp": [
+          "rea",
+          "reva"
+        ]
+      }
+    },
+    {
+      "id": "beyin-memory",
+      "match": {
+        "priority": 70,
+        "phrases": [
+          [
+            "beyin doktor",
+            14
+          ],
+          [
+            "beyin hafiza",
+            14
+          ],
+          [
+            "beyin vault",
+            14
+          ],
+          [
+            "hafiza sagligi",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "beyin",
+            4
+          ],
+          [
+            "vault",
+            6
+          ],
+          [
+            "hafiza",
+            8
+          ],
+          [
+            "hatirla",
+            6
+          ],
+          [
+            "anilar",
+            6
+          ],
+          [
+            "launcher",
+            4
+          ]
+        ],
+        "excludeTerms": [
+          "takim",
+          "takimi",
+          "takim kosusu",
+          "pano",
+          "panoyu",
+          "kapasite",
+          "kapasitesi",
+          "team run",
+          "board",
+          "capacity",
+          "memory leak",
+          "leak",
+          "sizinti",
+          "sizintisi"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "codex_doctor"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "beyin-doktor"
+        ],
+        "mcp": []
+      }
     }
+  ],
+  "specialists": [
+    "code_mapper",
+    "mcp_integrator",
+    "root_cause_debugger",
+    "docs_researcher",
+    "performance_auditor",
+    "codex_doctor",
+    "devex_auditor",
+    "context_architect",
+    "engineering_planner",
+    "code_reviewer",
+    "release_verifier",
+    "prompt_architect",
+    "product_strategist",
+    "spec_author",
+    "qa_lead",
+    "test_verifier",
+    "security_auditor",
+    "frontend_verifier",
+    "design_reviewer",
+    "google_seo_auditor",
+    "docs_author"
   ]
 }

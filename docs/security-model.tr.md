@@ -228,8 +228,8 @@ gomulu token environment variable adlari kullanmamalidir. Read-only uzmanlar
 read-only kalir; verifier/release rolleri sadece smoke-test output gibi lokal
 kanitlar icin `workspace-write` kullanabilir.
 1.3.2 ile agent role template'leri yalnız katalogdaki
-worker `model` değerini (`workerModels`) taşır, `model_reasoning_effort`
-pinlemez; effort'u profil belirler, açtığın oturum seçtiğin modeli korur.
+worker `model` değerini (`workerModels`) taşır; 1.11.1 ile rol başına
+`model_reasoning_effort` da pinler (ADR 009), açtığın oturum seçtiğin modeli korur.
 Model satırı hiçbir role boundary veya approval gate'i değiştirmez.
 
 `max_threads = 10` concurrency kapasite tavanidir; her task'i fan-out etme izni

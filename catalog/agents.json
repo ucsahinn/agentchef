@@ -2,7 +2,7 @@
   "version": "0.1.0",
   "dateChecked": "2026-09-19",
   "officialReference": "https://developers.openai.com/codex/config-reference#configtoml",
-  "sourcePolicy": "Seven read-only coordinators and 21 specialist workers are declared in config.toml with description and config_file, then backed by reviewed TOML role files under templates/codex/agents. An explicit user-created coordination-board task is the only work-state trigger: pane selection, role selection, and routing matches never auto-start work. Coordinators use a bounded, parent-routed orchestration contract, select only their cataloged workers, attach structured worker evidence before a task is done, and never receive private AgentSpace memory. Each role has one description, written as a trigger (\"Use proactively when ...\" for specialists, \"Use only for an explicit coordination-board task ...\" for coordinators) because both CLIs pick agents by that text, and at most one preloaded skill (preloadSkill). Every specialist (modelSelection worker) and coordinator role file runs on the catalog workerModels entry so delegated work uses the lower-cost tier while the session the user opens keeps its own model; reasoning effort stays unpinned (modelReasoningEffort auto) so the profile still sets it. Each specialist role file must keep world-class specialist upgrade, source-refresh, cross-repo transfer, research-synthesis, adversarial-validation, source-currency, corpus-expansion, and expert-calibration guidance explicit, exactly once, with at least 100 source-backed instruction items and 20 distinct source markers so high-signal external patterns are converted into evidence-backed operating rules, not copied as hidden behavior. catalog/agent-research-corpus.json owns reviewed authority references, source freshness cadence, and per-specialist expertise signals so stale source metadata and shallow role knowledge fail validation before runtime prompts drift.",
+  "sourcePolicy": "Seven read-only coordinators and 21 specialist workers are declared in config.toml with description and config_file, then backed by reviewed TOML role files under templates/codex/agents. An explicit user-created coordination-board task is the only work-state trigger: pane selection, role selection, and routing matches never auto-start work. Coordinators use a bounded, parent-routed orchestration contract, select only their cataloged workers, attach structured worker evidence before a task is done, and never receive private AgentSpace memory. Each role has one description, written as a trigger (\"Use proactively when ...\" for specialists, \"Use only for an explicit coordination-board task ...\" for coordinators) because both CLIs pick agents by that text, and at most one preloaded skill (preloadSkill). Every specialist (modelSelection worker) and coordinator role file runs on the catalog workerModels entry so delegated work uses the lower-cost tier while the session the user opens keeps its own model; each role pins a per-role Codex reasoning effort (modelReasoningEffort low for read-only roles and coordinators, medium for writers, high for reviewers, security, release, debugging, and planning; see docs/decisions/009-per-role-runtime-settings.md), and claudeRuntime carries the Claude subagent model override, effort, maxTurns, autoCompactWindow, and omitClaudeMd. Each specialist role file must keep world-class specialist upgrade, source-refresh, cross-repo transfer, research-synthesis, adversarial-validation, source-currency, corpus-expansion, and expert-calibration guidance explicit, exactly once, with at least 100 source-backed instruction items and 20 distinct source markers so high-signal external patterns are converted into evidence-backed operating rules, not copied as hidden behavior. catalog/agent-research-corpus.json owns reviewed authority references, source freshness cadence, and per-specialist expertise signals so stale source metadata and shallow role knowledge fail validation before runtime prompts drift.",
   "defaults": {
     "model": "gpt-6-luna",
     "maxThreads": 10,
@@ -12,7 +12,7 @@
   "workerModels": {
     "codex": "gpt-6-luna",
     "claude": "sonnet",
-    "note": "Specialist and coordinator roles run on these lower-cost models. The session the user opens keeps its own model; reasoning effort stays inherited."
+    "note": "Specialist and coordinator roles run on these lower-cost models unless claudeRuntime.model names a stronger one for a high-stakes role. The session the user opens keeps its own model; each role pins its own reasoning effort."
   },
   "workerApprovalProfile": {
     "approvalPolicy": "on-request",
@@ -45,6 +45,11 @@
       "description": "Use only for an explicit coordination-board task in the backend domain: briefs code_mapper, mcp_integrator, root_cause_debugger, and docs_researcher, merges their implementation, integration, debugging, and source evidence, and escalates to the parent session.",
       "preloadSkill": "agent-brief",
       "configFile": "agents/backend_coordinator.toml",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40
+      },
       "workers": [
         "code_mapper",
         "mcp_integrator",
@@ -59,6 +64,11 @@
       "description": "Use only for an explicit coordination-board task in the devops domain: briefs performance_auditor, codex_doctor, and devex_auditor, merges their performance, runtime-health, setup, and onboarding evidence, and escalates to the parent session.",
       "preloadSkill": "agent-brief",
       "configFile": "agents/devops_coordinator.toml",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40
+      },
       "workers": [
         "performance_auditor",
         "codex_doctor",
@@ -72,6 +82,11 @@
       "description": "Use only for an explicit coordination-board task in the leadership domain: briefs context_architect, engineering_planner, code_reviewer, and release_verifier, merges their architecture, planning, review, and release evidence, and escalates to the parent session.",
       "preloadSkill": "agent-brief",
       "configFile": "agents/leadership_coordinator.toml",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40
+      },
       "workers": [
         "context_architect",
         "engineering_planner",
@@ -86,6 +101,11 @@
       "description": "Use only for an explicit coordination-board task in the product domain: briefs prompt_architect, product_strategist, and spec_author, merges their prompt, framing, and specification evidence, and escalates to the parent session.",
       "preloadSkill": "agent-brief",
       "configFile": "agents/product_coordinator.toml",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40
+      },
       "workers": [
         "prompt_architect",
         "product_strategist",
@@ -99,6 +119,11 @@
       "description": "Use only for an explicit coordination-board task in the QA domain: briefs qa_lead, test_verifier, and security_auditor, merges their quality, verification, and security evidence, and escalates to the parent session.",
       "preloadSkill": "agent-brief",
       "configFile": "agents/qa_coordinator.toml",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40
+      },
       "workers": [
         "qa_lead",
         "test_verifier",
@@ -112,6 +137,11 @@
       "description": "Use only for an explicit coordination-board task in the UI domain: briefs frontend_verifier and design_reviewer, merges their rendered-UI and design-review evidence, and escalates to the parent session.",
       "preloadSkill": "agent-brief",
       "configFile": "agents/ui_coordinator.toml",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40
+      },
       "workers": [
         "frontend_verifier",
         "design_reviewer"
@@ -124,6 +154,11 @@
       "description": "Use only for an explicit coordination-board task in the marketing domain: briefs google_seo_auditor and docs_author, merges their discoverability and content evidence, and escalates to the parent session.",
       "preloadSkill": "agent-brief",
       "configFile": "agents/marketing_coordinator.toml",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40
+      },
       "workers": [
         "google_seo_auditor",
         "docs_author"
@@ -198,7 +233,12 @@
       "configFile": "agents/code_mapper.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "low",
+        "maxTurns": 60,
+        "autoCompactWindow": 200000
+      },
       "neverOverrideUserProfile": true,
       "webSearch": false,
       "claudeMcp": [
@@ -219,7 +259,12 @@
       "configFile": "agents/docs_researcher.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "low",
+        "maxTurns": 30,
+        "omitClaudeMd": true
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -239,7 +284,11 @@
       "configFile": "agents/context_architect.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -259,7 +308,11 @@
       "configFile": "agents/prompt_architect.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -279,7 +332,11 @@
       "configFile": "agents/mcp_integrator.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 60
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -299,7 +356,12 @@
       "configFile": "agents/product_strategist.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40,
+        "omitClaudeMd": true
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -319,7 +381,12 @@
       "configFile": "agents/engineering_planner.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "high",
+      "claudeRuntime": {
+        "model": "opus",
+        "effort": "high",
+        "maxTurns": 40
+      },
       "neverOverrideUserProfile": true,
       "webSearch": false,
       "claudeMcp": [
@@ -339,7 +406,11 @@
       "configFile": "agents/design_reviewer.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 40
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -359,7 +430,11 @@
       "configFile": "agents/devex_auditor.toml",
       "sandboxMode": "workspace-write",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "medium",
+      "claudeRuntime": {
+        "effort": "low",
+        "maxTurns": 60
+      },
       "neverOverrideUserProfile": true,
       "webSearch": false,
       "claudeMcp": [
@@ -379,7 +454,13 @@
       "configFile": "agents/root_cause_debugger.toml",
       "sandboxMode": "workspace-write",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "high",
+      "claudeRuntime": {
+        "model": "sonnet",
+        "effort": "high",
+        "maxTurns": 150,
+        "autoCompactWindow": 200000
+      },
       "neverOverrideUserProfile": true,
       "webSearch": false,
       "claudeMcp": [
@@ -399,7 +480,12 @@
       "configFile": "agents/qa_lead.toml",
       "sandboxMode": "workspace-write",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "medium",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 150,
+        "autoCompactWindow": 200000
+      },
       "neverOverrideUserProfile": true,
       "webSearch": false,
       "claudeMcp": [
@@ -419,7 +505,12 @@
       "configFile": "agents/performance_auditor.toml",
       "sandboxMode": "workspace-write",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "medium",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 150,
+        "autoCompactWindow": 200000
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -440,7 +531,11 @@
       "configFile": "agents/google_seo_auditor.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "low",
+      "claudeRuntime": {
+        "effort": "low",
+        "maxTurns": 60
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -460,7 +555,12 @@
       "configFile": "agents/docs_author.toml",
       "sandboxMode": "workspace-write",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "medium",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 100,
+        "autoCompactWindow": 200000
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -480,7 +580,12 @@
       "configFile": "agents/spec_author.toml",
       "sandboxMode": "workspace-write",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "medium",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 100,
+        "autoCompactWindow": 200000
+      },
       "neverOverrideUserProfile": true,
       "webSearch": false,
       "claudeMcp": [
@@ -500,7 +605,12 @@
       "configFile": "agents/code_reviewer.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "high",
+      "claudeRuntime": {
+        "model": "sonnet",
+        "effort": "high",
+        "maxTurns": 80
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -520,7 +630,12 @@
       "configFile": "agents/frontend_verifier.toml",
       "sandboxMode": "workspace-write",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "medium",
+      "claudeRuntime": {
+        "effort": "medium",
+        "maxTurns": 150,
+        "autoCompactWindow": 200000
+      },
       "neverOverrideUserProfile": true,
       "webSearch": false,
       "claudeMcp": [
@@ -542,7 +657,12 @@
       "configFile": "agents/security_auditor.toml",
       "sandboxMode": "read-only",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "high",
+      "claudeRuntime": {
+        "model": "opus",
+        "effort": "high",
+        "maxTurns": 80
+      },
       "neverOverrideUserProfile": true,
       "webSearch": true,
       "claudeMcp": [
@@ -562,7 +682,14 @@
       "configFile": "agents/test_verifier.toml",
       "sandboxMode": "workspace-write",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "medium",
+      "claudeRuntime": {
+        "effort": "low",
+        "maxTurns": 80
+      },
+      "claudeOmitTools": [
+        "Edit"
+      ],
       "neverOverrideUserProfile": true,
       "webSearch": false,
       "claudeMcp": [
@@ -582,7 +709,12 @@
       "configFile": "agents/release_verifier.toml",
       "sandboxMode": "workspace-write",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "high",
+      "claudeRuntime": {
+        "model": "sonnet",
+        "effort": "high",
+        "maxTurns": 60
+      },
       "neverOverrideUserProfile": true,
       "webSearch": false,
       "claudeMcp": [
@@ -602,7 +734,11 @@
       "configFile": "agents/codex_doctor.toml",
       "sandboxMode": "workspace-write",
       "modelSelection": "worker",
-      "modelReasoningEffort": "auto",
+      "modelReasoningEffort": "medium",
+      "claudeRuntime": {
+        "effort": "low",
+        "maxTurns": 60
+      },
       "neverOverrideUserProfile": true,
       "webSearch": false,
       "claudeMcp": [

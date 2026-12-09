@@ -11,6 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const files = [
   "catalog/skills.json",
   "catalog/routing-profiles.json",
+  "catalog/subscription-team-mode.json",
   "catalog/agents.json",
   "catalog/mcp-servers.json",
   "plugins/agentchef/.codex-plugin/plugin.json",

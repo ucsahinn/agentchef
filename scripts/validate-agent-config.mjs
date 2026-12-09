@@ -15,6 +15,19 @@ const allowedSandboxModes = new Set(["read-only", "workspace-write"]);
 const allowedModelSelections = new Set(["auto", "worker"]);
 const allowedReasoningEfforts = new Set(["auto", "low", "medium", "high", "xhigh"]);
 const minimumSourceBackedItems = 100;
+// catalog claudeRuntime (ADR 009): only these keys, with Claude Code's values.
+const claudeRuntimeKeys = new Set(["model", "effort", "maxTurns", "autoCompactWindow", "omitClaudeMd"]);
+function checkClaudeRuntime(role) {
+  const runtime = role.claudeRuntime;
+  if (!runtime || typeof runtime !== "object") return fail(`Role ${role.name} must declare claudeRuntime.`);
+  for (const key of Object.keys(runtime)) if (!claudeRuntimeKeys.has(key)) fail(`Role ${role.name} claudeRuntime has unknown key: ${key}`);
+  if ("model" in runtime && !["sonnet", "opus", "haiku", "inherit"].includes(runtime.model)) fail(`Role ${role.name} claudeRuntime.model is unsupported: ${runtime.model}`);
+  if ("effort" in runtime && !["low", "medium", "high", "xhigh", "max"].includes(runtime.effort)) fail(`Role ${role.name} claudeRuntime.effort is unsupported: ${runtime.effort}`);
+  if ("maxTurns" in runtime && !(Number.isInteger(runtime.maxTurns) && runtime.maxTurns > 0)) fail(`Role ${role.name} claudeRuntime.maxTurns must be a positive integer.`);
+  if ("autoCompactWindow" in runtime && !(Number.isInteger(runtime.autoCompactWindow) && runtime.autoCompactWindow >= 100000)) fail(`Role ${role.name} claudeRuntime.autoCompactWindow must be an integer >= 100000.`);
+  if ("omitClaudeMd" in runtime && runtime.omitClaudeMd !== true) fail(`Role ${role.name} claudeRuntime.omitClaudeMd must be true when present.`);
+  for (const tool of role.claudeOmitTools || []) if (!["Edit", "Write", "Bash"].includes(tool)) fail(`Role ${role.name} claudeOmitTools has unsupported tool: ${tool}`);
+}
 const minimumDistinctSourceMarkers = 20;
 
 // A role may preload one skill. It has to be a harness skill that allows
@@ -217,7 +230,8 @@ if (!fs.existsSync(catalogPath)) {
       fail("catalog/agents.json must point at the official Codex config reference.");
     }
     if (catalog.defaults?.model !== "gpt-6-luna") fail("catalog/agents.json defaults.model must stay gpt-6-luna.");
-    if (catalog.defaults?.maxThreads !== 10) fail("catalog/agents.json defaults.maxThreads must stay 10.");
+    const teamMaxWorkers = JSON.parse(fs.readFileSync(path.join(root, "catalog", "subscription-team-mode.json"), "utf8")).workers.maxWorkers;
+    if (!Number.isInteger(catalog.defaults?.maxThreads) || catalog.defaults.maxThreads < teamMaxWorkers) fail(`catalog/agents.json defaults.maxThreads must be at least the team-run maxWorkers (${teamMaxWorkers}).`);
     if (catalog.defaults?.maxDepth !== 2) fail("catalog/agents.json defaults.maxDepth must stay 2 for bounded coordinator-to-worker delegation.");
     if (catalog.defaults?.jobMaxRuntimeSeconds !== 3600) {
       fail("catalog/agents.json defaults.jobMaxRuntimeSeconds must stay 3600.");
@@ -293,6 +307,7 @@ if (!fs.existsSync(catalogPath)) {
       if (!allowedModelSelections.has(agent.modelSelection)) {
         fail(`Agent ${agent.name} has unsupported modelSelection: ${agent.modelSelection}`);
       }
+      checkClaudeRuntime(agent);
       if (!allowedReasoningEfforts.has(agent.modelReasoningEffort)) {
         fail(`Agent ${agent.name} has unsupported modelReasoningEffort: ${agent.modelReasoningEffort}`);
       }
@@ -477,7 +492,11 @@ if (!fs.existsSync(catalogPath)) {
       if (readTomlString(template, "model") !== catalog.workerModels?.codex) {
         fail(`Coordinator ${coordinator.name} must use the catalog worker model ${catalog.workerModels?.codex}.`);
       }
-      if (/model_reasoning_effort\s*=|danger-full-access|approval_policy\s*=\s*"never"|\.agentspace[\\/]|MEMORY\.md|auth\.json|sessions[\\/]/i.test(template)) {
+      if (!["low", "medium", "high"].includes(coordinator.modelReasoningEffort) || readTomlString(template, "model_reasoning_effort") !== coordinator.modelReasoningEffort) {
+        fail(`Coordinator ${coordinator.name} must pin model_reasoning_effort to its catalog modelReasoningEffort.`);
+      }
+      checkClaudeRuntime(coordinator);
+      if (/danger-full-access|approval_policy\s*=\s*"never"|\.agentspace[\\/]|MEMORY\.md|auth\.json|sessions[\\/]/i.test(template)) {
         fail(`Coordinator ${coordinator.name} contains a forbidden pin, unsafe setting, or private-context reference.`);
       }
     }
@@ -502,7 +521,7 @@ if (!fs.existsSync(catalogPath)) {
       validateTextContains(configFile, text, 'approval_policy = "on-request"');
       validateTextContains(configFile, text, 'approvals_reviewer = "auto_review"');
       validateTextContains(configFile, text, 'sandbox_mode = "workspace-write"');
-      validateTextContains(configFile, text, "max_threads = 10");
+      { const threads = Number(/^max_threads\s*=\s*(\d+)\s*$/m.exec(text)?.[1]); const teamMaxWorkers = JSON.parse(fs.readFileSync(path.join(root, "catalog", "subscription-team-mode.json"), "utf8")).workers.maxWorkers; if (!(threads >= teamMaxWorkers)) fail(`${configFile} max_threads must be at least the team-run maxWorkers (${teamMaxWorkers}).`); }
       validateTextContains(configFile, text, "max_depth = 2");
       validateTextContains(configFile, text, "job_max_runtime_seconds = 3600");
       if (/\[apps\._default\][\s\S]*?\ndefault_tools_enabled\s*=/.test(text)) {

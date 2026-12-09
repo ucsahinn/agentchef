@@ -48,7 +48,9 @@ export function validateRoleRegistryParity(root) {
     if (!/^nickname_candidates\s*=\s*\[/m.test(toml)) errors.push(`${name}: TOML nickname_candidates is required`);
     const candidates = toml.match(/^nickname_candidates\s*=\s*\[([^\]]*)\]/m)?.[1] || "";
     if (!candidates.includes(JSON.stringify(title))) errors.push(`${name}: first nickname_candidates must include catalog title "${title}"`);
-    if (!mdDescription || !mdDescription.startsWith(`${title} - `)) errors.push(`${name}: Claude description must start with catalog title`);
+    // Coordinators are board-only; since 1.11.1 their listed description drops the title prefix.
+    const coordinator = name.endsWith("_coordinator");
+    if (!mdDescription || (coordinator ? mdDescription.startsWith(`${title} - `) : !mdDescription.startsWith(`${title} - `))) errors.push(`${name}: Claude description must ${coordinator ? "omit" : "start with"} catalog title`);
     if (!suffix || suffix.trim().split(/\s+/).length < 3 || suffix.trim().split(/\s+/).length > 6) errors.push(`${name}: Claude description needs 3-6 Turkish trigger words`);
     if (cleanMdDescription !== entry.description) errors.push(`${name}: Claude description differs from catalog outside title/TR form`);
   }

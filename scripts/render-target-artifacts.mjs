@@ -115,7 +115,7 @@ export const claudePluginHooks = Object.freeze({
         {
           type: "command",
           command: "node",
-          args: ["${CLAUDE_PLUGIN_ROOT}/scripts/routing-hint.mjs"],
+          args: ["${CLAUDE_PLUGIN_ROOT}/scripts/routing-hint.mjs", "--target", "claude"],
           timeout: 10
         }
       ]
@@ -133,8 +133,8 @@ export const codexRoutingHintHook = Object.freeze({
         hooks: [
           {
             type: "command",
-            command: "node \"$PLUGIN_ROOT/scripts/routing-hint.mjs\"",
-            commandWindows: "powershell.exe -NoProfile -NonInteractive -Command \"& node (Join-Path $env:PLUGIN_ROOT 'scripts/routing-hint.mjs')\"",
+            command: "node \"$PLUGIN_ROOT/scripts/routing-hint.mjs\" --target codex",
+            commandWindows: "powershell.exe -NoProfile -NonInteractive -Command \"& node (Join-Path $env:PLUGIN_ROOT 'scripts/routing-hint.mjs') --target codex\"",
             timeout: 10
           }
         ]
@@ -159,8 +159,13 @@ export function renderRoutingIndex(repoRoot) {
       autoSkillMode: skillEntries.get(profile.autoSkill)?.implicitInvocation === false ? "suggest" : "load",
       verifier: profile.verifier,
       autoVerify: profile.autoVerify,
-      agents: profile.agents
-    }))
+      agents: profile.agents,
+      companions: { agents: profile.companions?.agents || [], skills: profile.companions?.skills || [], mcp: profile.companions?.mcp || [] }
+    })),
+    // The spawn guard's specialist list ships with the plugin, so the
+    // general-purpose nudge works from the installed cache, which has no
+    // catalog/ directory.
+    specialists: [...new Set(readJson(repoRoot, "catalog/agents.json").coordinatorDomains.flatMap((domain) => domain.specialists))]
   };
 }
 

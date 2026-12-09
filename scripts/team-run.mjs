@@ -17,6 +17,7 @@ import {
   transitionTask, transitionWorker, updateRunRecord, writeRunRecord
 } from "./lib/team-runtime.mjs";
 import { secretLikeCategory } from "./lib/secret-classifier.mjs";
+import { recommendProfiles } from "./lib/routing-recommendation.mjs";
 import { memoryAllowance } from "./lib/memory-guard.mjs";
 import { nextResumeAt } from "./lib/usage-limit-reset.mjs";
 import { capacityRecommendation, resolveStartCap, resolveWorkerCap } from "./lib/team-capacity.mjs";
@@ -175,6 +176,8 @@ function planCommand(options) {
     assertTeamTextSafe(briefText);
     const role = readRoleToml(item.role);
     const sandbox = effectiveSandbox(item.role, role.sandboxMode);
+    // A write scope on a read-only role used to surface only at collect time, after the worker ran; refuse it here.
+    if (sandbox === "read-only" && Array.isArray(item.writeScope) && item.writeScope.length) throw new Error(`${item.taskId}: role ${item.role} is read-only but the plan gives it a write scope. ${writeRoleSuggestion(briefText)}`);
     return { taskId: item.taskId, role: item.role, coordinator: item.coordinator || null, checks: item.checks || [], briefFile, briefText, brief: brief.fields, writeScope: sandbox === "read-only" ? [] : normalizeScope(item.writeScope || brief.fields.scope, repo), sandbox, model: role.model, roleInstructions: role.developerInstructions };
   });
   if (new Set(workers.map((w) => w.taskId)).size !== workers.length) throw new Error("Worker taskId values must be unique.");
@@ -543,7 +546,7 @@ function superviseCommand(options) {
   const launchWorker = (options, run, worker, file, activeMap) => {
     const plan = readPlanForRun(options.state, run); const item = plan.workers.find((w) => w.taskId === worker.taskId);
     const promptPath = path.join(run.worktreeRoot, `${worker.taskId}.prompt.md`);
-    const prompt = fs.readFileSync(promptPath, "utf8"); const schema = path.join(run.worktreeRoot, `${worker.taskId}.handoff.schema.json`); const resultPath = path.join(run.worktreeRoot, `${worker.taskId}.final.json`);
+    const prompt = worker.pendingFixup && worker.resumeThreadId ? fixupPrompt(worker.pendingFixup) : fs.readFileSync(promptPath, "utf8"); const schema = path.join(run.worktreeRoot, `${worker.taskId}.handoff.schema.json`); const resultPath = path.join(run.worktreeRoot, `${worker.taskId}.final.json`);
     updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => {
       if (w.taskId !== worker.taskId) return w;
       const queued = w.status === "planned" ? transitionWorker(w, "queued") : w;
@@ -581,9 +584,30 @@ function superviseCommand(options) {
       const pane = openViewerPane({ root: ROOT, state: path.resolve(options.state), worktree: worker.worktree, runId: run.runId, taskId: worker.taskId });
       updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, pane } : w) }));
     } catch { /* viewer panes are optional */ }
-    execution.then((result) => {
-      activeMap.delete(worker.taskId);
+    execution.then(async (result) => {
       const abortFile = path.join(path.dirname(file), run.runId, "control", "abort.json");
+      // Early delivery check: a literal secret or an empty write worktree used to surface only at collect time, after
+      // the worker's whole budget was spent. One fix-up turn on the same thread repairs it while the context is warm.
+      const fixupDone = worker.pendingFixup && worker.resumeThreadId;
+      if (result.exitCode === 0 && !result.failure && result.threadId && !fs.existsSync(abortFile) && !fixupDone) {
+        let problem = null;
+        try {
+          const recorded = readRunRecord(file).workers.find((w) => w.taskId === worker.taskId);
+          problem = (recorded?.fixupTurns || 0) < 1 ? earlyDeliveryProblem(worker, worker.deliveryBase || run.baseCommit, resultPath) : null;
+          if (problem) updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, fixupTurns: (w.fixupTurns || 0) + 1, pendingFixup: problem, lastEventAt: now() } : w), history: [...current.history, { at: now(), event: "worker_fixup_turn", taskId: worker.taskId, reason: problem.kind }] }));
+        } catch { problem = null; /* the collector still checks everything */ }
+        if (problem) {
+          try {
+            const fixup = spawnCodexExec({ resumeThreadId: result.threadId, prompt: fixupPrompt(problem), worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) });
+            activeMap.set(worker.taskId, { child: fixup.child, createdAt: processCreatedAt(fixup.child?.pid) || null });
+            const second = await fixup;
+            result = { ...second, threadId: second.threadId || result.threadId, usage: addUsage(result.usage, second.usage) };
+          } catch (error) { result = { ...result, failure: { kind: "exec_failed", message: `fix-up turn failed: ${error.message}` }, exitCode: 1 }; }
+        }
+      }
+      // The fix-up prompt stays pending only while a usage limit pauses it; resume then sends it instead of the task.
+      if (result.failure?.kind !== "usage_limit") { try { updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId && w.pendingFixup ? { ...w, pendingFixup: null } : w) })); } catch { /* settled below */ } }
+      activeMap.delete(worker.taskId);
       if (fs.existsSync(abortFile)) { settleWorker(file, worker.taskId, "aborted", result.exitCode, "abort_requested", result); return; }
       if (result.failure?.kind === "usage_limit" && result.exitCode !== 0) { settleWorker(file, worker.taskId, "paused_limit", result.exitCode, result.failure.message, result); updateRunRecord(file, (current) => ({ ...current, status: "paused", history: [...current.history, { at: now(), event: "usage_limit" }] })); }
       else settleWorker(file, worker.taskId, result.exitCode === 0 && !result.failure ? "finished" : "failed", result.exitCode, result.failure?.message || null, result);
@@ -592,11 +616,47 @@ function superviseCommand(options) {
   tick();
   return new Promise((resolve) => { const poll = () => { if (!timer && active.size === 0 && Date.now() - started > 500) resolve(0); else setTimeout(poll, 250); }; poll(); }).finally(releaseSupervisorLock);
 }
+// Suggests a writing role for a brief from the routing catalog (the same scorer as the routing hint).
+// The delivery problems the collector would reject, found while the worker's thread can still fix them.
+function earlyDeliveryProblem(worker, base, resultPath) {
+  if (worker.sandbox === "read-only" || !worker.worktree || !base) return null;
+  let tracked, untracked;
+  try {
+    tracked = git(["-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-textconv", base], worker.worktree);
+    untracked = git(["ls-files", "--others", "--exclude-standard"], worker.worktree).split(/\r?\n/).filter(Boolean);
+  } catch { return null; }
+  if (!tracked && !untracked.length) return reportsNoChange(readHandoffQuietly(resultPath)) ? null : { kind: "empty" };
+  const added = untracked.map((name) => { let text = ""; try { const stat = fs.statSync(path.join(worker.worktree, name)); if (stat.isFile() && stat.size <= 1_000_000) text = fs.readFileSync(path.join(worker.worktree, name), "utf8"); } catch { /* unreadable */ } return [`+++ b/${name}`, "@@ -0,0 +1 @@", ...text.split(/\r?\n/).map((line) => `+${line}`)].join("\n"); });
+  const secret = findAddedSecret([tracked, ...added].join("\n"));
+  return secret ? { kind: "secret", file: secret.file, line: secret.line, category: secret.category } : null;
+}
+function readHandoffQuietly(file) { try { return parseWorkerHandoff(fs.readFileSync(file, "utf8")).data; } catch { return null; } }
+// A writing worker may legitimately conclude that nothing needs to change; its handoff then claims no paths.
+function reportsNoChange(handoff) {
+  return Boolean(handoff) && handoff.verdict === "pass" && handoff.changedScope.length === 0 && handoff.mutationCheck.claimedPaths.length === 0;
+}
+function fixupPrompt(problem) {
+  return problem.kind === "secret"
+    ? `Delivery check before collection: ${problem.file}:${problem.line} adds a ${problem.category}, which delivery rejects. Replace that literal with a value built at runtime or read from an environment variable (see Team rules), change nothing else, and return the JSON handoff again.`
+    : "Delivery check before collection: your worktree has no Git changes, but this task has a write scope. Make the change the brief asks for; if nothing needs to change, return verdict pass with empty changedScope and claimedPaths, or verdict blocked and say why. Team rules still apply. Return the JSON handoff again.";
+}
+function addUsage(first, second) {
+  if (!first || !second) return second || first || null;
+  const sum = { ...first };
+  for (const [key, value] of Object.entries(second)) sum[key] = typeof value === "number" && typeof first[key] === "number" ? first[key] + value : value;
+  return sum;
+}
+function writeRoleSuggestion(text, routing = JSON.parse(fs.readFileSync(path.join(ROOT, "catalog", "routing-profiles.json"), "utf8"))) {
+  const writers = new Set(ROLE_IDS.filter((role) => { try { return effectiveSandbox(role, readRoleToml(role).sandboxMode) !== "read-only"; } catch { return false; } }));
+  const [top] = recommendProfiles(routing.profiles, String(text || ""), 1);
+  const choice = (top?.profile.agents || []).find((agent) => writers.has(agent)) || (writers.has("docs_author") ? "docs_author" : [...writers][0]);
+  return choice ? `Use a writing role such as ${choice}${top ? ` (routing profile ${top.profile.id})` : ""}, or drop writeScope for a read-only report.` : "Use a writing role, or drop writeScope for a read-only report.";
+}
 function settleWorker(file, taskId, status, exitCode, failure, result = {}) {
   updateRunRecord(file, (current) => {
     const worker = current.workers.find((w) => w.taskId === taskId);
     if (!worker || ["failed", "paused_limit", "timed_out", "aborted", "scope_violation", "rejected_content", "collected", "integrated", "conflict"].includes(worker.status)) return current;
-    return { ...current, workers: current.workers.map((w) => w.taskId === taskId ? { ...transitionWorker(w, status), exitCode, failure, finishedAt: now(), usage: result.usage || null, codexThreadId: result.threadId || null, lastEventAt: now() } : w), history: [...current.history, { at: now(), event: `worker_${status}`, taskId }] };
+    return { ...current, workers: current.workers.map((w) => w.taskId === taskId ? { ...transitionWorker(w, status), exitCode, failure, finishedAt: now(), usage: result.usage ?? w.usage ?? null, codexThreadId: result.threadId ?? w.codexThreadId ?? null, lastEventAt: now() } : w), history: [...current.history, { at: now(), event: `worker_${status}`, taskId }] };
   });
 }
 function appendEvent(file, taskId, event) { const location = path.join(path.dirname(file), path.basename(file, ".json"), taskId, "events.jsonl"); fs.mkdirSync(path.dirname(location), { recursive: true }); fs.appendFileSync(location, `${JSON.stringify(event)}\n`); }
@@ -707,6 +767,10 @@ function workerFinalPath(run, worker) {
   return candidates.find((candidate) => fs.existsSync(candidate));
 }
 function assertAddedDiffTextSafe(diff) {
+  const secret = findAddedSecret(diff);
+  if (secret) throw new Error(`Team content in ${secret.file}:${secret.line} contains a ${secret.category} and was rejected.`);
+}
+function findAddedSecret(diff) {
   let file = "unknown", oldLine = 0, newLine = 0;
   for (const line of String(diff).split(/\r?\n/)) {
     if (line.startsWith("+++ ")) { file = line.slice(4).replace(/^b\//, ""); continue; }
@@ -715,11 +779,12 @@ function assertAddedDiffTextSafe(diff) {
     if (hunk) { oldLine = Number(hunk[1]); newLine = Number(hunk[2]); continue; }
     if (line.startsWith("+")) {
       const category = secretLikeCategory(line.slice(1));
-      if (category) throw new Error(`Team content in ${file}:${newLine} contains a ${category} and was rejected.`);
+      if (category) return { file, line: newLine, category };
       newLine++;
     } else if (line.startsWith("-")) oldLine++;
     else if (line.startsWith(" ")) { oldLine++; newLine++; }
   }
+  return null;
 }
 function releaseFailedWorkerLease(state, taskId) {
   try { transitionTask(state, { taskId, status: "todo", reason: "Worker did not produce a collectable change; release its lease." }); } catch { /* already transitioned or terminal */ }
@@ -768,11 +833,12 @@ function collectCommandLocked(options) {
       releaseFailedWorkerLease(options.state, worker.taskId);
       continue;
     }
-    if (worker.sandbox === "read-only") {
+    const reportOnly = worker.sandbox === "read-only" || (!changed.length && reportsNoChange(handoff));
+    if (reportOnly) {
       const reportId = `${worker.taskId}-${worker.role}.md`;
       const reportDir = path.join(path.dirname(file), run.runId, "reports"); fs.mkdirSync(reportDir, { recursive: true });
       const report = renderHandoffMarkdown(handoff) + warningSection(warnings); assertTeamTextSafe(report);
-      fs.writeFileSync(path.join(reportDir, reportId), `${report}\n\n## Actual Git mutations\n- None (read-only worker)\n`, "utf8");
+      fs.writeFileSync(path.join(reportDir, reportId), `${report}\n\n## Actual Git mutations\n- None (${worker.sandbox === "read-only" ? "read-only worker" : "the worker reported that no change was needed"})\n`, "utf8");
       try {
         const evidence = boardEvidence(`Verdict: ${handoff.verdict}. Mutation check: none - read-only report collected; no commit created. Evidence: ${handoff.evidence.join("; ") || "none"}.`);
         const task = JSON.parse(fs.readFileSync(options.state, "utf8")).tasks.find((item) => item.id === worker.taskId);

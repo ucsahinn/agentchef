@@ -4,7 +4,7 @@ Publishing is the point where local confidence becomes a public claim. Keep it d
 
 Release candidate baseline: **v1.3.5**.
 
-Development version **v1.11.0** adds catalog-aware test selection, board ready queries with write-scope conflict checks, and specialist enforcement for Claude Agent calls.
+Development version **v1.11.1** routes Godot, video, YouTube, reverse-engineering, Beyin, and research prompts to their skills and agents, fixes the installed spawn guard and the Codex routing-hint target, and shortens the always-loaded working agreement.
 
 ## Before Commit Or Push
 

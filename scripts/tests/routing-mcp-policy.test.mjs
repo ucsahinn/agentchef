@@ -35,6 +35,7 @@ function assertPolicyFailure(result, expectedMessage) {
 
 const routingFiles = [
   "catalog/routing-profiles.json",
+  "catalog/subscription-team-mode.json",
   "catalog/agents.json",
   "catalog/mcp-servers.json",
   "catalog/skills.json",

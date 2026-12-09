@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.11.1 - 2026-12-09
+
+- Move per-role runtime settings into `catalog/agents.json` (ADR 009): Codex
+  role files pin `model_reasoning_effort` by risk (low for read-only roles and
+  coordinators, medium for writers, high for reviewers, security, release,
+  debugging, and planning), team-run workers use the same value, and
+  `claudeRuntime` renders Claude `model`/`effort`/`maxTurns`/
+  `autoCompactWindow`/`omitClaudeMd` (security-auditor and engineering-planner
+  on opus). test-verifier loses `Edit`; role instructions cap reports at 300
+  words (reviewers 600 words, 15 findings).
+
+- Ship the spawn guard's specialist list in the plugin's routing index, so the
+  general-purpose nudge works from the installed plugin cache; it fails open
+  and logs the reason once, leads with a user's own domain agent (Godot:
+  oyun-gelistirici), and sends search work to Explore or code-mapper.
+- Pass the routing-hint target from each hook (`--target codex` for Codex,
+  `--target claude` for Claude); the Claude hint line is now a direct
+  instruction ("Skill aracıyla X yükle", "Agent: Y").
+- Add Godot, video editing, YouTube, reverse-engineering and Beyin routing
+  profiles with Turkish and English triggers and companion agents, skills and
+  MCP servers; extend research triggers.
+- Shorten the always-loaded working agreement without dropping a rule: board
+  field lists and context placement move to skill references, a render test
+  maps every 1.11.0 rule; add the specialist-over-general-purpose and Godot
+  rules.
+- Drop dead bare `mcp__serena__*`/`mcp__context7` grants from agent tool
+  lists, drop coordinator title prefixes, and give qa-lead,
+  root-cause-debugger and performance-auditor `maxTurns: 150` and
+  `autoCompactWindow: 200000`.
+- Team runs: keep usage and thread id when a worker fails collection; check
+  delivery early and give one fix-up turn for a literal secret or an empty
+  write worktree; lean worker exec arguments (no reasoning summary, low
+  verbosity, effort by role, max_threads=1); disable every non-allowed user
+  MCP server and plugin for workers only; put fixed prompt blocks first for
+  cache reuse; refuse a write scope on a read-only role at plan time with a
+  role suggestion; hold handoffs to about 12 KB.
+- Review follow-ups: handoff trimming covers needs and keeps the first evidence; worker paths are
+  bounded; Windows workers call the codex node entry directly so quoted plugin and MCP keys
+  survive; the fix-up turn survives usage limits and aborts; the spawn guard reports each new
+  fail-open cause once; validators require thread ceilings of at least the team-run maximum.
+- Recommend a 20-skill `skillOverrides` "on" set (ADR-008); not applied.
+
 ## 1.11.0 - 2026-12-09
 
 - Select tests that consume changed catalog files instead of forcing the full

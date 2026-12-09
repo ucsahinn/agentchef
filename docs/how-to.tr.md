@@ -132,8 +132,8 @@ Installer profilleri `~/.codex` içine kopyalar:
 
 Ana config'i bozmak yerine farklı güvenlik duruşu gerektiğinde profil kullan.
 Profil, açtığın oturumun modelini belirler. 1.3.2 ile
-agent rollerinde model/reasoning ayrımı sabittir: katalogdaki worker modelinde çalışırlar ve reasoning effort'u
-devralırlar (bkz.
+agent rollerinde model/reasoning ayrımı sabittir: katalogdaki worker modelinde çalışırlar ve 1.11.1 ile reasoning effort'u
+rol başına sabitlenir (bkz.
 [Model Katmanları](agents.tr.md#model-katmanları)).
 Sahiplik farkındalıklı denetim ve tam hedefli eski süreç temizliği için
 [çoklu oturum süreç hijyeni](process-hygiene.tr.md) sayfasına bak.

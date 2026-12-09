@@ -282,12 +282,16 @@ Worker modeli her CLI'a rol dosyası başına tek satır olarak ulaşır: her
 dosyasının frontmatter'ında `model: sonnet`. Koordinatörler de worker modelinde
 çalışır; yalnızca açtığın oturum kendi modelinde plan yapar.
 
-Reasoning effort sabitlenmez. Hiçbir rol dosyası `model_reasoning_effort`
-koymaz; resmi Codex subagent rehberine göre yalnızca `model` koyan özel agent
-dosyası, spawn için zaten çözülmüş effort değerini korur. Claude Code
-subagent'lar için bir `effort` frontmatter alanını destekler (oturum effort
-değerini ezer); AgentChef bunu koymaz, bu yüzden Claude rolleri de oturumun
-effort değerini devralır.
+1.11.1 ile her rol reasoning effort değerini riskine göre sabitler
+([ADR 009](decisions/009-per-role-runtime-settings.md)). Codex rol dosyaları
+`model_reasoning_effort` koyar: salt okunur roller ve koordinatörler için
+`low`, yazan roller için `medium`; code_reviewer, security_auditor,
+release_verifier, root_cause_debugger ve engineering_planner için `high`.
+Claude agent dosyaları `effort`, `maxTurns`, `autoCompactWindow`,
+`omitClaudeMd` ve `model` geçersiz kılmasını `catalog/agents.json` içindeki
+`claudeRuntime` alanından alır; security-auditor ve engineering-planner
+`opus` ile çalışır. Tek bir rolün effort değerini değiştirmek için kurulu rol
+dosyasını düzenle.
 
 Birden fazla değer varsa hangisi kazanır:
 

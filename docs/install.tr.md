@@ -469,8 +469,8 @@ sen acikca enable edene kadar kapali kalir. Lokal codebase graph okumalari
 yalniz destructive/admin graph tool'lari kapaliyken acik olur.
 1.3.2 ile her agent rol dosyası katalogdaki worker
 modelini taşır (`~/.codex/agents/*.toml` içinde `model = "gpt-6-luna"`, Claude
-plugin'inin agent dosyalarında `model: sonnet`) ve reasoning effort pinlemez;
-yani model/reasoning ayrımı: worker modeli sabit, effort devralınır.
+plugin'inin agent dosyalarında `model: sonnet`) ve 1.11.1 ile rol başına reasoning effort pinler;
+yani model/reasoning ayrımı: worker modeli sabit, effort rol riskine göre.
 Açtığın oturum seçtiğin model ve profili korur; worker modelini değiştirmek
 için bkz. [Model Katmanları](agents.tr.md#model-katmanları). Broad veya uzun
 islerde skill, agent ya da MCP kapatmadan daha dusuk verbosity ve daha dar

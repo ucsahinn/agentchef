@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalize } from "./lib/routing-recommendation.mjs";
+import { isCompanionIdentifier, normalize } from "./lib/routing-recommendation.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, "..");
@@ -90,8 +90,9 @@ if (routing.version !== "0.4.0") fail("routing profile catalog version must be 0
 if (!Array.isArray(routing.profiles) || routing.profiles.length < 10) {
   fail("routing profile catalog must define at least 10 enterprise task-shape profiles.");
 }
-if (routing.delegationPolicy?.mode !== "conditional" || routing.delegationPolicy?.capacityCeiling !== 10) {
-  fail("routing catalog must define conditional delegation with capacity ceiling 10.");
+const teamMaxWorkers = JSON.parse(fs.readFileSync(path.join(root, "catalog", "subscription-team-mode.json"), "utf8")).workers.maxWorkers;
+if (routing.delegationPolicy?.mode !== "conditional" || !Number.isInteger(routing.delegationPolicy?.capacityCeiling) || routing.delegationPolicy.capacityCeiling < teamMaxWorkers) {
+  fail(`routing catalog must define conditional delegation with a capacity ceiling of at least the team-run maxWorkers (${teamMaxWorkers}).`);
 }
 if (routing.delegationPolicy?.recommendedParallelism?.max !== 8) {
   fail("routing catalog must cap one task at the hard ceiling of eight workers (the live capacity recommendation decides below it).");
@@ -180,6 +181,17 @@ for (const profile of routing.profiles || []) {
     if (typeof term !== "string" || !term.trim()) fail(`routing profile match.excludeTerms must contain non-empty strings: ${profile.id}`);
   }
 
+  // Companions name user-installed agents, skills, or MCP servers outside the
+  // AgentChef catalogs; the hint and spawn guard name them, so they must be
+  // plain identifiers.
+  if (profile.companions !== undefined) {
+    const keys = Object.keys(profile.companions || {}).sort().join(",");
+    if (keys !== "agents,mcp,skills") fail(`routing profile ${profile.id} companions must have exactly agents, skills, and mcp arrays.`);
+    for (const key of ["agents", "skills", "mcp"]) {
+      const list = profile.companions?.[key];
+      if (!Array.isArray(list) || !list.every(isCompanionIdentifier)) fail(`routing profile ${profile.id} companions.${key} must be an array of identifiers.`);
+    }
+  }
   if (profileAgents.length === 0) {
     fail(`routing profile must name at least one agent: ${profile.id}`);
   }

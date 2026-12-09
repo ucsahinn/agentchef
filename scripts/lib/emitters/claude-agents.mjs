@@ -22,9 +22,10 @@ const webTools = ["WebSearch", "WebFetch"];
 const { TOOL_NAMES: serenaReadTools } = await import(new URL("../../../templates/codex/serena-pool.mjs", import.meta.url));
 
 // Since 1.3.0 the plugin ships context7, playwright, and Serena, and Claude
-// names a plugin server's tools mcp__plugin_<plugin>_<server>__<tool>. The
-// plain name is granted too, so a role keeps working while a user entry of the
-// same name shadows the plugin's (user scope outranks plugin scope).
+// names a plugin server's tools mcp__plugin_<plugin>_<server>__<tool>. A
+// plugin server is namespaced, so a user entry of the same name never shadows
+// it; the plain mcp__<server> duplicates (dead in a plugin install) were
+// dropped in 1.11.1 to shorten every listed tools line.
 const mcpCatalog = JSON.parse(fs.readFileSync(new URL("../../../catalog/mcp-servers.json", import.meta.url), "utf8"));
 const pluginMcpServers = new Set(mcpCatalog.servers.filter((server) => server.claudeSource === "plugin").map((server) => server.name));
 
@@ -36,7 +37,7 @@ const reviewedTools = new Map([
 ]);
 
 function mcpGrants(server) {
-  const prefixes = pluginMcpServers.has(server) ? [`mcp__plugin_${identity.pluginName}_${server}`, `mcp__${server}`] : [`mcp__${server}`];
+  const prefixes = pluginMcpServers.has(server) ? [`mcp__plugin_${identity.pluginName}_${server}`] : [`mcp__${server}`];
   const tools = reviewedTools.get(server);
   return tools ? prefixes.flatMap((prefix) => tools.map((tool) => `${prefix}__${tool}`)) : prefixes;
 }
@@ -88,9 +89,12 @@ function preloadLines(skill, pluginName) {
 function toolsFor(agent) {
   const base = agent.sandboxMode === "workspace-write" ? writeTools : readOnlyTools;
   const withWeb = agent.webSearch ? [...base, ...webTools] : base;
-  const tools = [...withWeb, ...(agent.claudeMcp || []).flatMap(mcpGrants)];
+  // claudeOmitTools narrows a role below its sandbox tier (test_verifier keeps
+  // Write for evidence files but never Edit).
+  const omit = new Set(agent.claudeOmitTools || []);
+  const tools = [...withWeb.filter((tool) => !omit.has(tool)), ...(agent.claudeMcp || []).flatMap(mcpGrants)];
   const disallowed = agent.sandboxMode === "workspace-write"
-    ? ["NotebookEdit"]
+    ? ["NotebookEdit", ...omit]
     : ["Write", "Edit", "NotebookEdit", "Bash"];
   return { tools, disallowed };
 }
@@ -112,8 +116,29 @@ const turkishTriggers = {
   devex_auditor: "geliştirici kurulum başlangıç deneyim", codex_doctor: "kurulum codex mcp yapılandırma"
 };
 
-function roleDescription(role) {
-  return `${role.title} - ${role.description} (TR: ${turkishTriggers[role.name]})`;
+// Coordinators are board-only, so their listed description drops the title
+// prefix; the Turkish trigger words stay for matching.
+function roleDescription(role, { coordinator = false } = {}) {
+  return coordinator
+    ? `${role.description} (TR: ${turkishTriggers[role.name]})`
+    : `${role.title} - ${role.description} (TR: ${turkishTriggers[role.name]})`;
+}
+
+// Per-role Claude runtime comes from catalog claudeRuntime (ADR 009): a model
+// override for high-stakes roles, effort, a resumable turn checkpoint
+// (maxTurns), a per-agent compaction window (>= 100000, Claude Code
+// 2.1.296+), and omitClaudeMd for roles that need no repository rules.
+function runtimeLines(runtime = {}) {
+  return [
+    ...(runtime.effort ? [`effort: ${runtime.effort}`] : []),
+    ...(runtime.maxTurns ? [`maxTurns: ${runtime.maxTurns}`] : []),
+    ...(runtime.autoCompactWindow ? [`autoCompactWindow: ${runtime.autoCompactWindow}`] : []),
+    ...(runtime.omitClaudeMd === true ? ["omitClaudeMd: true"] : [])
+  ];
+}
+function modelLine(runtime, workerModel) {
+  const model = runtime?.model || workerModel;
+  return model ? [`model: ${model}`] : [];
 }
 
 export function emitWorkerAgent(agent, roleToml, { pluginName, workerModel }) {
@@ -124,7 +149,8 @@ export function emitWorkerAgent(agent, roleToml, { pluginName, workerModel }) {
     `name: ${kebab(agent.name)}`,
     `description: ${yamlString(roleDescription(agent))}`,
     `tools: ${tools.join(", ")}`,
-    ...(workerModel ? [`model: ${workerModel}`] : []),
+    ...modelLine(agent.claudeRuntime, workerModel),
+    ...runtimeLines(agent.claudeRuntime),
     ...preloadLines(agent.preloadSkill, pluginName),
     `disallowedTools: ${disallowed.join(", ")}`,
     "---"
@@ -154,9 +180,10 @@ export function emitCoordinatorAgent(coordinator, roleToml, { pluginName, worker
   const frontmatter = [
     "---",
     `name: ${kebab(coordinator.name)}`,
-    `description: ${yamlString(roleDescription(coordinator))}`,
+    `description: ${yamlString(roleDescription(coordinator, { coordinator: true }))}`,
     `tools: ${readOnlyTools.join(", ")}, Agent(${coordinator.workers.map((worker) => `${pluginName}:${kebab(worker)}`).join(", ")})`,
-    ...(workerModel ? [`model: ${workerModel}`] : []),
+    ...modelLine(coordinator.claudeRuntime, workerModel),
+    ...runtimeLines(coordinator.claudeRuntime),
     ...preloadLines(coordinator.preloadSkill, pluginName),
     "disallowedTools: Write, Edit, NotebookEdit, Bash",
     "---"

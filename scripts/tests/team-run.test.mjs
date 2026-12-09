@@ -86,7 +86,7 @@ function defaultCapacity(temp) { const file = path.join(temp, "kapasite-default.
 function planRun({ temp, state, repo, runId, scenario = "ok", role = "docs_author", workers, maxWorkers, planArgs = [], extraEnv = {}, allowFailure = false, routingProfiles = [] }) {
   const planPath = path.join(temp, "plan.json"), briefPath = path.join(temp, "brief.md");
   fs.writeFileSync(briefPath, brief);
-  fs.writeFileSync(planPath, JSON.stringify({ routingProfiles, workers: workers || [{ taskId: "TASK-043", role, briefFile: "brief.md", writeScope: ["src/"], checks: ["node --version"] }] }));
+  fs.writeFileSync(planPath, JSON.stringify({ routingProfiles, workers: workers || [{ taskId: "TASK-043", role, briefFile: "brief.md", ...(scenario === "read-only" ? {} : { writeScope: ["src/"] }), checks: ["node --version"] }] }));
   const isolatedTemp = path.join(temp, "os-temp"); fs.mkdirSync(isolatedTemp, { recursive: true });
   const codex = fixtureCommand(temp);
   const env = { AGENTCHEF_TEAM_MODE: "experimental", AGENTCHEF_TEAM_CODEX_COMMAND: codex.command, FAKE_CODEX_SCENARIO: scenario, AGENTCHEF_TEAM_PANE: "off", TEMP: isolatedTemp, TMP: isolatedTemp, TMPDIR: isolatedTemp, AGENTCHEF_TEAM_RESOURCE_FILE: defaultCapacity(temp), ...(maxWorkers ? { AGENTCHEF_TEAM_MAX_WORKERS: String(maxWorkers) } : {}), ...extraEnv };
@@ -910,4 +910,13 @@ test('integration recovers an abrupt process exit immediately after applying its
   assert.equal(git(run.integrationWorktree, 'rev-list', '--count', `${run.baseCommit}..HEAD`), '1');
   assert.equal(git(run.integrationWorktree, 'status', '--porcelain'), '');
   await waitForSupervisorStopped(state, run.runId, t);
+});
+
+test("plan refuses a write scope on a read-only role and suggests a writing role from the routing catalog", (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-readonly-scope-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
+  const workers = [{ taskId: "TASK-061", role: "code_mapper", briefFile: "brief.md", writeScope: ["src/"], checks: [] }];
+  const { planned } = planRun({ temp, state, repo, runId: "R-readonly-scope", workers, allowFailure: true });
+  assert.notEqual(planned.status, 0);
+  assert.match(`${planned.stderr}${planned.stdout}`, /code_mapper is read-only but the plan gives it a write scope\. Use a writing role such as [a-z_]+/);
 });

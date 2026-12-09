@@ -150,13 +150,14 @@ if (exists("catalog/agents.json")) {
   const catalog = JSON.parse(read("catalog/agents.json"));
   for (const agent of catalog.agents || []) {
     if (agent.modelSelection !== "worker") fail(`Agent ${agent.name} must declare modelSelection worker.`);
-    if (agent.modelReasoningEffort !== "auto") fail(`Agent ${agent.name} must declare modelReasoningEffort auto.`);
+    // ADR 009: each role pins its Codex reasoning effort by risk tier.
+    if (!["low", "medium", "high"].includes(agent.modelReasoningEffort)) fail(`Agent ${agent.name} must pin modelReasoningEffort low, medium, or high.`);
     const templatePath = `templates/codex/${agent.configFile}`;
     if (!exists(templatePath)) continue;
     const template = read(templatePath);
     if (readTomlString(template, "model") !== catalog.workerModels?.codex) fail(`Agent template must use the catalog worker model: ${agent.name}`);
-    if (readTomlString(template, "model_reasoning_effort")) {
-      fail(`Agent template must not pin model_reasoning_effort when catalog modelReasoningEffort is auto: ${agent.name}`);
+    if (readTomlString(template, "model_reasoning_effort") !== agent.modelReasoningEffort) {
+      fail(`Agent template model_reasoning_effort must match catalog modelReasoningEffort: ${agent.name}`);
     }
   }
 }

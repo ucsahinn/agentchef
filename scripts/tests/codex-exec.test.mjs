@@ -56,7 +56,7 @@ test('worker process profile parks MCPs including a valid disabled node_repl tra
   const args = buildExecArgs({ worktree: 'repo', sandbox: 'workspace-write', schema: 'schema', output: 'final', workerConfig: true, maxWorkers: 3 });
   assert.ok(args.includes('mcp_servers.node_repl.enabled=false'));
   assert.ok(args.includes('mcp_servers.node_repl.command=node'));
-  assert.ok(args.includes('agents.max_threads=3'));
+  assert.ok(args.includes('agents.max_threads=1'), 'one worker never fans out, whatever the run cap');
   assert.ok(args.includes('agents.max_depth=1'));
   assert.throws(() => buildExecArgs({ workerConfig: true, maxWorkers: 9 }), /cap/);
 });
@@ -70,7 +70,7 @@ test('role templates preserve interactive agent capacity; only worker argv bound
   assert.equal(ordinary.some(arg => /^agents\.max_(depth|threads)=/.test(arg)), false);
   for (const resumeThreadId of [undefined, 'thread-fixture']) {
     const worker = buildExecArgs({ worktree: 'repo', sandbox: 'workspace-write', schema: 'schema', output: 'final', workerConfig: true, maxWorkers: 4, resumeThreadId });
-    for (const value of ['agents.max_depth=1', 'agents.max_threads=4']) assert.equal(worker[worker.indexOf(value) - 1], '-c');
+    for (const value of ['agents.max_depth=1', 'agents.max_threads=1']) assert.equal(worker[worker.indexOf(value) - 1], '-c');
   }
 });
 
@@ -188,4 +188,52 @@ test("codexBinariesOnPath lists every codex copy in PATH order", () => {
   const files = new Set([path.win32.join(npm, "codex.cmd"), path.win32.join(local, "codex.exe")]);
   const fileSystem = { statSync: (file) => { if (!files.has(file)) throw new Error("missing"); return { isFile: () => true }; } };
   assert.deepEqual(codexRuntime.codexBinariesOnPath({ Path: [npm, path.win32.join("C:", "empty"), local, npm].join(";") }, "win32", fileSystem), [...files]);
+});
+
+test('worker argv is lean and disables every non-allowed user MCP server and plugin, for workers only', () => {
+  const userConfig = ['[mcp_servers.rea]', 'command = "rea"', '[mcp_servers.rea.env]', 'X = "1"', '[mcp_servers."reva"]', '[mcp_servers.context7]', '[plugins."pdf@openai-bundled"]', 'enabled = true', '[plugins."agentchef@agentchef"]'].join('\n');
+  const args = buildExecArgs({ worktree: 'repo', sandbox: 'read-only', role: 'docs_researcher', schema: 'schema', output: 'final', workerConfig: true, maxWorkers: 3, userConfig });
+  for (const value of ['mcp_servers.rea.enabled=false', 'mcp_servers.reva.enabled=false', 'plugins."pdf@openai-bundled".enabled=false', 'model_reasoning_summary=none', 'model_verbosity=low', 'model_reasoning_effort=low']) assert.equal(args[args.indexOf(value) - 1], '-c', value);
+  assert.equal(args.filter((value) => value === 'mcp_servers.context7.enabled=false').length, 1, 'a catalog server is parked once');
+  assert.ok(!args.some((value) => value.includes('agentchef@')), 'the AgentChef plugin stays');
+  assert.ok(!args.some((value) => value.includes('rea.env')));
+  assert.ok(buildExecArgs({ worktree: 'repo', sandbox: 'workspace-write', role: 'docs_author', schema: 's', output: 'o', workerConfig: true, userConfig }).includes('model_reasoning_effort=medium'));
+  assert.ok(buildExecArgs({ worktree: 'repo', sandbox: 'read-only', role: 'security_auditor', schema: 's', output: 'o', workerConfig: true, userConfig }).includes('model_reasoning_effort=high'));
+  assert.ok(!buildExecArgs({ worktree: 'repo', sandbox: 'read-only', schema: 's', output: 'o', workerConfig: true, userConfig, quotedKeys: false }).some((value) => value.startsWith('plugins.')), 'a cmd.exe launch carries no quoted keys');
+  const interactive = buildExecArgs({ worktree: 'repo', sandbox: 'read-only', schema: 's', output: 'o', userConfig });
+  assert.ok(!interactive.some((value) => /mcp_servers\.rea|plugins\.|model_verbosity/.test(value)), 'non-worker argv is untouched');
+});
+
+test('worker prompts never carry role instructions twice: exec argv selects no role config file', () => {
+  const args = buildExecArgs({ worktree: 'repo', sandbox: 'workspace-write', role: 'docs_author', schema: 's', output: 'o', workerConfig: true });
+  assert.ok(!args.some((value) => /config_file|agents\.docs_author|developer_instructions/.test(value)));
+});
+
+test('a win32 codex.cmd worker runs the shim node entry directly so quoted plugin and MCP keys survive', () => {
+  const shim = String.raw`C:\tools\npm\codex.cmd`;
+  const shimText = String.raw`@ECHO off
+"%_prog%"  "%dp0%\node_modules\@openai\codex\bin\codex.js" %*
+`;
+  const userConfig = ['[plugins."pdf@openai-bundled"]', '[mcp_servers."my.server"]'].join('\n');
+  const build = (quotedKeys) => buildExecArgs({ worktree: 'repo', sandbox: 'read-only', schema: 's', output: 'o', workerConfig: true, userConfig, quotedKeys, platform: 'win32' });
+  const direct = codexRuntime.workerInvocation({ command: shim, platform: 'win32', env: { AGENTCHEF_TEAM_NODE: 'node.exe' }, build, readFile: () => shimText, exists: () => true, warn: () => assert.fail('no warning expected') });
+  assert.equal(direct.invocation.command, 'node.exe');
+  assert.equal(direct.invocation.args[0], String.raw`C:\tools\npm\node_modules\@openai\codex\bin\codex.js`);
+  assert.ok(direct.invocation.args.includes('plugins."pdf@openai-bundled".enabled=false'));
+  assert.ok(direct.invocation.args.includes('mcp_servers."my.server".enabled=false'));
+  const warnings = [];
+  const fallback = codexRuntime.workerInvocation({ command: shim, platform: 'win32', env: {}, build, readFile: () => '@echo off\r\nnode other %*\r\n', exists: () => false, warn: (line) => warnings.push(line) });
+  assert.equal(fallback.quotedKeys, false);
+  assert.ok(!fallback.invocation.args.join(' ').includes('plugins.'), 'cmd.exe never receives a quoted key');
+  assert.ok(warnings.length <= 1);
+  assert.equal(codexRuntime.workerInvocation({ command: '/usr/bin/codex', platform: 'linux', build }).invocation.command, '/usr/bin/codex');
+});
+
+test('a wrapper cmd that calls the npm shim is followed to the node entry', () => {
+  const files = new Map([
+    [String.raw`C:\tools\herdr\codex.cmd`, '@echo off\r\ncall "%~dp0..\\codex-cli\\codex.cmd" %*\r\nexit /b %errorlevel%\r\n'],
+    [String.raw`C:\tools\codex-cli\codex.cmd`, '@ECHO off\r\n"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n']
+  ]);
+  const read = (file) => { if (!files.has(file)) throw new Error('missing ' + file); return files.get(file); };
+  assert.equal(codexRuntime.cmdShimNodeEntry(String.raw`C:\tools\herdr\codex.cmd`, read), String.raw`C:\tools\codex-cli\node_modules\@openai\codex\bin\codex.js`);
 });

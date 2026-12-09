@@ -4,7 +4,7 @@ These settings shape the project’s public first impression. Apply them manuall
 
 Release candidate baseline: **v1.3.5**.
 
-Development version **v1.11.0** adds catalog-aware test selection, board ready queries with write-scope conflict checks, and specialist enforcement for Claude Agent calls.
+Development version **v1.11.1** routes Godot, video, YouTube, reverse-engineering, Beyin, and research prompts to their skills and agents, fixes the installed spawn guard and the Codex routing-hint target, and shortens the always-loaded working agreement.
 
 Live read-back after the approved account writes on 2026-07-29: secret scanning,
 push protection, vulnerability alerts, Dependabot security updates, and private

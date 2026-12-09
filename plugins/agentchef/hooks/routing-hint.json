@@ -6,8 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$PLUGIN_ROOT/scripts/routing-hint.mjs\"",
-            "commandWindows": "powershell.exe -NoProfile -NonInteractive -Command \"& node (Join-Path $env:PLUGIN_ROOT 'scripts/routing-hint.mjs')\"",
+            "command": "node \"$PLUGIN_ROOT/scripts/routing-hint.mjs\" --target codex",
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -Command \"& node (Join-Path $env:PLUGIN_ROOT 'scripts/routing-hint.mjs') --target codex\"",
             "timeout": 10
           }
         ]

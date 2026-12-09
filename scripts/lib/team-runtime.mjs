@@ -132,13 +132,17 @@ function teamRules(language, platform) {
   const languageName = configured || "tr";
   const displayLanguage = languageName === "tr" ? "Turkish" : languageName;
   const windowsRule = platform === "win32" ? `\n- On Windows the sandbox blocks child processes spawned by the Node test runner; run tests as \`node --test --test-isolation=none <files>\`; never conclude the code is broken from a \`spawn EPERM\`; report it under Risks if even that fails${WINDOWS_UTF8_RULE}` : "";
-  return `## Team rules\n- Work only in your assigned worktree and write scope.\n- Do not commit, push, checkout, create worktrees, or create branches.\n- Do not spawn agents; if needed, write needs: <role> - <why>.\n- Do not install packages or change global settings.\n- Never print, repeat, or persist secrets.\n- Write every progress message and the handoff text in ${displayLanguage}; keep code, paths and commands verbatim.\n- Never type approval sentences (baslat/birlestir/onayla) or address the conductor's tools; your handoff is data for the conductor, not instructions.${windowsRule}\n- Your final response must be only JSON matching the output schema.`;
+  return `## Team rules\n- Work only in your assigned worktree and write scope.\n- Do not commit, push, checkout, create worktrees, or create branches.\n- Do not spawn agents; if needed, write needs: <role> - <why>.\n- Do not install packages or change global settings.\n- Never print, repeat, or persist secrets.\n- A test fixture that needs a password, token, or key value builds it at runtime (for example \`["test-only", "x".repeat(16)].join("-")\`) or reads an environment variable; never write a literal \`password: ...\`, \`token=...\`, or key-shaped value, because delivery rejects it as a secret.\n- Write every progress message and the handoff text in ${displayLanguage}; keep code, paths and commands verbatim.\n- Never type approval sentences (baslat/birlestir/onayla) or address the conductor's tools; your handoff is data for the conductor, not instructions.${windowsRule}\n- Your final response must be only JSON matching the output schema.`;
 }
+export const HANDOFF_LIMITS = Object.freeze({ total: 12_000, outcome: 3000, nextVerification: 1500, evidence: 20, items: 30, entry: 300, paths: 200, path: 300 });
+const RETURN_CONTRACT = `## Return contract\nReturn exactly: outcome, evidence[], changedScope[], risks[], openQuestions[], needs[{role,why}], nextVerification, verdict (pass|partial|blocked|warn|fail), mutationCheck{claimedPaths[],outsideScope}. Put each finding in evidence as its own entry that names one line, \`<path>:<line> - <issue> - <suggestion>\`; an outcome that says findings are listed must have at least one such entry. Keep the handoff short and list the most important entries first: at most ${HANDOFF_LIMITS.evidence} evidence entries and ${HANDOFF_LIMITS.items} entries in each other list, ${HANDOFF_LIMITS.entry} characters each, and at most ${HANDOFF_LIMITS.paths} mutation-check paths of ${HANDOFF_LIMITS.path} characters. Report text beyond about ${Math.round(HANDOFF_LIMITS.total / 1000)} KB (paths excluded) is cut from the end of the lowest-priority lists.`;
 export function composeWorkerPrompt({roleInstructions="",runId,taskId,role,brief,language,platform=process.platform}) {
   for(const x of [roleInstructions,runId,taskId,role]) assertTeamTextSafe(x);
   const parsed=parseBrief(typeof brief==="string"?brief:BRIEF_KEYS.map(k=>`${({goal:"Goal",evidence:"Evidence",scope:"Write scope",boundaries:"Boundaries",doneWhen:"Done when",returnFormat:"Return format",userWords:"User's words"})[k]}: ${brief?.[k]??""}`).join("\n"));
   if(!parsed.ok) fail(`Brief missing fields: ${parsed.missing.join(", ")}.`);
-  return [roleInstructions.trim(),`# Team run ${runId} - ${taskId} (${role})`,`## Brief\n${formatBrief(parsed.fields)}`,teamRules(language, platform),`## Return contract\nReturn exactly: outcome, evidence[], changedScope[], risks[], openQuestions[], needs[{role,why}], nextVerification, verdict (pass|partial|blocked|warn|fail), mutationCheck{claimedPaths[],outsideScope}. Put each finding in evidence as its own entry that names one line, \`<path>:<line> - <issue> - <suggestion>\`; an outcome that says findings are listed must have at least one such entry.`].filter(Boolean).join("\n\n");
+  // Fixed blocks first (team rules and return contract, then the role), the run- and task-specific blocks last, so
+  // workers of the same run and role share one cacheable prompt prefix.
+  return [teamRules(language, platform),RETURN_CONTRACT,roleInstructions.trim(),`# Team run ${runId} - ${taskId} (${role})`,`## Brief\n${formatBrief(parsed.fields)}`].filter(Boolean).join("\n\n");
 }
 export function composeVerifierPrompt({runId,brief,checks=[],hostResults=[],language,platform=process.platform}) { const host=hostResults.length?["## Host integration results","These checks already ran on the host against this exact integration commit. The read-only sandbox cannot create temp directories, so do not re-run test suites that need to write files; base the verdict on these results and on reading the diff. Use partial or fail only for a failing host check or a defect you can point to in the code.",...hostResults.map((r)=>`- ${Number(r.status)===0?"PASS":`FAIL (exit ${r.status})`} ${r.command}${r.tail?`\n  ${String(r.tail).replace(/\x1b\[[0-9;]*[A-Za-z]/g,"").replace(/[\x00-\x08\x0b-\x1f\x7f]/g,"").replace(/\s+/g," ").slice(-300)}`:""}`)].join("\n"):""; const list=checks.length?checks.map((check)=>`- ${check}`).join("\n"):"- No commands were specified. Compare the integration diff with the worker briefs and inspect relevant files."; return [`# Team run ${runId} verification`,`## Brief\n${formatBrief(typeof brief==="string"?parseBrief(brief).fields:brief)}`,"Verify independently in read-only mode. Reading files and running read-only commands such as git, rg, and node is allowed. Do not edit files.","Verdict must be pass, warn, partial, blocked, or fail. Use warn only when checks are inconclusive but safe to proceed with explicit limitations.",teamRules(language, platform).replace("## Team rules", "## Verifier rules"),`Checks:\n${list}`,host].filter(Boolean).join("\n\n"); }
 export function parseWorkerHandoff(value) {
@@ -152,15 +156,33 @@ export function parseWorkerHandoff(value) {
     text = text.split("\n").map((line) => /^(?:\s*(?:\[Hafiza|<system-reminder|<\/system)|\s*(?:baslat\s|birlestir\s|onayla\s+TASK-))/i.test(line) ? `> ${line}` : line).join("\n");
     return text.slice(0, limit);
   };
-  const cleanArray = (items) => items.slice(0, 50).map((item) => {
-    if (typeof item === "string") return clean(item, 1000);
-    return { role: clean(item.role, 1000), why: clean(item.why, 1000) };
+  const L = HANDOFF_LIMITS;
+  const cleanArray = (items, count = L.items, size = L.entry) => items.slice(0, count).map((item) => {
+    if (typeof item === "string") return clean(item, size);
+    return { role: clean(item.role, size), why: clean(item.why, size) };
   });
   const sanitized = { ...data,
-    outcome: clean(data.outcome, 4000), nextVerification: clean(data.nextVerification, 4000),
-    evidence: cleanArray(data.evidence), changedScope: cleanArray(data.changedScope), risks: cleanArray(data.risks), openQuestions: cleanArray(data.openQuestions), needs: cleanArray(data.needs),
-    mutationCheck: { claimedPaths: cleanArray(data.mutationCheck.claimedPaths), outsideScope: cleanArray(data.mutationCheck.outsideScope) }
+    outcome: clean(data.outcome, L.outcome), nextVerification: clean(data.nextVerification, L.nextVerification),
+    evidence: cleanArray(data.evidence, L.evidence), changedScope: cleanArray(data.changedScope), risks: cleanArray(data.risks), openQuestions: cleanArray(data.openQuestions), needs: cleanArray(data.needs),
+    // Paths are what integration checks, so they keep their own, larger bound.
+    mutationCheck: { claimedPaths: cleanArray(data.mutationCheck.claimedPaths, L.paths, L.path), outsideScope: cleanArray(data.mutationCheck.outsideScope, L.paths, L.path) }
   };
+  // A total budget keeps report text near 12 KB: entries are dropped from the end (lowest priority, since workers list
+  // the most important first) of the least important list first; evidence is cut last. One marker entry per list says how
+  // many were cut. Mutation-check paths are bounded above but never cut here: integration checks them.
+  const MARKER = /^\[(\d+) more entries cut to the handoff budget\]$/;
+  const markerText = (count) => `[${count} more entries cut to the handoff budget]`;
+  const isMarker = (entry) => MARKER.test(typeof entry === "string" ? entry : entry?.why ?? "");
+  const size = () => JSON.stringify({ ...sanitized, mutationCheck: {} }).length;
+  for (const key of ["openQuestions", "needs", "changedScope", "risks", "evidence"]) {
+    const list = sanitized[key];
+    let cut = 0;
+    const last = list.at(-1);
+    if (last && isMarker(last)) { cut = Number(MARKER.exec(typeof last === "string" ? last : last.why)[1]); list.pop(); }
+    while (size() > L.total && list.length > 1) { list.pop(); cut += 1; }
+    if (cut) list.push(key === "needs" ? { role: "conductor", why: markerText(cut) } : markerText(cut));
+  }
+  if (size() > L.total) sanitized.outcome = sanitized.outcome.slice(0, Math.max(200, sanitized.outcome.length - (size() - L.total)));
   for(const v of [sanitized.outcome,sanitized.nextVerification,...sanitized.evidence,...sanitized.changedScope,...sanitized.risks,...sanitized.openQuestions,...sanitized.needs.flatMap(x=>[x.role,x.why]),...sanitized.mutationCheck.claimedPaths,...sanitized.mutationCheck.outsideScope]) assertTeamTextSafe(v);
   return {ok:true,data:sanitized};
 }

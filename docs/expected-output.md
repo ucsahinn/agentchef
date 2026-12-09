@@ -10,7 +10,7 @@ Discovery output stays no-write and human-readable:
 
 ```text
 AgentChef install profiles
-Package: agentchef@1.11.0
+Package: agentchef@1.11.1
 Platform: windows
 Targets: codex
 
@@ -26,7 +26,7 @@ that carries every skill, Git guards, curated skills) are counted once:
 
 ```text
 AgentChef install profiles
-Package: agentchef@1.11.0
+Package: agentchef@1.11.1
 Platform: windows
 Targets: codex, claude
 
@@ -69,7 +69,7 @@ node scripts/plan-install.mjs --all --json --redact-paths
 
 ```text
 AgentChef enterprise routing board
-Profiles: 19
+Profiles: 24
 Policy: route matches are recommendations; delegation is conditional; roles run on the catalog worker model and inherit reasoning effort.
 
 Routing visibility contract:

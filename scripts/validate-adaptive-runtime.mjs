@@ -73,9 +73,10 @@ if (exists("catalog/routing-profiles.json")) {
   const routing = JSON.parse(read("catalog/routing-profiles.json"));
   if (routing.version !== "0.4.0") fail("Routing catalog must use schema version 0.4.0.");
   if (routing.delegationPolicy?.mode !== "conditional") fail("Routing catalog must define conditional delegation.");
-  if (routing.delegationPolicy?.capacityCeiling !== 10) fail("Routing capacity ceiling must preserve max_threads=10.");
+  const teamMaxWorkers = JSON.parse(fs.readFileSync(path.join(root, "catalog", "subscription-team-mode.json"), "utf8")).workers.maxWorkers;
+  if (!Number.isInteger(routing.delegationPolicy?.capacityCeiling) || routing.delegationPolicy.capacityCeiling < teamMaxWorkers) fail(`Routing capacity ceiling must be at least the team-run maxWorkers (${teamMaxWorkers}).`);
   if (routing.delegationPolicy?.recommendedParallelism?.max !== 8) fail("Recommended parallelism must cap one task at the hard ceiling of eight workers.");
-  if (routing.agentRuntimePolicy?.modelSelection !== "worker-tier" || routing.agentRuntimePolicy?.reasoningSelection !== "inherit-profile-adaptive") {
+  if (routing.agentRuntimePolicy?.modelSelection !== "worker-tier" || routing.agentRuntimePolicy?.reasoningSelection !== "role-pinned-by-risk") {
     fail("Routing catalog must run roles on the worker tier and keep reasoning inherited.");
   }
   for (const profile of routing.profiles || []) {
@@ -100,8 +101,8 @@ if (exists("catalog/skills.json")) {
 if (exists("catalog/agents.json")) {
   const catalog = JSON.parse(read("catalog/agents.json"));
   for (const agent of catalog.agents || []) {
-    if (agent.modelSelection !== "worker" || agent.modelReasoningEffort !== "auto") {
-      fail(`Agent must run on the worker model with inherited reasoning: ${agent.name}`);
+    if (agent.modelSelection !== "worker" || !["low", "medium", "high"].includes(agent.modelReasoningEffort)) {
+      fail(`Agent must run on the worker model with a pinned per-role reasoning effort: ${agent.name}`);
     }
     if (agent.neverOverrideUserProfile !== true) fail(`Agent must preserve user profile choice: ${agent.name}`);
   }

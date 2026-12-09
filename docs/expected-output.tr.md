@@ -11,7 +11,7 @@ Discovery ciktisi no-write ve okunabilir kalir:
 
 ```text
 AgentChef install profiles
-Package: agentchef@1.11.0
+Package: agentchef@1.11.1
 Platform: windows
 Targets: codex
 
@@ -27,7 +27,7 @@ plugin kaynak ağacı, Git guard'ları, curated skill'ler) bir kez sayılır:
 
 ```text
 AgentChef install profiles
-Package: agentchef@1.11.0
+Package: agentchef@1.11.1
 Platform: windows
 Targets: codex, claude
 
@@ -69,7 +69,7 @@ node scripts/plan-install.mjs --all --json --redact-paths
 
 ```text
 AgentChef enterprise routing board
-Profiles: 19
+Profiles: 24
 Policy: route matches are recommendations; delegation is conditional; roles run on the catalog worker model and inherit reasoning effort.
 
 Routing visibility contract:

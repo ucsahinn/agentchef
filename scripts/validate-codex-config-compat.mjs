@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { workerMcpOverrides, assertWorkerMcpBoundary } from './lib/codex-exec.mjs';
+import { assertWorkerMcpBoundary, buildExecArgs, cmdShimNodeEntry, readWorkerCodexConfig, resolveCodexCommand } from './lib/codex-exec.mjs';
 
 // `codex --strict-config --version` exits 0 without reading config.toml, so it
 // cannot detect anything. `codex exec --strict-config` does load it; pointing
@@ -40,17 +40,29 @@ function prepareHome(name, extraConfig = "") {
   return codexHome;
 }
 
+// The worker probe takes its -c overrides from the same buildExecArgs the team runtime uses (MCP and plugin diet for
+// the servers and plugins in this probe home, lean reasoning flags, max_threads=1), so a key Codex rejects fails here.
+function workerProbeOverrides(codexHome, { quotedKeys = true } = {}) {
+  const args = buildExecArgs({ worktree: ".", sandbox: "workspace-write", role: "docs_author", schema: "s", output: "o", workerConfig: true, maxWorkers: 1, userConfig: readWorkerCodexConfig({ CODEX_HOME: codexHome }), quotedKeys });
+  const overrides = [];
+  for (let index = 0; index < args.length; index++) if (args[index] === "-c" && !/^(?:approval_policy|features\.|windows\.|sandbox_mode)/.test(args[index + 1])) overrides.push("-c", args[++index]);
+  return overrides;
+}
+
 function probe(codexHome, profile, worker = false) {
+  // On Windows the npm shim's node entry is called directly when it can be found, so quoted keys need no cmd.exe.
+  const entry = process.platform === "win32" ? cmdShimNodeEntry(resolveCodexCommand()) : null;
+  const direct = process.platform !== "win32" || Boolean(entry && fs.existsSync(entry));
   const probeArgs = [
     "exec", "--strict-config", "--ephemeral", "--skip-git-repo-check",
     ...(profile ? ["--profile", profile] : []),
-    ...(worker ? [...workerMcpOverrides().flatMap(value => ['-c', value]), '-c', 'agents.max_depth=1', '-c', 'agents.max_threads=1'] : []),
+    ...(worker ? workerProbeOverrides(codexHome, { quotedKeys: direct }) : []),
     "-c", `model_provider=${probeProvider}`, "noop"
   ];
-  const args = process.platform === "win32"
-    ? ["/d", "/s", "/c", `codex.cmd ${probeArgs.join(" ")}`]
-    : probeArgs;
-  const result = spawnSync(command, args, {
+  const [spawnCommand, args] = process.platform !== "win32" ? [command, probeArgs]
+    : direct ? [process.execPath, [entry, ...probeArgs]]
+    : [command, ["/d", "/s", "/c", `codex.cmd ${probeArgs.join(" ")}`]];
+  const result = spawnSync(spawnCommand, args, {
     cwd: fixtureRoot,
     encoding: "utf8",
     timeout: 60000,
