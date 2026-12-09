@@ -42,7 +42,7 @@ test("approvals are validated and consumed once", () => {
   consumeApproval(file,"claude/session");
   assert.ok(JSON.parse(fs.readFileSync(file,"utf8")).kullanildi);
   assert.throws(() => consumeApproval(file,"claude/session"));
-  fs.rmSync(dir,{recursive:true,force:true});
+  fs.rmSync(dir,{recursive:true,force:true, maxRetries: 20, retryDelay: 250 });
 });
 test("approval consumption rolls back when its run-record commit fails", () => {
   const dir=tmp(), file=path.join(dir,"R1.baslat.json");
@@ -50,14 +50,14 @@ test("approval consumption rolls back when its run-record commit fails", () => {
   fs.writeFileSync(file,JSON.stringify(original));
   assert.throws(()=>consumeApprovalWith(file,"test",()=>{throw new Error("record write failed");}),/record write failed/);
   assert.deepEqual(JSON.parse(fs.readFileSync(file,"utf8")),original);
-  fs.rmSync(dir,{recursive:true,force:true});
+  fs.rmSync(dir,{recursive:true,force:true, maxRetries: 20, retryDelay: 250 });
 });
 test("team operation lock rejects competitors and only releases its nonce", () => {
   const dir=tmp(), file=path.join(dir,"merge.lock"), first=acquireTeamOperationLock(file);
   assert.throws(()=>acquireTeamOperationLock(file),{code:"EEXIST"});
   fs.writeFileSync(file,JSON.stringify({nonce:"replacement"})); first.release();
   assert.equal(JSON.parse(fs.readFileSync(file,"utf8")).nonce,"replacement");
-  fs.rmSync(dir,{recursive:true,force:true});
+  fs.rmSync(dir,{recursive:true,force:true, maxRetries: 20, retryDelay: 250 });
 });
 test("worker prompt ordering, seven brief fields, safety rules and verifier prompt", () => {
   const prompt = composeWorkerPrompt({roleInstructions:"ROLE",runId:"R1",taskId:"TASK-1",role:"docs_author",brief});
@@ -143,7 +143,7 @@ test("run writes use revision CAS and status transitions reject invalid edges", 
   assert.equal(transitionWorker({taskId:"TASK-1",status:"finished"},"failed").status,"failed");
   assert.equal(transitionWorker({taskId:"TASK-1",status:"finished"},"rejected_content").status,"rejected_content");
   assert.throws(() => transitionWorker({taskId:"TASK-1",status:"running"},"rejected_content"));
-  fs.rmSync(dir,{recursive:true,force:true});
+  fs.rmSync(dir,{recursive:true,force:true, maxRetries: 20, retryDelay: 250 });
 });
 test("role TOML returns developer instructions, sandbox and catalog-default model", () => {
   const role=readRoleToml("docs_author");
@@ -210,7 +210,7 @@ test("every read form named in the Windows rule returns Turkish text intact unde
     // The two traps the rule names stay real in this mode; if either ever passes, the rule can be relaxed.
     assert.equal(shell("rg -n 'key: \"guide-self-hosted\"' topics.ts").status, 1, "a double quote inside a native argument is dropped");
     assert.ok(!shell("Get-Content -Encoding UTF8 topics.ts").stdout.toString("utf8").includes(text), "Get-Content output is garbled");
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); }
 });
 
 // Collect-time warnings. The command strings follow the exact shape Codex logged in runs R20261019-d4cb and -9b83.
@@ -238,4 +238,48 @@ test("a report that says its findings are listed must name at least one line", (
   assert.equal(handoffWarnings({ ...base, verdict: "pass" }).length, 0, "a passing report claims nothing missing");
   assert.equal(handoffWarnings({ ...base, outcome: "No issues found." }).length, 0);
   assert.match(composeWorkerPrompt({ roleInstructions: "ROLE", runId: "R1", taskId: "TASK-1", role: "code_reviewer", brief }), /`<path>:<line> - <issue> - <suggestion>`/);
+});
+
+import { budgetCheck, cacheHitRate, collectUsage, usageCost, workerUsageSummary } from "../lib/team-runtime.mjs";
+import { isTestPath, secretLikeCategory } from "../lib/secret-classifier.mjs";
+
+test("domain implementer roles are team roles with a workspace-write ceiling and their own instructions (G07)", () => {
+  for (const role of ["game_developer", "automation_engineer", "frontend_developer", "backend_developer"]) {
+    assert.ok(contract.workers.allowedRoleIds.includes(role));
+    assert.equal(effectiveSandbox(role, readRoleToml(role).sandboxMode, contract), "workspace-write");
+    assert.match(readRoleToml(role).developerInstructions, /Done when/);
+  }
+});
+test("worker prompt carries role instructions exactly once and the budget and stop rules (H07, H11, H16)", () => {
+  const instructions = readRoleToml("game_developer").developerInstructions;
+  const prompt = composeWorkerPrompt({ roleInstructions: instructions, runId: "R1", taskId: "TASK-1", role: "game_developer", brief, platform: "linux" });
+  assert.equal(prompt.split(instructions).length - 1, 1);
+  assert.match(prompt, /Budget: about 10 turns and 12M input tokens/);
+  assert.match(prompt, /failed 3 times in a row/);
+  assert.match(prompt, /Never ask the conductor to confirm progress/);
+  assert.match(prompt, /budget runs out, return verdict partial/);
+});
+test("test-aware secret classifier: placeholders pass in test files, real keys and non-test paths do not (G10)", () => {
+  assert.equal(isTestPath("scripts/tests/a.test.mjs"), true); assert.equal(isTestPath("src/auth.mjs"), false);
+  const label = ["pass", "word"].join("");
+  const line = `const ${label} = "${["test", "only", "abcdefghijkl"].join("-")}";`;
+  assert.equal(secretLikeCategory(line, { filePath: "scripts/tests/a.test.mjs" }), null);
+  assert.equal(secretLikeCategory(line, { filePath: "src/auth.mjs" }), "labeled-secret");
+  assert.equal(secretLikeCategory(line), "labeled-secret");
+  assert.equal(secretLikeCategory(`const ${label} = "hunter2hunter2hunter2";`, { filePath: "tests/a.js" }), "labeled-secret");
+  assert.equal(secretLikeCategory('const key = "sk-abcdefghijklmnopqrstuvwxyz"', { filePath: "tests/a.js" }), "openai-key");
+  assert.equal(secretLikeCategory("apiKey = process.env.SOME_LONG_NAME", { filePath: "tests/a.js" }), null);
+});
+test("budget check warns by default, enforces on request, and usage helpers report cache share and cost only when priced (H10, H12)", () => {
+  const limits = { workerInputTokens: 100, workerTurns: 2, budgetMode: "warn" };
+  assert.deepEqual(budgetCheck({ input_tokens: 50 }, 1, limits, {}), { mode: "warn", exceeded: [], stop: false });
+  assert.deepEqual(budgetCheck({ input_tokens: 150 }, 3, limits, {}), { mode: "warn", exceeded: ["input_tokens", "turns"], stop: false });
+  assert.equal(budgetCheck({ input_tokens: 150 }, 1, limits, { AGENTCHEF_TEAM_BUDGET_MODE: "enforce" }).stop, true);
+  assert.equal(budgetCheck({ input_tokens: 150 }, 1, limits, { AGENTCHEF_TEAM_WORKER_INPUT_TOKENS: "500" }).exceeded.length, 0);
+  const usage = { input_tokens: 1000, cached_input_tokens: 800, output_tokens: 100 };
+  assert.equal(cacheHitRate(usage), 0.8); assert.equal(cacheHitRate({}), null);
+  assert.equal(usageCost(usage, { perMillionTokens: { input: null, cachedInput: null, output: null } }), null);
+  assert.equal(usageCost(usage, { perMillionTokens: { input: 1, cachedInput: 0.1, output: 10 } }), 0.00128);
+  assert.deepEqual(workerUsageSummary({ taskId: "T", usage }, { perMillionTokens: { input: 1, cachedInput: 0.1, output: 10 } }), { taskId: "T", inputTokens: 1000, cachedInputTokens: 800, outputTokens: 100, cacheHitRate: 0.8, costUsd: 0.00128 });
+  assert.equal(collectUsage([{ usage }, { usage }]).input_tokens, 2000);
 });

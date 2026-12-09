@@ -15,7 +15,7 @@ function exactKeys(value, keys, label, errors) {
 export function validateCatalog(catalog, root = process.cwd()) {
 const errors = [];
 
-exactKeys(catalog, ["schemaVersion", "stability", "execution", "conductor", "workers", "verification", "approval", "limits", "branches"], "catalog", errors);
+exactKeys(catalog, ["schemaVersion", "stability", "execution", "conductor", "workers", "verification", "approval", "limits", "pricing", "branches"], "catalog", errors);
 if (catalog.schemaVersion !== 2) errors.push("schemaVersion must be 2");
 if (catalog.stability !== "stable") errors.push("stability must be stable");
 exactKeys(catalog.execution, ["enabled", "optInEnv", "engineGeneratesApprovals", "roleModeCeilings"], "execution", errors);
@@ -37,17 +37,26 @@ for (const roleId of roles.keys()) {
   const roleFile = path.join(root, "templates/codex", roles.get(roleId).configFile);
   if (!fs.existsSync(roleFile)) errors.push(`Missing role TOML: ${path.relative(root, roleFile)}`);
 }
-for (const roleId of Object.keys(ceilings)) if (!roles.has(roleId)) errors.push(`Unknown role ceiling: ${roleId}`);
+// Domain implementer roles (game, automation, frontend, backend) live in the team contract, not the agent catalog: a
+// team worker needs only instructions, a sandbox and an effort, and they are writers by design.
+const domainRoles = catalog.workers?.domainRoles || {};
+for (const [roleId, role] of Object.entries(domainRoles)) {
+  if (roles.has(roleId)) errors.push(`workers.domainRoles.${roleId} duplicates a catalog role`);
+  if (role?.sandboxMode !== "workspace-write" || ceilings[roleId] !== "workspace-write") errors.push(`domain role ${roleId} must be workspace-write in both domainRoles and roleModeCeilings`);
+  if (typeof role?.developerInstructions !== "string" || role.developerInstructions.length < 40) errors.push(`workers.domainRoles.${roleId}.developerInstructions is required`);
+  if (!["low", "medium", "high"].includes(role?.modelReasoningEffort)) errors.push(`workers.domainRoles.${roleId}.modelReasoningEffort must be low, medium or high`);
+}
+for (const roleId of Object.keys(ceilings)) if (!roles.has(roleId) && !(roleId in domainRoles)) errors.push(`Unknown role ceiling: ${roleId}`);
 
 exactKeys(catalog.conductor, ["type", "spawnsWorkersDirectly", "editsWorkerScopeDuringRun"], "conductor", errors);
 if (catalog.conductor?.type !== "interactive-session" || catalog.conductor?.spawnsWorkersDirectly !== false || catalog.conductor?.editsWorkerScopeDuringRun !== false) errors.push("conductor contract is invalid");
-exactKeys(catalog.workers, ["command", "language", "promptTransport", "minWorkers", "maxWorkers", "capacity", "maxDepth", "workerMayPush", "isolation", "defaultProfile", "allowedRoleIds"], "workers", errors);
+exactKeys(catalog.workers, ["command", "language", "promptTransport", "minWorkers", "maxWorkers", "capacity", "maxDepth", "workerMayPush", "isolation", "defaultProfile", "allowedRoleIds", "domainRoles"], "workers", errors);
 if (typeof catalog.workers?.language !== "string" || !/^[a-z]{2}$/i.test(catalog.workers.language)) errors.push("workers.language must be a two-letter language code");
 if (catalog.workers?.command !== "codex exec --json" || catalog.workers?.promptTransport !== "stdin" || catalog.workers?.minWorkers !== 1 || catalog.workers?.maxWorkers !== 8 || catalog.workers?.maxDepth !== 1 || catalog.workers?.workerMayPush !== false || catalog.workers?.isolation !== "git-worktree-per-worker" || catalog.workers?.defaultProfile !== "offline") errors.push("workers contract is invalid");
 // The worker cap is dynamic: maxWorkers is only the hard ceiling; the live recommendation sets the run cap.
 exactKeys(catalog.workers?.capacity, ["source", "recommendationFile", "recommendationCommand", "freshMinutes", "fallback", "ownerOverride", "aboveRecommendation"], "workers.capacity", errors);
 if (catalog.workers?.capacity?.source !== "live-recommendation" || catalog.workers?.capacity?.aboveRecommendation !== "refuse-with-measured-reason" || catalog.workers?.capacity?.ownerOverride !== "--max-workers" || !Number.isInteger(catalog.workers?.capacity?.freshMinutes) || catalog.workers.capacity.freshMinutes < 1) errors.push("workers.capacity must follow the live recommendation and refuse requests above it");
-if (JSON.stringify([...(catalog.workers?.allowedRoleIds || [])].sort()) !== JSON.stringify([...roles.keys()].sort())) errors.push("workers.allowedRoleIds must exactly match catalog roles");
+if (JSON.stringify([...(catalog.workers?.allowedRoleIds || [])].sort()) !== JSON.stringify([...roles.keys(), ...Object.keys(domainRoles)].sort())) errors.push("workers.allowedRoleIds must exactly match catalog roles plus domain roles");
 exactKeys(catalog.verification, ["roleId", "sandboxMode", "branch"], "verification", errors);
 if (catalog.verification?.roleId !== "test_verifier" || catalog.verification?.sandboxMode !== "read-only" || ceilings.test_verifier !== "read-only") errors.push("verification must use read-only test_verifier");
 
@@ -56,10 +65,15 @@ if (catalog.approval?.startFile !== "{runId}.baslat.json" || catalog.approval?.m
 if (catalog.approval?.validityDays !== 7 || catalog.approval?.singleUse !== true || catalog.approval?.plannedAtMustPrecedeApproval !== true) errors.push("approval validity must be 7 days, single-use, and follow planning");
 if (catalog.approval?.sentenceForStart !== "baslat <runId>" || catalog.approval?.sentenceForMerge !== "birlestir <runId>" || catalog.approval?.sentenceForPushApproval !== "onayla TASK-x") errors.push("approval sentences do not match the contract");
 
-exactKeys(catalog.limits, ["workerMinutes", "idleWarningMinutes", "idleStopMinutes", "leaseMinutes", "leaseRenewMinutes", "ramPerWorkerMb"], "limits", errors);
+exactKeys(catalog.limits, ["workerMinutes", "idleWarningMinutes", "idleStopMinutes", "leaseMinutes", "leaseRenewMinutes", "ramPerWorkerMb", "workerInputTokens", "workerTurns", "budgetMode"], "limits", errors);
 const limits = catalog.limits || {};
 if (!(limits.leaseRenewMinutes < limits.leaseMinutes && limits.leaseMinutes <= 1440)) errors.push("lease limits must satisfy renew < lease <= 1440 minutes");
 if (limits.workerMinutes !== 60 || limits.idleWarningMinutes !== 15 || limits.idleStopMinutes !== 30 || limits.ramPerWorkerMb !== 1536) errors.push("worker limits do not match the contract");
+if (!Number.isInteger(limits.workerInputTokens) || limits.workerInputTokens < 1 || !Number.isInteger(limits.workerTurns) || limits.workerTurns < 1) errors.push("limits.workerInputTokens and limits.workerTurns must be positive integers");
+if (!["warn", "enforce"].includes(limits.budgetMode)) errors.push("limits.budgetMode must be warn or enforce");
+exactKeys(catalog.pricing, ["currency", "perMillionTokens", "source"], "pricing", errors);
+exactKeys(catalog.pricing?.perMillionTokens, ["input", "cachedInput", "output"], "pricing.perMillionTokens", errors);
+for (const [key, value] of Object.entries(catalog.pricing?.perMillionTokens || {})) if (value !== null && !(typeof value === "number" && value >= 0)) errors.push(`pricing.perMillionTokens.${key} must be null (unverified) or a non-negative number`);
 exactKeys(catalog.branches, ["integrationPrefix", "workerBranchFormat", "worktreeRootFormat", "rejectTemp", "rejectInsideRepository"], "branches", errors);
 if (catalog.branches?.integrationPrefix !== "takim/" || catalog.branches?.workerBranchFormat !== "takim/{runId}-{taskId}" || catalog.branches?.worktreeRootFormat !== "{repoParent}/.agentchef-worktrees/{runId}" || catalog.branches?.rejectTemp !== true || catalog.branches?.rejectInsideRepository !== true) errors.push("branch and worktree contract is invalid");
 

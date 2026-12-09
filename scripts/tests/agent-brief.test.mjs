@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BRIEF_FIELDS, HANDOFF_FIELDS, parseBrief, parseHandoff, validateVerdictAndMutation } from "../lib/agent-brief.mjs";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { BRIEF_FIELDS, HANDOFF_FIELDS, lintBrief, parseBrief, parseHandoff, validateVerdictAndMutation } from "../lib/agent-brief.mjs";
 
 test("a brief parses the same in English and Turkish, as headings, bullets, or bold labels", () => {
   const english = parseBrief([
@@ -110,4 +114,35 @@ test("mutation check accepts a reason or path tokens and rejects vague values", 
   for (const value of ["none - yalniz belge", "scripts/a.mjs, docs/b.md", "src\\a.js"]) {
     assert.deepEqual(validateVerdictAndMutation(`Verdict: pass\nMutation check: ${value}`).errors, []);
   }
+});
+
+const lintFields = { goal: "Fix scripts/lib/a.mjs", evidence: "see `scripts/x.test.mjs:12` and https://example.invalid/c.md", scope: "scripts/lib/new.mjs", doneWhen: "`npm test` -> exit 0" };
+test("lintBrief requires a command in Done when (H15)", () => {
+  assert.equal(lintBrief(lintFields).ok, true);
+  assert.deepEqual(lintBrief({ ...lintFields, doneWhen: "- node --test scripts/tests/a.test.mjs -> pass" }).doneCommands, ["node --test scripts/tests/a.test.mjs -> pass"]);
+  const bare = lintBrief({ ...lintFields, doneWhen: "tests pass and it looks right" });
+  assert.equal(bare.ok, false);
+  assert.match(bare.errors[0], /Done when must name at least one command/);
+});
+test("lintBrief flags referenced files missing from the worktree but not files inside the write scope (G13)", () => {
+  const present = new Set(["scripts/lib/a.mjs"]);
+  const result = lintBrief({ ...lintFields, evidence: "read scripts/lib/a.mjs, docs/plan.md and scripts/lib/new.mjs" }, { fileExists: (file) => present.has(file) });
+  assert.deepEqual(result.missingFiles, ["docs/plan.md"]);
+  assert.equal(result.ok, false);
+  assert.equal(lintBrief(lintFields, { fileExists: () => true }).ok, true);
+  assert.match(lintBrief({ ...lintFields, scope: Array.from({ length: 9 }, (_, i) => `src/f${i}.mjs`).join(", ") }).warnings[0], /split/);
+});
+test("coordination-board brief-check rejects a commandless Done when and a missing referenced file, and --no-lint skips both", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "brief-lint-"));
+  try {
+    const cli = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "coordination-board.mjs");
+    const brief = (done, evidence) => ["Goal: g", `Evidence: ${evidence}`, "Write scope: src/", "Boundaries: b", `Done when: ${done}`, "Return format: r", "User's words: u"].join("\n");
+    const run = (text, ...extra) => { const file = path.join(dir, "brief.md"); fs.writeFileSync(file, text); return spawnSync(process.execPath, [cli, "brief-check", "--brief-file", file, "--json", ...extra], { encoding: "utf8", windowsHide: true }); };
+    assert.equal(run(brief("`npm test` -> exit 0", "none")).status, 0);
+    const commandless = run(brief("it works", "none"));
+    assert.equal(commandless.status, 1); assert.match(commandless.stdout, /Done when must name at least one command/);
+    assert.equal(run(brief("it works", "none"), "--no-lint").status, 0);
+    const missing = run(brief("`npm test` -> exit 0", "see docs/ghost.md"), "--worktree", dir);
+    assert.equal(missing.status, 1); assert.deepEqual(JSON.parse(missing.stdout).lint.missingFiles, ["docs/ghost.md"]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

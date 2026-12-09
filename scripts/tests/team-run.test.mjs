@@ -165,7 +165,7 @@ async function waitForSupervisorStopped(state, runId, t) {
 }
 
 test("legacy verified run accepts commit-bound lead review and refuses missing integration evidence", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-legacy-review-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-legacy-review-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"), runId = "R-legacy-review";
   initRepo(repo); writeBoard(state);
   const { env } = planRun({ temp, state, repo, runId });
@@ -184,7 +184,7 @@ test("legacy verified run accepts commit-bound lead review and refuses missing i
 });
 
 test("team run completes plan, collect, integrate, verify, and approved merge", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-full-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-full-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"), runId = "R-task043-full";
   initRepo(repo); writeBoard(state);
   const { env } = planRun({ temp, state, repo, runId, routingProfiles: ['release-or-publish'] });
@@ -232,7 +232,7 @@ test("team run completes plan, collect, integrate, verify, and approved merge", 
 });
 
 test("start rejects approvals with wrong type, no nonce, consumed, stale, or pre-plan timestamps", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-invalid-approval-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-invalid-approval-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"); initRepo(repo);
   for (const [index, mutate] of [
     (a) => ({ ...a, tur: "birlestir" }),
@@ -252,7 +252,7 @@ test("start rejects approvals with wrong type, no nonce, consumed, stale, or pre
 
 test("simultaneous starts serialize and leave a valid run record", async (t) => {
   if (skipIfWindowsCimDenied(t)) return;
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-racing-start-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-racing-start-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-racing-start", scenario: "slow" });
   validApproval(state, run.runId, "baslat", run.plannedAt);
@@ -274,7 +274,7 @@ test("simultaneous starts serialize and leave a valid run record", async (t) => 
 });
 
 test("base merge conflict preserves verified state and does not consume approval", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-base-conflict-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-base-conflict-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-base-conflict" });
   validApproval(state, run.runId, "baslat", run.plannedAt); assert.equal(runCli(state, "start", ["--run", run.runId], env).status, 0);
@@ -294,7 +294,7 @@ test("base merge conflict preserves verified state and does not consume approval
 });
 
 test("status tolerates an unstarted worker and abort finalizes a planned run", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-planned-abort-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-planned-abort-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-planned-abort" });
   const status = runCli(state, "status", ["--run", run.runId], env); assert.equal(status.status, 0, status.stderr || status.stdout);
@@ -305,7 +305,7 @@ test("status tolerates an unstarted worker and abort finalizes a planned run", (
 });
 
 test("abort finalizes a run whose recorded supervisor PID was reused by another process", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-pid-reuse-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-pid-reuse-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-pid-reuse" });
   const file = path.join(path.dirname(state), "team-runs", `${run.runId}.json`);
@@ -320,7 +320,7 @@ test("abort finalizes a run whose recorded supervisor PID was reused by another 
 });
 
 test("start rollback preserves pre-existing branches, restores task state, and skips checkout hooks", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-start-rollback-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-start-rollback-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"), runId = "R-start-rollback"; initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId });
   const branch = `takim/${runId}-TASK-043`; git(repo, "branch", branch);
@@ -341,7 +341,7 @@ test("start rollback preserves pre-existing branches, restores task state, and s
 });
 
 test("start rollback clears stale controls, preserves approval, and permits retry", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-heartbeat-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-heartbeat-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"), runId = "R-heartbeat-fail"; initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId });
   const guard = path.join(temp, "fail-supervisor.cjs"), marker = path.join(temp, "failed-once"); fs.writeFileSync(guard, `const fs=require("node:fs"); if (process.argv[1]?.endsWith("team-run.mjs") && process.argv[2] === "supervise" && !fs.existsSync(${JSON.stringify(marker)})) { fs.writeFileSync(${JSON.stringify(marker)}, "once"); process.exit(29); }\n`);
@@ -362,7 +362,7 @@ test("start rollback clears stale controls, preserves approval, and permits retr
 });
 
 test("start recovers an orphaned lock and retries successfully", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-stale-lock-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-stale-lock-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"), runId = "R-stale-lock"; initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId });
   const lock = path.join(path.dirname(state), "team-runs", runId, "start.lock"); fs.mkdirSync(path.dirname(lock), { recursive: true });
@@ -374,7 +374,7 @@ test("start recovers an orphaned lock and retries successfully", async (t) => {
 });
 
 test("collect detects actual outside-scope mutations and leaves the card out of review", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-scope-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-scope-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-task043-scope", scenario: "outside-scope" });
   validApproval(state, run.runId, "baslat", run.plannedAt);
@@ -388,7 +388,7 @@ test("collect detects actual outside-scope mutations and leaves the card out of 
 });
 
 test("read-only workers collect a report without a commit or write scope", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-readonly-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-readonly-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-team-readonly", role: "code_mapper", scenario: "read-only" });
   assert.deepEqual(run.workers[0].writeScope, []);
@@ -432,7 +432,7 @@ test("read-only workers collect a report without a commit or write scope", async
 });
 
 test("two read-only workers share no write scopes or leases and run with a concurrency cap", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-readonly-multi-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-readonly-multi-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const workers = ["TASK-051", "TASK-052"].map((taskId, index) => ({ taskId, role: index ? "docs_researcher" : "code_mapper", briefFile: "brief.md", checks: [] }));
   const { env, run } = planRun({ temp, state, repo, runId: "R-readonly-multi", scenario: "read-only", workers, maxWorkers: 1 });
@@ -446,7 +446,7 @@ test("two read-only workers share no write scopes or leases and run with a concu
 
 test("status keeps complete NUL-delimited rename paths including spaces", async (t) => {
   if (skipIfWindowsCimDenied(t)) return;
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-status-rename-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-status-rename-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo);
   fs.writeFileSync(path.join(repo, "README with space.md"), "tracked\n"); git(repo, "add", "README with space.md"); git(repo, "commit", "-m", "add spaced path"); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-status-rename", scenario: "slow" });
@@ -461,7 +461,7 @@ test("status keeps complete NUL-delimited rename paths including spaces", async 
 });
 
 test("missing and invalid handoffs fail collection and settle the finished worker", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-handoff-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-handoff-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"); initRepo(repo);
   for (const [index, scenario] of ["no-handoff", "invalid-handoff"].entries()) {
     const caseDir = path.join(temp, `case-${index}`); fs.mkdirSync(caseDir); const state = path.join(caseDir, "board.json"); writeBoard(state);
@@ -479,7 +479,7 @@ test("missing and invalid handoffs fail collection and settle the finished worke
 
 test("usage limits pause the run and abort reaches a slow worker", async (t) => {
   if (skipIfWindowsCimDenied(t)) return;
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-control-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-control-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"); initRepo(repo);
   const limitedTemp = path.join(temp, "limited"); fs.mkdirSync(limitedTemp); const limitedState = path.join(limitedTemp, "board.json"); writeBoard(limitedState);
   const limited = planRun({ temp: limitedTemp, state: limitedState, repo, runId: "R-usage-limit", scenario: "usage-limit" });
@@ -505,7 +505,7 @@ test("usage limits pause the run and abort reaches a slow worker", async (t) => 
 
 test("supervisor renews the worker lease through the imported coordination helper", async (t) => {
   if (skipIfWindowsCimDenied(t)) return;
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-lease-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-lease-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-lease-renew", scenario: "slow" });
   validApproval(state, run.runId, "baslat", run.plannedAt);
@@ -529,7 +529,7 @@ test("supervisor renews the worker lease through the imported coordination helpe
 
 test("timed-out workers release their card lease during collection", async (t) => {
   if (skipIfWindowsCimDenied(t)) return;
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-timeout-lease-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-timeout-lease-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-timeout-lease", scenario: "slow" });
   env.AGENTCHEF_TEAM_IDLE_KILL_MINUTES = "0.001";
@@ -542,7 +542,7 @@ test("timed-out workers release their card lease during collection", async (t) =
 });
 
 test("integrate records real worker merge conflicts and merge refuses a conflicted run", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-conflict-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-conflict-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-task043-conflict", scenario: "conflict" });
   validApproval(state, run.runId, "baslat", run.plannedAt);
@@ -559,7 +559,7 @@ test("integrate records real worker merge conflicts and merge refuses a conflict
 });
 
 test("failed independent verifier can be retried and doctor emits JSON checks", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-verify-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-verify-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-task043-verifier", scenario: "verifier-blocked" });
   const integration = run.integrationWorktree; git(repo, "worktree", "add", "-b", run.integrationBranch, integration);
@@ -586,7 +586,7 @@ test("failed independent verifier can be retried and doctor emits JSON checks", 
 });
 
 test("status watch JSON emits one parseable document with all snapshots", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-watch-json-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-watch-json-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-watch-json" });
   const result = runCli(state, "status", ["--run", run.runId, "--watch-seconds", "1", "--json"], env);
@@ -595,7 +595,7 @@ test("status watch JSON emits one parseable document with all snapshots", (t) =>
 });
 
 test("warning verdict remains verifiable and can merge only with the explicit flag", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-verify-warn-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-verify-warn-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId: "R-verify-warn" });
   validApproval(state, run.runId, "baslat", run.plannedAt); assert.equal(runCli(state, "start", ["--run", run.runId], env).status, 0);
@@ -619,7 +619,7 @@ test("warning verdict remains verifiable and can merge only with the explicit fl
 
 // C1: a repository with uncommitted work could not run a team run at all ("--repo must have a clean worktree").
 test("plan --snapshot bases a dirty repository on a private ref without touching its branch or index", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-snapshot-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-snapshot-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   fs.writeFileSync(path.join(repo, "README.md"), "base\nuser edit\n"); fs.writeFileSync(path.join(repo, "notes.txt"), "untracked user notes\n");
   fs.writeFileSync(path.join(repo, "staged.txt"), "staged\n"); git(repo, "add", "staged.txt");
@@ -639,7 +639,7 @@ test("plan --snapshot bases a dirty repository on a private ref without touching
 });
 
 test("plan --snapshot refuses untracked credential-like files and creates no ref", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-snapshot-secret-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-snapshot-secret-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   git(repo, "config", "core.excludesFile", path.join(temp, "no-global-excludes")); // a global .gitignore may already ignore .env
   fs.writeFileSync(path.join(repo, ".env"), "PLACEHOLDER=1\n");
@@ -650,7 +650,7 @@ test("plan --snapshot refuses untracked credential-like files and creates no ref
 
 // C2: delivery used to require a clean base and always created a merge commit on the owner's branch.
 test("merge --as-patch delivers a snapshot run to the working tree without a commit", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-as-patch-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-as-patch-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"), runId = "R-as-patch"; initRepo(repo); writeBoard(state);
   fs.writeFileSync(path.join(repo, "README.md"), "base\nuser edit\n"); fs.writeFileSync(path.join(repo, "notes.txt"), "untracked user notes\n");
   const head = git(repo, "rev-parse", "HEAD"), cachedBefore = git(repo, "diff", "--cached", "--name-only");
@@ -683,7 +683,7 @@ test("merge --as-patch delivers a snapshot run to the working tree without a com
 });
 
 test("merge --as-patch refuses a working tree that diverged and consumes nothing", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-as-patch-conflict-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-as-patch-conflict-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"), runId = "R-as-patch-conflict"; initRepo(repo); writeBoard(state);
   const { env, run } = planRun({ temp, state, repo, runId });
   validApproval(state, runId, "baslat", run.plannedAt); assert.equal(runCli(state, "start", ["--run", runId], env).status, 0);
@@ -702,7 +702,7 @@ test("merge --as-patch refuses a working tree that diverged and consumes nothing
 
 // C3: the cap was a fixed 4 whatever the machine had free; now it follows the live recommendation.
 test("worker cap follows the live capacity recommendation and refuses a request above it", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-capacity-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-capacity-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const capacityFile = path.join(temp, "kapasite.json");
   const writeCapacity = (onerilen, ts = new Date().toISOString()) => fs.writeFileSync(capacityFile, JSON.stringify({ v: 1, ts, onerilen, tavan: 8, bosRamGB: 1.2, commitYuzde: 91, neden: "boş RAM 1,2 GB · commit %91" }));
@@ -742,7 +742,7 @@ test("worker cap follows the live capacity recommendation and refuses a request 
 for (const eol of ["\n", "\r\n"]) {
   const label = eol === "\n" ? "LF" : "CRLF";
   test(`merge --as-patch keeps line-level edits and the owner's ${label} endings under core.autocrlf=true`, async (t) => {
-    const temp = fs.mkdtempSync(path.join(os.tmpdir(), `team-run-eol-${label}-`)); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), `team-run-eol-${label}-`)); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
     const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"), runId = `R-eol-${label}`; initRepo(repo); writeBoard(state);
     git(repo, "config", "core.autocrlf", "true");
     const fixture = path.join(repo, "src", "change.txt"); fs.mkdirSync(path.dirname(fixture), { recursive: true });
@@ -773,7 +773,7 @@ for (const eol of ["\n", "\r\n"]) {
 // Owner decision 2026-10-19: start re-measures capacity. The approved cap may only go down; a recommendation of 0
 // without an owner override refuses the start before the approval is consumed; an override of one worker survives.
 test("start re-measures capacity: lowers the cap, refuses at 0 without an override, keeps a one-worker override", async (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-start-cap-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-start-cap-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const capacityFile = path.join(temp, "kapasite.json");
   const writeCapacity = (onerilen) => fs.writeFileSync(capacityFile, JSON.stringify({ v: 1, ts: new Date().toISOString(), onerilen, tavan: 8, neden: `measured ${onerilen}` }));
@@ -812,7 +812,7 @@ test("start re-measures capacity: lowers the cap, refuses at 0 without an overri
 
 test('serialized owners inherit prior patches and integrate without worker commits', async t => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-ordered-'));
-  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'); initRepo(repo); writeBoard(state);
   const workers = ['TASK-FIRST', 'TASK-SECOND'].map(taskId => ({ taskId, role: 'docs_author', briefFile: 'brief.md', writeScope: ['src/'] }));
   const { run, env } = planRun({ temp, state, repo, runId: 'R-ordered', workers, planArgs: ['--serialize-overlaps'], extraEnv: { FAKE_CODEX_APPEND_TASK: '1' } });
@@ -836,7 +836,7 @@ test('serialized owners inherit prior patches and integrate without worker commi
 
 test('serialized workers cannot inherit an unrelated active card overlap', t => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-unrelated-overlap-'));
-  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'); initRepo(repo); writeBoard(state);
   const created = runNode(boardCli, ['create', '--state', state, '--id', 'TASK-EXTERNAL', '--title', 'External owner', '--owner-coordinator', 'qa_coordinator', '--write-repo', 'repo', '--write-paths', 'src/']);
   assert.equal(created.status, 0, created.stderr || created.stdout);
@@ -849,7 +849,7 @@ test('serialized workers cannot inherit an unrelated active card overlap', t => 
 
 test('failed integration commit reverses its patch and permits a safe retry', async t => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-commit-retry-'));
-  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'); initRepo(repo); writeBoard(state);
   const { run, env } = planRun({ temp, state, repo, runId: 'R-commit-retry' });
   validApproval(state, run.runId, 'baslat', run.plannedAt);
@@ -869,7 +869,7 @@ test('failed integration commit reverses its patch and permits a safe retry', as
 
 test('integration reconciles a committed patch after its run-record write fails', async t => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-record-retry-'));
-  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'); initRepo(repo); writeBoard(state);
   const { run, env } = planRun({ temp, state, repo, runId: 'R-record-retry' });
   validApproval(state, run.runId, 'baslat', run.plannedAt);
@@ -892,7 +892,7 @@ test('integration reconciles a committed patch after its run-record write fails'
 
 test('integration recovers an abrupt process exit immediately after applying its patch', async t => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-apply-crash-'));
-  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'); initRepo(repo); writeBoard(state);
   const { run, env } = planRun({ temp, state, repo, runId: 'R-apply-crash' });
   validApproval(state, run.runId, 'baslat', run.plannedAt);
@@ -913,7 +913,7 @@ test('integration recovers an abrupt process exit immediately after applying its
 });
 
 test("plan refuses a write scope on a read-only role and suggests a writing role from the routing catalog", (t) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-readonly-scope-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-readonly-scope-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const workers = [{ taskId: "TASK-061", role: "code_mapper", briefFile: "brief.md", writeScope: ["src/"], checks: [] }];
   const { planned } = planRun({ temp, state, repo, runId: "R-readonly-scope", workers, allowFailure: true });

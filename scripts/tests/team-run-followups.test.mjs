@@ -32,14 +32,14 @@ test("merge rejects the unreachable skip-conflicted option",()=>{
   assert.match(result.stderr,/merge does not accept --skip-conflicted/);
 });
 test("collect accepts a worker change whose unchanged fixture context contains secret-like text",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-diff-context-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-diff-context-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const contextLine=`${["to","ken"].join("")}=${"z".repeat(16)}`;
   const {state,env,run}=makeRun(temp,"R-diff-context",["TASK-CONTEXT"],"fixture-context",{FAKE_CODEX_CONTEXT_LINE:contextLine},(repo)=>{ const fixture=path.join(repo,"src","change.txt"); fs.mkdirSync(path.dirname(fixture),{recursive:true}); fs.writeFileSync(fixture,`${contextLine}\nworker original neighbor\n`); git(repo,"add","src/change.txt"); git(repo,"commit","-m","add independent fixture context"); });
   await startRun(state,run,env,1);
   const result=node(cli,["collect","--state",state,"--json","--run",run.runId],{env}); assert.equal(result.status,0,result.stderr||result.stdout); assert.equal(JSON.parse(result.stdout).run.workers[0].status,"collected");
 });
 test("collect rejects only the worker whose added line is secret-like and continues collecting others",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-diff-reject-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-diff-reject-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const {state,env,run}=makeRun(temp,"R-diff-reject",["TASK-SECRET","TASK-SAFE"],"sensitive-output",{FAKE_CODEX_REJECT_TASK:"TASK-SECRET",FAKE_CODEX_FILE_BY_TASK:"1"});
   await startRun(state,run,env,2);
   const result=node(cli,["collect","--state",state,"--json","--run",run.runId],{env}); assert.equal(result.status,4,result.stderr||result.stdout); const workers=JSON.parse(result.stdout).run.workers;
@@ -47,7 +47,7 @@ test("collect rejects only the worker whose added line is secret-like and contin
   assert.equal(workers.find(w=>w.taskId==="TASK-SAFE").status,"collected");
 });
 test("collect truncates long evidence and records a patch without committing",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-long-evidence-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-long-evidence-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const {state,env,run}=makeRun(temp,"R-long-evidence",["TASK-LONG"],"ok",{FAKE_CODEX_EVIDENCE_CHARS:"18000"});
   await startRun(state,run,env,1);
   const result=node(cli,["collect","--state",state,"--json","--run",run.runId],{env}); assert.equal(result.status,0,result.stderr||result.stdout);
@@ -56,7 +56,7 @@ test("collect truncates long evidence and records a patch without committing",as
   assert.ok(evidence.length<=2000,`board evidence is ${evidence.length} characters`); assert.match(evidence,/\[truncated: \d+ characters; full text in the worker report\]$/);
 });
 test("collect folds a committed-only delivery once and preserves the worker HEAD",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-collect-idem-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-collect-idem-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const {state,env,run}=makeRun(temp,"R-collect-idem",["TASK-IDEM"],"ok");
   await startRun(state,run,env,1);
   const worktree=JSON.parse(node(cli,["status","--state",state,"--json","--run",run.runId]).stdout).run.workers[0].worktree;
@@ -70,7 +70,7 @@ test("collect folds a committed-only delivery once and preserves the worker HEAD
   assert.equal(JSON.parse(again.stdout).run.history.filter(event=>event.event==='worker_collected_existing_commit').length,1);
 });
 test("team execution is on by default and AGENTCHEF_TEAM_MODE=off switches it off",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-switch-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-switch-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const {state,env,run}=makeRun(temp,"R-switch",["TASK-SWITCH"],"ok");
   const unset={...env}; delete unset.AGENTCHEF_TEAM_MODE;
   const doctor=node(cli,["doctor","--state",state,"--json"],{env:unset}); // doctor exits 4 when any environment check fails (no Windows Terminal in CI); only the execution check matters here
@@ -84,7 +84,7 @@ test("team execution is on by default and AGENTCHEF_TEAM_MODE=off switches it of
   const noCheck=JSON.parse(no.stdout).checks.find(check=>check.id==="execution"); assert.equal(noCheck.status,"fail"); assert.match(noCheck.details,/unrecognized value treated as off/);
 });
 test("collect folds worker commits and dirty changes into a delivery patch with a warning",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-commit-dirty-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-commit-dirty-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const {state,env,run}=makeRun(temp,"R-commit-dirty",["TASK-DIRTY"],"commit-dirty"); await startRun(state,run,env,1);
   const finished=JSON.parse(fs.readFileSync(path.join(temp,'team-runs',run.runId+'.json'),'utf8'));
   const workerHead=git(finished.workers[0].worktree,'rev-parse','HEAD');
@@ -104,7 +104,7 @@ test("collect folds worker commits and dirty changes into a delivery patch with 
 });
 
 test('integration recheck tells the conductor to commit an uncommitted repair first', (t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'team-recheck-message-')); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'team-recheck-message-')); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const {repo,state,env,run}=makeRun(temp,'R-recheck-message',['TASK-REPAIR']);
   const file=path.join(temp,'team-runs',run.runId+'.json');
   fs.writeFileSync(file,JSON.stringify({...run,status:'integrated',integrationWorktree:repo,integration:{ok:false,worktree:repo,commit:run.baseCommit}}));
@@ -113,13 +113,13 @@ test('integration recheck tells the conductor to commit an uncommitted repair fi
   assert.notEqual(result.status,0); assert.match(result.stderr+result.stdout,/commit the repair first/);
 });
 test("start refuses changed persisted briefs after planning",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-plan-hash-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-plan-hash-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const {state,env,run}=makeRun(temp,"R-plan-hash",["TASK-HASH"]); approveStart(state,run);
   const brief=path.join(path.dirname(state),"team-runs",run.runId,"briefs","TASK-HASH.md"); fs.appendFileSync(brief,"\nchanged after plan\n");
   const result=node(cli,["start","--state",state,"--json","--run",run.runId],{env}); assert.equal(result.status,1); assert.match(result.stderr||result.stdout,/plan changed after approval; plan again/);
 });
 test("plan rejects brief files that resolve outside its directory",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-plan-brief-path-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-plan-brief-path-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const {state,env}=makeRun(temp,"R-brief-path",["TASK-PATH"]);
   const plan=path.join(temp,"plan.json"), external=path.join(path.dirname(temp),`${path.basename(temp)}-outside.md`); t.after(()=>{ if(fs.existsSync(external)) fs.unlinkSync(external); }); fs.copyFileSync(path.join(temp,"brief.md"),external);
   fs.writeFileSync(plan,JSON.stringify({workers:[{taskId:"TASK-PATH",role:"docs_author",briefFile:"../outside.md",writeScope:["src/"]}]}));
@@ -158,7 +158,7 @@ test("doctor treats a missing prior run as informational and reports the board a
   assert.match(checks.board.details, /coordination-board init/);
 });
 test("resume continues a usage-limited run on the saved Codex thread",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-resume-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-resume-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const log=path.join(temp,"resume.log");
   const {state,env,run}=makeRun(temp,"R-resume",["TASK-RES"],"usage-limit",{FAKE_CODEX_RESUME_LOG:log});
   approveStart(state,run); assert.equal(node(cli,["start","--state",state,"--json","--run",run.runId],{env}).status,0);
@@ -176,7 +176,7 @@ test("resume continues a usage-limited run on the saved Codex thread",async(t)=>
   const again=node(cli,["resume","--state",state,"--json","--run",run.runId],{env}); assert.notEqual(again.status,0); assert.match(again.stderr||again.stdout,/Only a paused run can be resumed/);
 });
 test("resume recovers a running run whose supervisor and worker died (crash, sleep or restart)",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-recover-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-recover-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const log=path.join(temp,"resume.log");
   const {state,env,run}=makeRun(temp,"R-recover",["TASK-REC"],"usage-limit",{FAKE_CODEX_RESUME_LOG:log});
   approveStart(state,run); assert.equal(node(cli,["start","--state",state,"--json","--run",run.runId],{env}).status,0);
@@ -226,7 +226,7 @@ test("plain output (no --json) is a human summary, never [object Object]", (t) =
   assert.doesNotMatch(doctor.stdout, /\[object Object\]/);
 });
 test("an early delivery check resumes the worker's thread once to replace a literal secret before collection",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-fixup-secret-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-fixup-secret-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const resumeLog=path.join(temp,"resume.log");
   const {state,env,run}=makeRun(temp,"R-fixup-secret",["TASK-FIX"],"fixup-secret",{FAKE_CODEX_RESUME_LOG:resumeLog});
   await startRun(state,run,env,1);
@@ -237,12 +237,12 @@ test("an early delivery check resumes the worker's thread once to replace a lite
   assert.equal(worker.usage.input_tokens,22,"both turns are counted"); assert.equal(worker.codexThreadId,"fake-thread-fixup");
 });
 test("an empty write worktree gets one fix-up turn; a worker still empty keeps its usage and thread id when it fails",async(t)=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-fixup-empty-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-fixup-empty-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const fixed=makeRun(temp,"R-fixup-empty",["TASK-EMPTY"],"fixup-empty");
   await startRun(fixed.state,fixed.run,fixed.env,1);
   const collected=node(cli,["collect","--state",fixed.state,"--json","--run",fixed.run.runId],{env:fixed.env}); assert.equal(collected.status,0,collected.stderr||collected.stdout);
   assert.equal(JSON.parse(collected.stdout).run.workers[0].status,"collected");
-  const temp2=fs.mkdtempSync(path.join(os.tmpdir(),"team-still-empty-")); t.after(()=>fs.rmSync(temp2,{recursive:true,force:true}));
+  const temp2=fs.mkdtempSync(path.join(os.tmpdir(),"team-still-empty-")); t.after(()=>fs.rmSync(temp2,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
   const empty=makeRun(temp2,"R-still-empty",["TASK-NONE"],"always-empty");
   await startRun(empty.state,empty.run,empty.env,1);
   const result=node(cli,["collect","--state",empty.state,"--json","--run",empty.run.runId],{env:empty.env});
@@ -251,7 +251,7 @@ test("an empty write worktree gets one fix-up turn; a worker still empty keeps i
   assert.equal(worker.usage.input_tokens,22); assert.equal(worker.codexThreadId,"fake-thread-fixup");
 });
 
-const cleanup=(dir)=>()=>{ try { fs.rmSync(dir,{recursive:true,force:true}); } catch { /* Windows may hold the temp dir briefly */ } };
+const cleanup=(dir)=>()=>{ try { fs.rmSync(dir,{recursive:true,force:true,maxRetries:20,retryDelay:250}); } catch { /* Windows may hold the temp dir briefly */ } };
 async function waitStatus(state,runId,predicate,ms=20000){ const until=Date.now()+ms; while(Date.now()<until){ const r=JSON.parse(node(cli,["status","--state",state,"--json","--run",runId]).stdout).run; if(predicate(r)) return r; await new Promise(res=>setTimeout(res,100)); } throw new Error("status never matched"); }
 test("a fix-up turn that still adds a secret gets no second turn and is rejected at collection",async(t)=>{
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-fixup-still-")); t.after(cleanup(temp));
@@ -293,4 +293,44 @@ test("an abort during the fix-up turn settles the worker as aborted",async(t)=>{
   assert.equal(node(cli,["abort","--state",state,"--json","--run",run.runId,"--reason","test abort during fix-up"],{env}).status,0);
   const aborted=await waitStatus(state,run.runId,(r)=>r.workers[0].status==="aborted",40000);
   assert.equal(aborted.workers[0].fixupTurns,1);
+});
+test("budget ceiling: warn mode records it and finishes, enforce mode stops the worker with budget_exceeded (H10)",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-budget-")); t.after(()=>{ try { fs.rmSync(temp,{recursive:true,force:true,maxRetries:10,retryDelay:300}); } catch { /* a supervisor may still release its handles */ } });
+  const warn=makeRun(path.join(temp,"w"),"R-budget-warn",["TASK-B"],"ok",{AGENTCHEF_TEAM_WORKER_INPUT_TOKENS:"5"}); 
+  await startRun(warn.state,warn.run,warn.env,1);
+  const warned=JSON.parse(node(cli,["collect","--state",warn.state,"--json","--run",warn.run.runId],{env:warn.env}).stdout).run;
+  assert.equal(warned.workers[0].status,"collected"); assert.deepEqual(warned.workers[0].budgetExceeded,["input_tokens"]);
+  assert.ok(warned.history.some((h)=>h.event==="worker_budget_warning"));
+  const hard=makeRun(path.join(temp,"h"),"R-budget-hard",["TASK-B"],"ok",{AGENTCHEF_TEAM_WORKER_INPUT_TOKENS:"5",AGENTCHEF_TEAM_BUDGET_MODE:"enforce"});
+  approveStart(hard.state,hard.run); assert.equal(node(cli,["start","--state",hard.state,"--json","--run",hard.run.runId],{env:hard.env}).status,0);
+  let stopped; for(const until=Date.now()+15000;Date.now()<until;){ stopped=JSON.parse(node(cli,["status","--state",hard.state,"--json","--run",hard.run.runId]).stdout).run; if(stopped.workers[0].status==="failed") break; await new Promise((r)=>setTimeout(r,100)); }
+  const stoppedUnused=JSON.parse(node(cli,["status","--state",hard.state,"--json","--run",hard.run.runId]).stdout).run;
+  assert.equal(stopped.workers[0].status,"failed"); assert.equal(stopped.workers[0].failure,"budget_exceeded");
+  assert.ok(stopped.history.some((h)=>h.event==="worker_budget_exceeded"));
+});
+test("status reports per-worker tokens and cache hit rate; --wait-change returns on a state change or times out; collect --summary is one line per worker (H12-H14)",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-status-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
+  const {state,env,run}=makeRun(temp,"R-status-usage",["TASK-S"],"ok");
+  const idle=JSON.parse(node(cli,["status","--state",state,"--json","--run",run.runId,"--wait-change","--watch-seconds","1"]).stdout);
+  assert.equal(idle.changed,false,"no change inside the window");
+  await startRun(state,run,env,1);
+  const status=JSON.parse(node(cli,["status","--state",state,"--json","--run",run.runId]).stdout);
+  assert.equal(status.usage.workers[0].inputTokens,11); assert.equal(status.usage.workers[0].cacheHitRate,Math.round(3/11*1000)/1000);
+  assert.equal(status.usage.workers[0].costUsd,null,"cost stays null while prices are unverified");
+  const summary=node(cli,["collect","--state",state,"--json","--run",run.runId,"--summary"],{env});
+  assert.equal(summary.status,0,summary.stderr||summary.stdout);
+  const body=JSON.parse(summary.stdout); assert.equal(body.summary.length,1); assert.match(body.summary[0].line,/^TASK-S {2}docs_author {2}collected/); assert.equal(body.run,undefined);
+});
+test("plan refuses a brief that references a file missing from the worktree, and warns on a Done when without a command (G13, H15)",(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-lint-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
+  const repo=path.join(temp,"repo"),state=path.join(temp,"board.json"); initRepo(repo); assert.equal(node(boardCli,["init","--state",state,"--json"]).status,0);
+  const capacity=path.join(temp,"kapasite.json"); fs.writeFileSync(capacity,JSON.stringify({v:1,ts:new Date().toISOString(),onerilen:8,tavan:8,neden:"test"}));
+  const isolated=path.join(temp,"tmp"); fs.mkdirSync(isolated); const env={...process.env,AGENTCHEF_TEAM_MODE:"experimental",AGENTCHEF_TEAM_PANE:"off",TEMP:isolated,TMP:isolated,TMPDIR:isolated,AGENTCHEF_TEAM_RESOURCE_FILE:capacity};
+  const write=(name,evidence,done)=>{ fs.writeFileSync(path.join(temp,name),["Goal: g",`Evidence: ${evidence}`,"Write scope: src/","Boundaries: b",`Done when: ${done}`,"Return format: JSON","User's words: u"].join("\n")); fs.writeFileSync(path.join(temp,"plan.json"),JSON.stringify({workers:[{taskId:"TASK-L",role:"docs_author",briefFile:name,writeScope:["src/"]}]})); };
+  write("missing.md","see docs/missing-plan.md","`npm test` -> exit 0");
+  const refused=node(cli,["plan","--state",state,"--json","--repo",repo,"--plan-file",path.join(temp,"plan.json"),"--run","R-lint-a"],{env});
+  assert.notEqual(refused.status,0); assert.match(refused.stderr+refused.stdout,/Referenced files are missing in the worktree: docs\/missing-plan\.md/);
+  write("ok.md","see README.md","tests pass");
+  const planned=node(cli,["plan","--state",state,"--json","--repo",repo,"--plan-file",path.join(temp,"plan.json"),"--run","R-lint-b"],{env});
+  assert.equal(planned.status,0,planned.stderr||planned.stdout); assert.match(JSON.parse(planned.stdout).briefWarnings[0],/Done when must name at least one command/);
 });

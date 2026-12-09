@@ -44,7 +44,15 @@ Workflow tool), and say which reason applies in one line before starting.
    two or more workers only when their write scopes are disjoint and no task
    needs another task's output; put dependent work in a later run. A change
    that touches one file stays with one worker. Tell an
-   implementing role to change code, not only diagnose it.
+   implementing role to change code, not only diagnose it. Diagnosis and
+   implementation are separate briefs: never hand an implementation to
+   `root_cause_debugger`; give the change to an implementer role (`docs_author`,
+   `qa_lead`, `spec_author`, or the domain roles `game_developer`,
+   `automation_engineer`, `frontend_developer`, `backend_developer`). Every
+   Done when names a command and its expected result; `brief-check` refuses one
+   without a command (add `--worktree <repo>` to also check that referenced
+   files exist), and `plan` refuses a brief that references a file missing from
+   the worktree. Split a task that would take a worker more than about 15 minutes.
 3. Run `plan`. If the repository has uncommitted changes, add `--snapshot`:
    workers start from a private snapshot commit
    (`refs/agentchef/snapshots/<runId>`) and the user's branch, index and files
@@ -52,10 +60,16 @@ Workflow tool), and say which reason applies in one line before starting.
    tree clean. Show the plan and worker table, then ask the user to send the
    exact chat sentence `baslat <runId>`. Never create or edit an approval file.
    If `start` returns 3, stop and ask again; do not retry around the gate.
-4. Run `start`, then poll `status` every 60-120 seconds. Do not edit worker
+4. Run `start`, then wait with `status --wait-change` (it returns as soon as a
+   worker status, verdict or run status changes, or after `--watch-seconds`,
+   default 600, with `changed: false`) instead of polling every 60-120
+   seconds. `status` also lists tokens and cache hit rate per worker. A worker
+   that passes its token or turn ceiling is flagged `budgetExceeded` (warn mode;
+   `AGENTCHEF_TEAM_BUDGET_MODE=enforce` stops it with `budget_exceeded`). Do not edit worker
    scopes while they run. Never use taskkill or Stop-Process; use `abort` only
    when the user asks to stop the run.
-5. Run `collect`. On exit 4, show partial reports and ask how to proceed. A
+5. Run `collect` (`collect --summary` prints one line per worker: status,
+   verdict, tokens, cache share). On exit 4, show partial reports and ask how to proceed. A
    run whose workers are all read-only ends here with status `completed`
    (`completion.reason` "read-only, reports collected"; `completion.partial` is
    true when a worker did not finish or its verdict is partial, fail or

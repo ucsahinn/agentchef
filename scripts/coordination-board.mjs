@@ -2,7 +2,7 @@
 import process from "node:process";
 import fs from "node:fs";
 import path from "node:path";
-import { parseBrief, parseHandoff } from "./lib/agent-brief.mjs";
+import { lintBrief, parseBrief, parseHandoff } from "./lib/agent-brief.mjs";
 import { secretLikeCategory } from "./lib/secret-classifier.mjs";
 import {
   addEvidence,
@@ -34,7 +34,7 @@ const COMMANDS = {
   "resolve-handoff": ["task", "handoff", "answer"],
   "attach-report": ["task", "report-id", "report-path"],
   brief: ["task", "brief", "brief-file"],
-  "brief-check": ["brief", "brief-file"],
+  "brief-check": ["brief", "brief-file", "worktree", "no-lint"],
   "handoff-check": ["handoff", "handoff-file"],
   "renew-lease": ["task", "minutes", "by"],
   "add-evidence": ["task", "evidence", "evidence-file"],
@@ -54,7 +54,7 @@ function parse(argv) {
     const token = rest[index];
     if (!token.startsWith("--")) throw new Error(`Unexpected argument: ${token}`);
     const key = token.slice(2);
-    if (key === "json" || key === "strict-scope" || key === "strictscope" || key === "allow-overlap") { options[key.replaceAll("-", "")] = true; continue; }
+    if (key === "json" || key === "strict-scope" || key === "strictscope" || key === "allow-overlap" || (key === "no-lint" && command === "brief-check")) { options[key.replaceAll("-", "")] = true; continue; }
     if (key === "help") return { help: true };
     if (!accepted.has(key)) throw new Error(`${command} does not accept --${key}. Accepted: ${[...accepted].map((name) => `--${name}`).join(", ")}.`);
     // A value may itself start with "--" (evidence such as "--json works");
@@ -197,8 +197,13 @@ try {
         const parsed = command === "brief-check"
           ? parseBrief(textFrom(options, "brief", "brief-file"))
           : parseHandoff(textFrom(options, "handoff", "handoff-file"));
-        output({ ok: parsed.ok, missing: parsed.missing, fields: Object.keys(parsed.fields) });
-        if (!parsed.ok) process.exitCode = 1;
+        // Past field presence: a Done-when without a command, and referenced files absent from the worktree (when
+        // --worktree names it). --no-lint keeps the presence-only check.
+        const lint = command === "brief-check" && parsed.ok && !options.nolint
+          ? lintBrief(parsed.fields, { fileExists: options.worktree ? (file) => fs.existsSync(path.join(path.resolve(options.worktree), file)) : null })
+          : null;
+        output({ ok: parsed.ok && (lint ? lint.ok : true), missing: parsed.missing, fields: Object.keys(parsed.fields), ...(lint ? { lint: { errors: lint.errors, warnings: lint.warnings, missingFiles: lint.missingFiles, doneCommands: lint.doneCommands } } : {}) });
+        if (!parsed.ok || (lint && !lint.ok)) process.exitCode = 1;
         break;
       }
       case "renew-lease":

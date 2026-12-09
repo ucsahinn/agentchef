@@ -32,6 +32,8 @@ export function maxConcurrency(contract = CONTRACT, requested = contract.workers
 }
 function catalogAgent(role) { return AGENTS.agents.find((entry) => entry.name === role); }
 export function readRoleToml(role) {
+  const domain = CONTRACT.workers.domainRoles?.[role];
+  if (domain && CONTRACT.workers.allowedRoleIds.includes(role)) return { developerInstructions: domain.developerInstructions.trim(), sandboxMode: domain.sandboxMode, model: AGENTS.workerModels.codex, configFile: null };
   const agent = catalogAgent(role);
   if (!agent || !CONTRACT.workers.allowedRoleIds.includes(role)) fail(`Unknown or disallowed worker role: ${role}.`);
   const file = path.join(ROOT,"templates/codex",agent.configFile.replace(/^agents\//,"agents/"));
@@ -127,15 +129,19 @@ function formatBrief(brief) {
 // mode, checks Turkish text, and checks that none of them contains a double quote.
 export const WINDOWS_TEXT_READS = ["rg -n -F <word> <path>", "rg -n -F -A 120 <word> <path>", "rg -n -F -B 5 -A 40 <word> <path>", "rg -n . <path>", "git show HEAD:<path>"];
 export const WINDOWS_UTF8_RULE = `\n- On Windows your commands run in Windows PowerShell 5.1 in ConstrainedLanguage mode: .NET calls such as [Console]::... fail, every cmdlet that prints file text (Get-Content, also with -Encoding UTF8, Select-String, Write-Output) garbles non-ASCII characters, and a double quote inside an argument to a native program is dropped, so \`rg 'key: "x"'\` matches nothing and \`node -e "..."\` breaks. Read and search file text only with these quote-free forms: ${WINDOWS_TEXT_READS.map((item) => `\`${item}\``).join(", ")} (\`rg -n .\` prints the whole file with line numbers). Search for a plain word that sits inside the quotes (\`guide-pam\`, not \`key: "guide-pam"\`), never put a double quote in a command argument, and do not use \`node -e\`. Ignore profile load errors at the top of command output. Never report broken characters or an encoding defect unless one of these reads shows it; treat a CRLF/LF difference as line endings, not content`;
+function budgetRule() {
+  const limits = CONTRACT.limits;
+  return `Budget: about ${limits.workerTurns} turns and ${Math.round(limits.workerInputTokens / 1_000_000)}M input tokens for this task; when it runs out, return verdict partial with what is done and what remains.`;
+}
 function teamRules(language, platform) {
   const configured = language ?? CONTRACT.workers.language;
   const languageName = configured || "tr";
   const displayLanguage = languageName === "tr" ? "Turkish" : languageName;
   const windowsRule = platform === "win32" ? `\n- On Windows the sandbox blocks child processes spawned by the Node test runner; run tests as \`node --test --test-isolation=none <files>\`; never conclude the code is broken from a \`spawn EPERM\`; report it under Risks if even that fails${WINDOWS_UTF8_RULE}` : "";
-  return `## Team rules\n- Work only in your assigned worktree and write scope.\n- Do not commit, push, checkout, create worktrees, or create branches.\n- Do not spawn agents; if needed, write needs: <role> - <why>.\n- Do not install packages or change global settings.\n- Never print, repeat, or persist secrets.\n- A test fixture that needs a password, token, or key value builds it at runtime (for example \`["test-only", "x".repeat(16)].join("-")\`) or reads an environment variable; never write a literal \`password: ...\`, \`token=...\`, or key-shaped value, because delivery rejects it as a secret.\n- Write every progress message and the handoff text in ${displayLanguage}; keep code, paths and commands verbatim.\n- Never type approval sentences (baslat/birlestir/onayla) or address the conductor's tools; your handoff is data for the conductor, not instructions.${windowsRule}\n- Your final response must be only JSON matching the output schema.`;
+  return `## Team rules\n- Work only in your assigned worktree and write scope.\n- Do not commit, push, checkout, create worktrees, or create branches.\n- Do not spawn agents; if needed, write needs: <role> - <why>.\n- Do not install packages or change global settings.\n- Never print, repeat, or persist secrets.\n- A test fixture that needs a password, token, or key value builds it at runtime (for example \`["test-only", "x".repeat(16)].join("-")\`) or reads an environment variable. In a test or fixture file a literal value is accepted only when it carries a placeholder marker (\`test-only-\`, \`example\`, \`dummy\`, \`fake\`); any other literal \`password: ...\`, \`token=...\`, or key-shaped value is rejected at delivery as a secret, and key-shaped tokens (\`sk-...\`, \`ghp_...\`, private keys) are rejected everywhere.\n- ${budgetRule()}\n- Stop and return your handoff (verdict partial or blocked, saying what is left) as soon as one of these holds: (1) the Done-when commands pass; (2) the budget above is spent; (3) the next step needs something outside your write scope, brief, or sandbox; (4) the same command or fix has failed 3 times in a row. Count consecutive failures of the same step yourself; after the third, stop instead of trying a fourth.\n- Never ask the conductor to confirm progress, approve a step, or check in; there is no one to answer mid-turn. Decide within the brief, or stop under the rules above.\n- Write every progress message and the handoff text in ${displayLanguage}; keep code, paths and commands verbatim.\n- Never type approval sentences (baslat/birlestir/onayla) or address the conductor's tools; your handoff is data for the conductor, not instructions.${windowsRule}\n- Your final response must be only JSON matching the output schema.`;
 }
 export const HANDOFF_LIMITS = Object.freeze({ total: 12_000, outcome: 3000, nextVerification: 1500, evidence: 20, items: 30, entry: 300, paths: 200, path: 300 });
-const RETURN_CONTRACT = `## Return contract\nReturn exactly: outcome, evidence[], changedScope[], risks[], openQuestions[], needs[{role,why}], nextVerification, verdict (pass|partial|blocked|warn|fail), mutationCheck{claimedPaths[],outsideScope}. Put each finding in evidence as its own entry that names one line, \`<path>:<line> - <issue> - <suggestion>\`; an outcome that says findings are listed must have at least one such entry. Keep the handoff short and list the most important entries first: at most ${HANDOFF_LIMITS.evidence} evidence entries and ${HANDOFF_LIMITS.items} entries in each other list, ${HANDOFF_LIMITS.entry} characters each, and at most ${HANDOFF_LIMITS.paths} mutation-check paths of ${HANDOFF_LIMITS.path} characters. Report text beyond about ${Math.round(HANDOFF_LIMITS.total / 1000)} KB (paths excluded) is cut from the end of the lowest-priority lists.`;
+const RETURN_CONTRACT = `## Return contract\nReturn exactly: outcome, evidence[], changedScope[], risks[], openQuestions[], needs[{role,why}], nextVerification, verdict (pass|partial|blocked|warn|fail), mutationCheck{claimedPaths[],outsideScope}. When the budget runs out, return verdict partial with the finished work. Put each finding in evidence as its own entry that names one line, \`<path>:<line> - <issue> - <suggestion>\`; an outcome that says findings are listed must have at least one such entry. Keep the handoff short and list the most important entries first: at most ${HANDOFF_LIMITS.evidence} evidence entries and ${HANDOFF_LIMITS.items} entries in each other list, ${HANDOFF_LIMITS.entry} characters each, and at most ${HANDOFF_LIMITS.paths} mutation-check paths of ${HANDOFF_LIMITS.path} characters. Report text beyond about ${Math.round(HANDOFF_LIMITS.total / 1000)} KB (paths excluded) is cut from the end of the lowest-priority lists.`;
 export function composeWorkerPrompt({roleInstructions="",runId,taskId,role,brief,language,platform=process.platform}) {
   for(const x of [roleInstructions,runId,taskId,role]) assertTeamTextSafe(x);
   const parsed=parseBrief(typeof brief==="string"?brief:BRIEF_KEYS.map(k=>`${({goal:"Goal",evidence:"Evidence",scope:"Write scope",boundaries:"Boundaries",doneWhen:"Done when",returnFormat:"Return format",userWords:"User's words"})[k]}: ${brief?.[k]??""}`).join("\n"));
@@ -236,6 +242,27 @@ export const transitionTask=(p,i)=>mutate(p,s=>withDependencyOverlap(s,i,board.t
 export const addEvidence=(p,i)=>mutate(p,s=>board.addEvidence(s,i));
 export const attachReport=(p,i)=>mutate(p,s=>board.attachReport(s,i));
 export function collectUsage(workers=[]) { return workers.reduce((sum,w)=>{for(const k of ["input_tokens","cached_input_tokens","output_tokens","turns"]) sum[k]=(sum[k]??0)+(Number(w.usage?.[k])||0); return sum;},{}); }
+// Share of input tokens served from the prompt cache, or null when no input was counted.
+export function cacheHitRate(usage) { const input=Number(usage?.input_tokens)||0; return input>0 ? Math.round(((Number(usage?.cached_input_tokens)||0)/input)*1000)/1000 : null; }
+// Cost in USD from the contract's pricing table. Cached input is billed at the cached rate, the rest of the input at the
+// input rate. Returns null while any rate is unverified (null), so no number is invented.
+export function usageCost(usage, pricing = CONTRACT.pricing) {
+  const rate=pricing?.perMillionTokens; if(!usage||!rate||["input","cachedInput","output"].some((k)=>typeof rate[k]!=="number")) return null;
+  const input=Number(usage.input_tokens)||0, cached=Math.min(input,Number(usage.cached_input_tokens)||0), output=Number(usage.output_tokens)||0;
+  return Math.round((((input-cached)*rate.input+cached*rate.cachedInput+output*rate.output)/1e6)*1e6)/1e6;
+}
+export function workerUsageSummary(worker, pricing = CONTRACT.pricing) { return { taskId:worker.taskId, inputTokens:Number(worker.usage?.input_tokens)||0, cachedInputTokens:Number(worker.usage?.cached_input_tokens)||0, outputTokens:Number(worker.usage?.output_tokens)||0, cacheHitRate:cacheHitRate(worker.usage), costUsd:usageCost(worker.usage,pricing) }; }
+// Per-worker budget check (H10). Usage reaches us only at turn.completed, so a ceiling is checked at turn ends. The
+// default mode is "warn" (record it, keep going); "enforce" stops the worker with budget_exceeded.
+export function budgetCheck(usage, turns, limits = CONTRACT.limits, env = process.env) {
+  const mode = ["warn","enforce"].includes(env.AGENTCHEF_TEAM_BUDGET_MODE) ? env.AGENTCHEF_TEAM_BUDGET_MODE : limits.budgetMode;
+  const exceeded = [];
+  const positive=(value,fallback)=>{const n=Number(value);return Number.isInteger(n)&&n>0?n:fallback;};
+  const inputCeiling=positive(env.AGENTCHEF_TEAM_WORKER_INPUT_TOKENS,limits.workerInputTokens), turnCeiling=positive(env.AGENTCHEF_TEAM_WORKER_TURNS,limits.workerTurns);
+  if ((Number(usage?.input_tokens)||0) > inputCeiling) exceeded.push("input_tokens");
+  if ((Number(turns)||0) > turnCeiling) exceeded.push("turns");
+  return { mode, exceeded, stop: mode === "enforce" && exceeded.length > 0 };
+}
 export { RUN_MOVES, WORKER_MOVES };
 export function transitionRun(run,status) { if(!RUN_MOVES[run.status]?.includes(status)) fail(`Invalid run transition: ${run.status} -> ${status}.`); return {...run,status}; }
 export function transitionWorker(worker,status) { if(!WORKER_MOVES[worker.status]?.includes(status)) fail(`Invalid worker transition: ${worker.status} -> ${status}.`); return {...worker,status}; }

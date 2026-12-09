@@ -340,7 +340,7 @@ function inspectTeamMode(failures) {
   if (!fs.existsSync(validatorPath)) errors.push("Missing team-mode contract validator.");
   const roleTomlCount = (catalog.workers?.allowedRoleIds || []).filter((roleId) => {
     const role = JSON.parse(fs.readFileSync(path.join(root, "catalog/agents.json"), "utf8")).agents.find((entry) => entry.name === roleId);
-    return role && fs.existsSync(path.join(root, "templates/codex", role.configFile));
+    return (role && fs.existsSync(path.join(root, "templates/codex", role.configFile))) || Boolean(catalog.workers?.domainRoles?.[roleId]);
   }).length;
   if (errors.length) failures.push(...errors.map((error) => `Team mode contract: ${error}`));
   return {

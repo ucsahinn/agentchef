@@ -14,9 +14,36 @@ const SECRET_PATTERNS = [
   ["url-credentials", /\b[a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:[^\s@/]+@/i]
 ];
 
-export function secretLikeCategory(value) {
+// Test and fixture files legitimately carry credential-shaped values. For those paths only the weak "labeled-secret"
+// pattern is context-sensitive: a value that is plainly a placeholder (marked test-only/example/dummy/fake, read from
+// the environment, built at runtime, or a repeated character) is not a secret. Key-shaped tokens (private keys, sk-,
+// ghp_, AKIA, JWTs, ...) are rejected in every file, so a real secret pasted into a test still fails.
+const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|__mocks__|specs?|fixtures?|testdata|e2e)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)test_[^/]+\.py$|_test\.(?:py|go|rs)$|(?:^|\/)[^/]*tests?\.(?:gd|cs|ps1)$/i;
+const PLACEHOLDER_MARK = /test-only|example|dummy|fake|placeholder|changeme|not-a-real|redacted|your[_-]?(?:token|key|secret|password)/i;
+export function isTestPath(filePath) {
+  return typeof filePath === "string" && TEST_PATH.test(filePath.replaceAll("\\", "/"));
+}
+function labeledValue(text) {
+  const match = /\b(?:password|passwd|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|connection[_-]?string|token|secret|account[_-]?key)\s*[:=]\s*([^\s]{12,})/i.exec(text);
+  return match ? match[1] : null;
+}
+function isPlaceholderValue(value) {
+  const bare = value.replace(/^["'`]+|["'`,;)]+$/g, "");
+  if (PLACEHOLDER_MARK.test(bare)) return true;
+  if (/process\.env|os\.environ|getenv|\$\{|\.repeat\(|\bjoin\(|^\$[A-Za-z_]/.test(value)) return true;
+  return new Set(bare).size <= 3;
+}
+
+export function secretLikeCategory(value, { filePath } = {}) {
   const text = typeof value === "string" ? value : "";
-  return SECRET_PATTERNS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+  const category = SECRET_PATTERNS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+  if (category === "labeled-secret" && isTestPath(filePath)) {
+    const labeled = labeledValue(text);
+    if (labeled && isPlaceholderValue(labeled)) {
+      return SECRET_PATTERNS.filter(([name]) => name !== "labeled-secret").find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+    }
+  }
+  return category;
 }
 
 export function assertNoSecretLikeContent(value) {

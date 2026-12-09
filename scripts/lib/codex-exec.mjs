@@ -60,6 +60,7 @@ export function parseExecEvent(line, result) {
   try { event = JSON.parse(line); } catch { return false; }
   const type = event.type || event.event;
   if (type === "thread.started" && event.thread_id) result.threadId = event.thread_id;
+  if (type === "turn.completed") result.turns = (result.turns || 0) + 1;
   if (type === "turn.completed" && event.usage) result.usage = event.usage;
   if (type === "item.completed") {
     result.items.push(event.item);
@@ -291,7 +292,7 @@ export function isProcessAlive(pid, platform = process.platform) {
     return Boolean(state) && !state.startsWith("Z");
   } catch { return false; }
 }
-export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId, taskId, role, boardState, sandbox, model, profile, resumeThreadId, onActivity = () => {}, env = process.env, platform = process.platform, spawnImpl = spawn, maxWorkers = 1, resources }) {
+export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId, taskId, role, boardState, sandbox, model, profile, resumeThreadId, onActivity = () => {}, onUsage = () => {}, env = process.env, platform = process.platform, spawnImpl = spawn, maxWorkers = 1, resources }) {
   fs.mkdirSync(runDir, { recursive: true });
   const eventsPath = path.join(runDir, "events.jsonl");
   const stderrPath = path.join(runDir, "stderr.log");
@@ -331,6 +332,7 @@ export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId
         const category = secretLikeCategory(line);
         fs.appendFileSync(eventsPath, category ? `[sensitive ${category} event omitted]\n` : `${line}\n`);
         parseExecEvent(line, result);
+        if (result.usage && /"turn.completed"/.test(line)) { try { onUsage(result.usage, result.turns || 0); } catch { /* a budget hook must not break the stream */ } }
       }
     });
     child.stderr?.on("data", (chunk) => { const text = String(chunk); stderr = (stderr + text).slice(-200_000); onActivity(); });
