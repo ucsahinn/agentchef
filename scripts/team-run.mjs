@@ -17,21 +17,22 @@ import {
   transitionTask, transitionWorker, updateRunRecord, writeRunRecord
 } from "./lib/team-runtime.mjs";
 import { secretLikeCategory } from "./lib/secret-classifier.mjs";
+import { lintBrief } from "./lib/agent-brief.mjs";
 import { recommendProfiles } from "./lib/routing-recommendation.mjs";
 import { memoryAllowance } from "./lib/memory-guard.mjs";
 import { nextResumeAt } from "./lib/usage-limit-reset.mjs";
 import { capacityRecommendation, resolveStartCap, resolveWorkerCap } from "./lib/team-capacity.mjs";
 import { handoffWarnings, quotedNativeCalls } from "./lib/team-warnings.mjs";
-import { buildOwnership, requiredVerifiers, validateLeadReview, workerResources, releaseReviewedLease } from "./lib/team-runtime.mjs";
+import { budgetCheck, workerUsageSummary, collectUsage, cacheHitRate, usageCost, buildOwnership, requiredVerifiers, validateLeadReview, workerResources, releaseReviewedLease } from "./lib/team-runtime.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONTRACT = loadTeamContract();
 const ROLE_IDS = CONTRACT.workers.allowedRoleIds;
 const COMMANDS = {
   plan: ["repo", "plan-file", "state", "run", "profile", "max-minutes", "snapshot", "max-workers", "serialize-overlaps"],
-  start: ["run", "state"], status: ["run", "state", "watch-seconds"],
+  start: ["run", "state"], status: ["run", "state", "watch-seconds", "wait-change"],
   supervise: ["run", "state"], watch: ["run", "task", "state"],
-  abort: ["run", "state", "reason"], collect: ["run", "task", "state"],
+  abort: ["run", "state", "reason"], collect: ["run", "task", "state", "summary"],
   integrate: ["run", "state", "check", "recheck", "covers"], verify: ["run", "state", "max-minutes", "detach"],
   merge: ["run", "state", "accept-warn", "keep-worktrees", "as-patch", "cleanup-approved"], pause: ["run", "state"], resume: ["run", "state", "wait"],
   cleanup: ["run", "state", "delete-branches", "delete-integration", "purge-logs", "approved"],
@@ -58,7 +59,7 @@ function parse(argv) {
     if (!token.startsWith("--")) throw new CliUsageError(`Unexpected argument: ${token}`);
     const key = token.slice(2);
     if (!accepted.has(key)) throw new CliUsageError(`${command} does not accept --${key}.`);
-    if (["delete-branches", "delete-integration", "purge-logs", "accept-warn", "keep-worktrees", "detach", "wait", "recheck", "snapshot", "as-patch", "serialize-overlaps", "approved", "cleanup-approved"].includes(key)) { options[key] = true; continue; }
+    if (["delete-branches", "delete-integration", "purge-logs", "accept-warn", "keep-worktrees", "detach", "wait", "recheck", "snapshot", "as-patch", "serialize-overlaps", "approved", "cleanup-approved", "wait-change", "summary"].includes(key)) { options[key] = true; continue; }
     const value = rest[i + 1];
     if (!value || value === "--json" || (value.startsWith("--") && accepted.has(value.slice(2)))) throw new CliUsageError(`--${key} requires a value.`);
     if (key === "check") (options.check ||= []).push(value); else options[key] = value;
@@ -76,7 +77,7 @@ function parse(argv) {
 // The plain form is now a short human summary; --json stays the machine contract.
 function formatRunLines(run) {
   const lines = [`run ${run.runId}  ${run.status || "?"}${run.repoName ? `  repo ${run.repoName}` : ""}${run.baseBranch ? `  base ${run.baseBranch}` : ""}`];
-  for (const worker of run.workers || []) lines.push(`  ${worker.taskId || "?"}  ${worker.role || ""}  ${worker.status || "?"}${worker.verdict ? `  verdict ${worker.verdict}` : ""}`.replace(/ {3,}/g, "  "));
+  for (const worker of run.workers || []) lines.push(`  ${worker.taskId || "?"}  ${worker.role || ""}  ${worker.status || "?"}${worker.verdict ? `  verdict ${worker.verdict}` : ""}${worker.usage?.input_tokens ? `  in ${worker.usage.input_tokens} cache ${Math.round((cacheHitRate(worker.usage) || 0) * 100)}%` : ""}`.replace(/ {3,}/g, "  "));
   return lines;
 }
 function formatHuman(value) {
@@ -162,6 +163,7 @@ function planCommand(options) {
   const maxMinutes = Number(options["max-minutes"] || CONTRACT.limits.workerMinutes);
   if (!Number.isInteger(maxMinutes) || maxMinutes < 1 || maxMinutes > 24 * 60) throw new CliUsageError("--max-minutes must be an integer from 1 to 1440.");
   const planDirectory = path.dirname(path.resolve(options["plan-file"]));
+  const briefWarnings = [];
   const workers = plan.workers.map((item) => {
     if (!item.taskId || !/^TASK-[A-Za-z0-9][A-Za-z0-9._-]*$/.test(item.taskId)) throw new Error("Each worker requires a valid taskId.");
     if (!ROLE_IDS.includes(item.role)) throw new Error(`Role is not allowed: ${item.role}`);
@@ -174,6 +176,13 @@ function planCommand(options) {
     const briefText = fs.readFileSync(briefFile, "utf8");
     const brief = parseBrief(briefText); if (!brief.ok) throw new Error(`Brief for ${item.taskId} is missing: ${brief.missing.join(", ")}.`);
     assertTeamTextSafe(briefText);
+    // A worker sees only its worktree, built from the base commit (or the snapshot): a referenced file that is not
+    // there sends it searching for the rest of its budget. Done-when without a command is a warning here and an
+    // error in brief-check.
+    const inWorktree = (file) => { try { return Boolean(git(["ls-files", "--", file], repo)) || (options.snapshot && Boolean(git(["ls-files", "--others", "--exclude-standard", "--", file], repo))); } catch { return false; } };
+    const lint = lintBrief(brief.fields, { writeScope: Array.isArray(item.writeScope) ? item.writeScope : [], fileExists: inWorktree });
+    if (lint.missingFiles.length) throw new Error(`Brief for ${item.taskId}: ${lint.errors.find((e) => e.startsWith("Referenced files")) || "referenced files are missing in the worktree."}`);
+    for (const message of [...lint.errors.filter((e) => !e.startsWith("Referenced files")), ...lint.warnings]) briefWarnings.push(`${item.taskId}: ${message}`);
     const role = readRoleToml(item.role);
     const sandbox = effectiveSandbox(item.role, role.sandboxMode);
     // A write scope on a read-only role used to surface only at collect time, after the worker ran; refuse it here.
@@ -214,7 +223,7 @@ function planCommand(options) {
       transitionTask(options.state, { taskId: w.taskId, status: "todo" });
     }
   } catch (error) { updateRunRecord(runFile(options.state, id), (current) => ({ ...current, status: "failed", failure: error.message, history: [...current.history, { at: now(), event: "planning_failed" }] })); throw error; }
-  output({ ok: true, planHash: run.planHash.slice(0, 12), run: readRun(options.state, id) }, options.json); return 0;
+  output({ ok: true, planHash: run.planHash.slice(0, 12), ...(briefWarnings.length ? { briefWarnings } : {}), run: readRun(options.state, id) }, options.json); return 0;
 }
 // Snapshot of a dirty working tree: tracked changes plus untracked, non-ignored files, written through a temporary
 // index into a commit on refs/agentchef/snapshots/<runId>. The user's branch, HEAD, index and files are not touched.
@@ -403,10 +412,19 @@ function readPlanForRun(state, run) {
   }) };
 }
 async function statusCommand(options) {
-  const watchSeconds = Number(options["watch-seconds"] || 0);
+  // --wait-change replaces fixed 60-120 s polling: return as soon as the run's state moves (a worker status or verdict, a
+  // run status, a history entry), or after --watch-seconds (default 600) with changed:false.
+  const waitChange = options["wait-change"] === true;
+  const watchSeconds = Number(options["watch-seconds"] || (waitChange ? 600 : 0));
   if (!Number.isInteger(watchSeconds) || watchSeconds < 0 || watchSeconds > 3600) throw new CliUsageError("--watch-seconds must be an integer from 0 to 3600.");
   const deadline = Date.now() + watchSeconds * 1000;
   const snapshots = [];
+  const signatureOf = (record) => JSON.stringify([record.status, record.history?.length || 0, (record.workers || []).map((w) => [w.taskId, w.status, w.verdict || null, w.budgetExceededAt || null])]);
+  const initialSignature = waitChange ? signatureOf(readRun(options.state, options.run)) : null;
+  let changed = false;
+  if (waitChange) {
+    while (Date.now() < deadline && !changed) { await new Promise((resolve) => setTimeout(resolve, Math.min(1000, deadline - Date.now()))); changed = signatureOf(readRun(options.state, options.run)) !== initialSignature; }
+  }
   do {
   const run = readRun(options.state, options.run);
   const supervisorAge = run.supervisor.heartbeatAt ? Date.now() - Date.parse(run.supervisor.heartbeatAt) : Infinity;
@@ -420,11 +438,14 @@ async function statusCommand(options) {
     if (outside.length) warnings.push({ taskId: worker.taskId, outsideScope: outside });
   }
   const resumeAt = run.status === "paused" ? nextResumeAt(run, new Date())?.toISOString() || null : null;
-  const snapshot = { ok: true, run, planHash: run.planHash?.slice(0, 12) || null, supervisor: { alive: supervisorAlive, heartbeatAgeMs: Number.isFinite(supervisorAge) ? supervisorAge : null }, resumeAt, warnings };
+  const totalUsage = collectUsage(run.workers);
+  const usage = { workers: run.workers.map((worker) => workerUsageSummary(worker)), total: { inputTokens: totalUsage.input_tokens || 0, cachedInputTokens: totalUsage.cached_input_tokens || 0, outputTokens: totalUsage.output_tokens || 0, cacheHitRate: cacheHitRate(totalUsage), costUsd: usageCost(totalUsage) } };
+  const snapshot = { ok: true, ...(waitChange ? { changed } : {}), usage, run, planHash: run.planHash?.slice(0, 12) || null, supervisor: { alive: supervisorAlive, heartbeatAgeMs: Number.isFinite(supervisorAge) ? supervisorAge : null }, resumeAt, warnings };
   if (options.json) snapshots.push(snapshot); else output(snapshot, false);
+  if (waitChange) break;
   if (Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, Math.min(1000, deadline - Date.now())));
   } while (Date.now() < deadline);
-  if (options.json) output(watchSeconds ? { ok: true, snapshots } : snapshots[0], true);
+  if (options.json) output(watchSeconds && !waitChange ? { ok: true, snapshots } : snapshots[0], true);
   return 0;
 }
 function isPidAlive(pid) { return isProcessAlive(pid); }
@@ -574,8 +595,26 @@ function superviseCommand(options) {
         if (task?.status !== 'in_progress') transitionTask(options.state, { taskId: worker.taskId, status: 'in_progress', ...(allowOverlapTaskIds.length ? { allowOverlapTaskIds } : {}) });
       } catch (error) { settleWorker(file, worker.taskId, 'failed', 1, error.message); return; }
     }
+    // Per-worker budget (H10): usage arrives at each turn.completed. Warn mode records it; enforce mode stops the worker.
+    const onBudgetUsage = (usage, turns) => {
+      const verdict = budgetCheck(usage, turns, CONTRACT.limits);
+      try {
+        updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => {
+          if (w.taskId !== worker.taskId) return w;
+          const next = { ...w, usage: { ...usage, turns } };
+          if (verdict.exceeded.length && !w.budgetExceededAt) { next.budgetExceededAt = now(); next.budgetExceeded = verdict.exceeded; }
+          return next;
+        }), history: verdict.exceeded.length && !current.workers.find((w) => w.taskId === worker.taskId)?.budgetExceededAt ? [...current.history, { at: now(), event: verdict.stop ? "worker_budget_exceeded" : "worker_budget_warning", taskId: worker.taskId, exceeded: verdict.exceeded, mode: verdict.mode }] : current.history }));
+      } catch { /* the next turn records it again */ }
+      if (verdict.stop) {
+        const entry = active.get(worker.taskId);
+        if (entry) stopChild(entry.child, { createdAt: entry.createdAt });
+        active.delete(worker.taskId);
+        settleWorker(file, worker.taskId, "failed", 1, "budget_exceeded", { usage: { ...usage, turns } });
+      }
+    };
     let execution;
-    try { execution = spawnCodexExec({ resumeThreadId: worker.resumeThreadId || undefined, prompt, worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) }); }
+    try { execution = spawnCodexExec({ resumeThreadId: worker.resumeThreadId || undefined, prompt, worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, onUsage: onBudgetUsage, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) }); }
     catch (error) { settleWorker(file, worker.taskId, "failed", 1, error.message); return; }
     const child = execution.child; const createdAt = processCreatedAt(child?.pid) || null; activeMap.set(worker.taskId, { child, createdAt });
     try { updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...transitionWorker(w, "running"), pid: child?.pid || null, cmdShim: child?.agentChefCmdShim === true, processCreatedAt: createdAt, startedAt: now() } : w) })); }
@@ -598,7 +637,7 @@ function superviseCommand(options) {
         } catch { problem = null; /* the collector still checks everything */ }
         if (problem) {
           try {
-            const fixup = spawnCodexExec({ resumeThreadId: result.threadId, prompt: fixupPrompt(problem), worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) });
+            const fixup = spawnCodexExec({ resumeThreadId: result.threadId, prompt: fixupPrompt(problem), worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, onUsage: onBudgetUsage, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) });
             activeMap.set(worker.taskId, { child: fixup.child, createdAt: processCreatedAt(fixup.child?.pid) || null });
             const second = await fixup;
             result = { ...second, threadId: second.threadId || result.threadId, usage: addUsage(result.usage, second.usage) };
@@ -778,7 +817,7 @@ function findAddedSecret(diff) {
     const hunk = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
     if (hunk) { oldLine = Number(hunk[1]); newLine = Number(hunk[2]); continue; }
     if (line.startsWith("+")) {
-      const category = secretLikeCategory(line.slice(1));
+      const category = secretLikeCategory(line.slice(1), { filePath: file });
       if (category) return { file, line: newLine, category };
       newLine++;
     } else if (line.startsWith("-")) oldLine++;
@@ -901,7 +940,18 @@ function collectCommandLocked(options) {
     // to stay "collected" forever, so beyin merkez kept offering integrate. Collecting it again completes an older run.
     if (current.workers.every((worker) => worker.sandbox === "read-only")) updateRunRecord(file, (record) => ({ ...transitionRun(record, "completed"), completion: { at: now(), reason: "read-only, reports collected", partial: record.workers.some((worker) => worker.status !== "collected" || INCOMPLETE_VERDICTS.has(worker.verdict)) }, history: [...record.history, { at: now(), event: "completed_read_only" }] }));
   }
-  output({ ok: !partial, run: readRun(options.state, options.run) }, options.json);
+  const collected = readRun(options.state, options.run);
+  if (options.summary) {
+    // One line per worker: task, role, status, verdict, tokens and cache share, cost when priced, first line of the report.
+    const lines = collected.workers.filter((worker) => !options.task || worker.taskId === options.task).map((worker) => {
+      const u = workerUsageSummary(worker);
+      return { taskId: worker.taskId, role: worker.role, status: worker.status, verdict: worker.verdict || null, inputTokens: u.inputTokens, cacheHitRate: u.cacheHitRate, costUsd: u.costUsd, line: `${worker.taskId}  ${worker.role}  ${worker.status}${worker.verdict ? `  ${worker.verdict}` : ""}  in ${u.inputTokens} cache ${u.cacheHitRate === null ? "n/a" : `${Math.round(u.cacheHitRate * 100)}%`}${u.costUsd === null ? "" : `  ${u.costUsd} USD`}${worker.failure ? `  failure: ${String(worker.failure).slice(0, 80)}` : ""}` };
+    });
+    if (options.json) output({ ok: !partial, runStatus: collected.status, summary: lines }, true);
+    else process.stdout.write(`run ${collected.runId}  ${collected.status}\n${lines.map((entry) => entry.line).join("\n")}\n`);
+    return partial ? 4 : 0;
+  }
+  output({ ok: !partial, run: collected }, options.json);
   return partial ? 4 : 0;
 }
 // Collect-time warnings. They do not fail collection; they are recorded on the worker, shown in its report and passed
@@ -1080,8 +1130,8 @@ async function verifyCommand(options) {
   // Hand the verifier the host's integration results: its read-only sandbox cannot create temp directories, so it
   // must not depend on re-running suites that write (2026-10-14: every Codex verification came back partial).
   const hostResults = (run.integration?.checks || []).map((check) => ({ command: check.command, status: check.status, tail: Number(check.status) === 0 ? "" : `${check.stdout || ""}${check.stderr || ""}` }));
-  const allBriefs = readPlanForRun(options.state, run).workers.map(worker => `## ${worker.taskId}\n${worker.briefText}`).join('\n\n');
-  const prompt = readRoleToml(verifierRole).developerInstructions + "\n" + composeVerifierPrompt({ runId: run.runId, brief, checks: run.checks, hostResults }) + '\n\n# All worker briefs\n' + allBriefs;
+  const allBriefs = readPlanForRun(options.state, run).workers.filter((worker) => worker.taskId !== task.taskId).map(worker => `## ${worker.taskId}\n${worker.briefText}`).join('\n\n');
+  const prompt = readRoleToml(verifierRole).developerInstructions + "\n" + composeVerifierPrompt({ runId: run.runId, brief, checks: run.checks, hostResults }) + (allBriefs ? '\n\n# Other worker briefs (the first worker brief is the Brief above)\n' + allBriefs : '');
   const integrationCommit = git(["rev-parse", "HEAD"], run.integrationWorktree);
   if (run.integration.commit && integrationCommit !== run.integration.commit) throw new Error("Integration worktree changed after integration checks.");
   const schema = path.join(run.worktreeRoot, "verifier.schema.json"), final = path.join(run.worktreeRoot, `verification.${verifierRole}.final.json`);

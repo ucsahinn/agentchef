@@ -53,11 +53,30 @@ field; never drop a label. A filled-in example is in
   areas, live systems, approvals still needed.
 - **Done when** (Bitti kriteri): checkable acceptance, such as a test, a
   command's output, or a measured number. It is also the stop condition.
+  Write it as a table of command -> expected result (`npm test` -> exit 0);
+  `brief-check` refuses a Done when that names no command.
 - **Return format** (Dönüş biçimi): the six handoff fields below, on one line.
 - **User's words** (Kullanıcının özgün cümlesi): the user's request copied
   verbatim, never paraphrased.
 - **Environment traps** (Ortam tuzakları) and **Isolation** (İzolasyon) are
   optional brief fields for shell, runtime, data, or workspace constraints.
+
+Rules for a worker brief:
+
+- Diagnosis and implementation are separate briefs. Never give an
+  implementation to a diagnosis role (`root_cause_debugger`); diagnose first,
+  then brief an implementer role with the finding as Evidence.
+- Every file the brief points at must exist in the worker's worktree. A plan
+  file, spec or fixture that is only in the working tree needs a commit or
+  `--snapshot`; `brief-check --worktree <dir>` and `plan` check this.
+- Split a task that would run past about 15 minutes into smaller briefs with
+  disjoint write scopes.
+- State four stop conditions: the Done-when commands pass; the budget is spent;
+  the next step is outside scope or sandbox; the same step failed 3 times in a
+  row. The worker returns partial or blocked and says what is left, never asks
+  the conductor to check in, and counts consecutive failures itself (about 3,
+  then the human decides). Team runs add these rules and the budget line to
+  every worker prompt.
 
 Check it before sending:
 

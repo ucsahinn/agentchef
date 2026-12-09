@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.12.0 - Unreleased
+
+- Tests: team-run test cleanup retries `rmSync` (`maxRetries`) so Windows
+  EPERM from a still-exiting supervisor no longer fails a passing test under
+  concurrent runs.
+
+- Team runs: add domain implementer roles `game_developer`, `automation_engineer`,
+  `frontend_developer` and `backend_developer` to the team contract
+  (`workers.domainRoles`, workspace-write ceiling, own instructions); the
+  validator requires them in `allowedRoleIds` and `roleModeCeilings`.
+- Test-aware secret classifier: in test and fixture paths a labeled value that
+  is a placeholder (`test-only-`, example, dummy, fake, environment read,
+  runtime-built or a repeated character) is accepted; key-shaped tokens and
+  unmarked literals are still rejected, so the early fix-up turn fires only on a
+  real finding. Team rules say so.
+- Per-worker budget: `limits.workerInputTokens` and `limits.workerTurns` are
+  checked at every `turn.completed`; the default `warn` mode records
+  `budgetExceeded` and a history event, `AGENTCHEF_TEAM_BUDGET_MODE=enforce`
+  stops the worker as `budget_exceeded`. Worker prompts carry a budget line, the
+  four stop conditions, a ban on check-ins and a 3-failure counter.
+- `status` reports tokens and cache hit rate per worker (cost in USD once
+  `pricing` is filled in; it stays null while prices are unverified) and takes
+  `--wait-change`; `collect --summary` prints one line per worker.
+- `brief-check` refuses a Done when without a command and, with
+  `--worktree`, referenced files that do not exist; `plan` refuses a brief
+  that references a file missing from the worktree and warns on a commandless
+  Done when. `agent-brief` and `team-conductor` skills carry the rules
+  (diagnosis and implementation are separate briefs, split past 15 minutes).
+- Verifier prompt no longer repeats the first worker brief.
+
 ## 1.11.1 - 2026-12-09
 
 - Move per-role runtime settings into `catalog/agents.json` (ADR 009): Codex

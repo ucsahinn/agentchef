@@ -36,7 +36,7 @@ async function startRun(state, run, env, count) { approveStart(state, run); cons
 
 test("memory pressure holds one worker at a time and records memory_hold", async (t) => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-memory-held-"));
-  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const { state, env, run } = makeRun(temp, "R-memory-held", ["TASK-MEM-1", "TASK-MEM-2"], { AGENTCHEF_TEAM_MIN_FREE_MB: "999999999" });
 
   await startRun(state, run, env, 2);
@@ -48,7 +48,7 @@ test("memory pressure holds one worker at a time and records memory_hold", async
 
 test("disabling the memory guard suppresses memory_hold under the same reserve", async (t) => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-memory-off-"));
-  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const { state, env, run } = makeRun(temp, "R-memory-off", ["TASK-MEM-OFF-1", "TASK-MEM-OFF-2"], {
     AGENTCHEF_TEAM_MIN_FREE_MB: "999999999",
     AGENTCHEF_TEAM_MEMORY_GUARD: "off",

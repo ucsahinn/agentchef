@@ -81,3 +81,14 @@ test("installed instructions size workers by live capacity and map takım koşus
   assert.equal(base.workers.maxWorkers, 8);
   assert.equal(base.workers.capacity.aboveRecommendation, "refuse-with-measured-reason");
 });
+
+test("domain roles must be workspace-write and listed in allowedRoleIds; budget limits and pricing are validated (G07, H10, H12)", () => {
+  const readOnly = structuredClone(base); readOnly.execution.roleModeCeilings.game_developer = "read-only";
+  assert.ok(validate(readOnly).some((error) => error.includes("domain role game_developer must be workspace-write")));
+  const unlisted = structuredClone(base); unlisted.workers.allowedRoleIds = unlisted.workers.allowedRoleIds.filter((id) => id !== "backend_developer");
+  assert.ok(validate(unlisted).some((error) => error.includes("allowedRoleIds must exactly match")));
+  const badMode = structuredClone(base); badMode.limits.budgetMode = "kill";
+  assert.ok(validate(badMode).some((error) => error.includes("budgetMode")));
+  const badPrice = structuredClone(base); badPrice.pricing.perMillionTokens.input = -1;
+  assert.ok(validate(badPrice).some((error) => error.includes("pricing.perMillionTokens.input")));
+});

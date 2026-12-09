@@ -34,7 +34,10 @@ if (report) {
   if (report.teamMode?.contract?.status !== "ok") {
     fail("codex doctor must report a passing team-mode.contract check.");
   }
-  const teamWorkerRoleCount = JSON.parse(fs.readFileSync("catalog/agents.json", "utf8")).agents.length;
+  // Team workers are every cataloged agent plus the team-only domain roles.
+  const teamWorkerRoleCount =
+    JSON.parse(fs.readFileSync("catalog/agents.json", "utf8")).agents.length +
+    Object.keys(JSON.parse(fs.readFileSync("catalog/subscription-team-mode.json", "utf8")).workers?.domainRoles || {}).length;
   if (report.teamMode?.contract?.roleTomlCount !== teamWorkerRoleCount) {
     fail("codex doctor team-mode.contract must validate each cataloged role TOML.");
   }

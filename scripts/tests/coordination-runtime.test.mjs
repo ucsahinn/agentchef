@@ -31,7 +31,7 @@ const completeBrief = [
   "Evidence: tests pass",
   "Write scope: scripts/lib",
   "Boundaries: no installer changes",
-  "Done when: focused tests pass",
+  "Done when: `node --test scripts/tests/coordination-runtime.test.mjs` -> exit 0",
   "Return format: Outcome, Evidence, Changed scope, Risks, Open questions, Next verification",
   "User's words: \"coordinate the runtime\""
 ].join("\n");

@@ -26,7 +26,11 @@
       "security_auditor": "read-only",
       "test_verifier": "read-only",
       "release_verifier": "read-only",
-      "codex_doctor": "read-only"
+      "codex_doctor": "read-only",
+      "game_developer": "workspace-write",
+      "automation_engineer": "workspace-write",
+      "frontend_developer": "workspace-write",
+      "backend_developer": "workspace-write"
     }
   },
   "conductor": {
@@ -54,8 +58,35 @@
     "isolation": "git-worktree-per-worker",
     "defaultProfile": "offline",
     "allowedRoleIds": [
-      "code_mapper", "docs_researcher", "context_architect", "prompt_architect", "mcp_integrator", "product_strategist", "engineering_planner", "design_reviewer", "devex_auditor", "root_cause_debugger", "qa_lead", "performance_auditor", "google_seo_auditor", "docs_author", "spec_author", "code_reviewer", "frontend_verifier", "security_auditor", "test_verifier", "release_verifier", "codex_doctor"
-    ]
+      "code_mapper", "docs_researcher", "context_architect", "prompt_architect", "mcp_integrator", "product_strategist", "engineering_planner", "design_reviewer", "devex_auditor", "root_cause_debugger", "qa_lead", "performance_auditor", "google_seo_auditor", "docs_author", "spec_author", "code_reviewer", "frontend_verifier", "security_auditor", "test_verifier", "release_verifier", "codex_doctor",
+      "game_developer", "automation_engineer", "frontend_developer", "backend_developer"
+    ],
+    "domainRoles": {
+      "game_developer": {
+        "title": "Oyun Gelistirici",
+        "sandboxMode": "workspace-write",
+        "modelReasoningEffort": "medium",
+        "developerInstructions": "You are a game developer (Godot 4: GDScript and C#). Implement the gameplay, scene, node, signal, physics, UI or shader change the brief asks for inside the write scope. Run the project headless test or run command named in Done when, read its output, and fix what it shows before returning. Keep changes small and in the project style; do not touch export presets, store files or generated assets."
+      },
+      "automation_engineer": {
+        "title": "Otomasyon Muhendisi",
+        "sandboxMode": "workspace-write",
+        "modelReasoningEffort": "medium",
+        "developerInstructions": "You are an automation engineer (Windows PowerShell and Node scripts). Implement the script, module or scheduled-task change the brief asks for inside the write scope. Run the test or command named in Done when and read its output. Do not change registry, services, ACLs or scheduled tasks on the host; write the script and its tests only."
+      },
+      "frontend_developer": {
+        "title": "Frontend Gelistirici",
+        "sandboxMode": "workspace-write",
+        "modelReasoningEffort": "medium",
+        "developerInstructions": "You are a frontend developer (React, Next.js, TypeScript). Implement the component, page, form or styling change the brief asks for inside the write scope, with keyboard and accessibility basics. Run the typecheck, lint or test command named in Done when and read its output. Rendered browser evidence belongs to frontend_verifier; do not start dev servers that outlive your turn."
+      },
+      "backend_developer": {
+        "title": "Backend Gelistirici",
+        "sandboxMode": "workspace-write",
+        "modelReasoningEffort": "medium",
+        "developerInstructions": "You are a backend developer (Node, TypeScript, route handlers, validation, integrations). Implement the server-side change the brief asks for inside the write scope, validating input at the boundary. Run the test command named in Done when and read its output. Do not run migrations, touch schemas or call live external services; schema and RLS work belongs to a database specialist."
+      }
+    }
   },
   "verification": {
     "roleId": "test_verifier",
@@ -78,7 +109,15 @@
     "idleStopMinutes": 30,
     "leaseMinutes": 60,
     "leaseRenewMinutes": 20,
-    "ramPerWorkerMb": 1536
+    "ramPerWorkerMb": 1536,
+    "workerInputTokens": 12000000,
+    "workerTurns": 10,
+    "budgetMode": "warn"
+  },
+  "pricing": {
+    "currency": "USD",
+    "perMillionTokens": { "input": null, "cachedInput": null, "output": null },
+    "source": "unverified: fill in after the price check (Ana is listesi F03); until then cost is not reported"
   },
   "branches": {
     "integrationPrefix": "takim/",

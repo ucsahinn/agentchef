@@ -19,7 +19,7 @@ test("JSONL event parser captures thread, message, usage and failure and ignores
     { type: "item.completed", item: { type: "agent_message", text: "done" } },
     { type: "turn.completed", usage: { input_tokens: 5 } }
   ]) assert.equal(parseExecEvent(JSON.stringify(event), result), true);
-  assert.deepEqual(result, { threadId: "thr-1", usage: { input_tokens: 5 }, finalMessage: "done", items: [{ type: "agent_message", text: "done" }], failure: null });
+  assert.deepEqual(result, { threadId: "thr-1", usage: { input_tokens: 5 }, finalMessage: "done", items: [{ type: "agent_message", text: "done" }], failure: null, turns: 1 });
   parseExecEvent(JSON.stringify({ type: "turn.failed", message: "rate limit" }), result);
   assert.equal(result.failure.kind, "usage_limit");
   parseExecEvent(JSON.stringify({ type: "error", message: "other problem" }), result);
@@ -236,4 +236,15 @@ test('a wrapper cmd that calls the npm shim is followed to the node entry', () =
   ]);
   const read = (file) => { if (!files.has(file)) throw new Error('missing ' + file); return files.get(file); };
   assert.equal(codexRuntime.cmdShimNodeEntry(String.raw`C:\tools\herdr\codex.cmd`, read), String.raw`C:\tools\codex-cli\node_modules\@openai\codex\bin\codex.js`);
+});
+
+test("spawnCodexExec reports usage and the turn count at each turn.completed (H10)", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "codex-usage-"));
+  try {
+    const child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter(); child.stdin = new EventEmitter(); child.stdin.end = () => {}; child.pid = 1;
+    const seen = [];
+    const execution = spawnCodexExec({ prompt: "p", worktree: root, runDir: path.join(root, "run"), schema: "s", output: path.join(root, "o.json"), runId: "R-u", taskId: "TASK-U", role: "worker", boardState: "b", sandbox: "read-only", onUsage: (usage, turns) => seen.push([usage.input_tokens, turns]), spawnImpl: () => { setImmediate(() => { child.stdout.emit("data", JSON.stringify({ type: "turn.completed", usage: { input_tokens: 7 } }) + "\n"); child.stdout.emit("data", JSON.stringify({ type: "turn.completed", usage: { input_tokens: 9 } }) + "\n"); setTimeout(() => child.emit("close", 0, null), 20); }); return child; } });
+    await execution;
+    assert.deepEqual(seen, [[7, 1], [9, 2]]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

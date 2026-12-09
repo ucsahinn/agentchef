@@ -148,3 +148,47 @@ export function contractSchema(kind) {
     required: fields.filter(field => !field.optional).map(field => field.key),
     properties: Object.fromEntries(fields.map(field => [field.key, { type: "string", minLength: 1, description: field.labels[0] }])) };
 }
+
+// Brief lint (G13, H15): checks that go past field presence. A worker only sees its worktree, so a file the brief points
+// at that is missing there sends the worker searching; and a "Done when" without a command has no stop condition the
+// worker can run. Referenced files come from Goal and Evidence only; anything inside the write scope may be created by
+// the worker and is not required to exist yet.
+const RUNNERS = /^(?:npm(?:\.cmd)?|npx(?:\.cmd)?|node|pnpm|yarn|bun|deno|pytest|python3?|pip|cargo|go|dotnet|godot|git|rg|make|gradle|mvn|pwsh|powershell|bash|sh|tsc|eslint|vitest|jest|coordination-board|team-run)\b/i;
+const PATH_TOKEN = /(?:^|[\s`'"(\[])((?:[A-Za-z0-9_.@-]+\/)+[A-Za-z0-9_.@-]+\.[A-Za-z0-9]{1,6}|[A-Za-z0-9_@-][A-Za-z0-9_.@-]*\.(?:mjs|cjs|js|ts|tsx|jsx|json|md|toml|ya?ml|py|gd|cs|ps1|sh|sql|html|css|tscn))(?=$|[\s`'",;)\]:])/g;
+
+export function doneWhenCommands(text) {
+  const commands = [];
+  for (const span of String(text ?? "").matchAll(/`([^`\n]+)`/g)) if (RUNNERS.test(span[1].trim())) commands.push(span[1].trim());
+  for (const line of String(text ?? "").split(/\r?\n/)) {
+    const bare = line.replace(/^\s*(?:[-*]\s+|\d+[.)]\s+)?(?:`)?/, "").trim();
+    if (RUNNERS.test(bare) && !commands.some((command) => bare.startsWith(command))) commands.push(bare.replace(/`.*$/, "").trim());
+  }
+  return commands;
+}
+
+export function briefReferencedFiles(fields, writeScope = []) {
+  const scope = [...writeScope, ...String(fields.scope ?? "").split(/[\s,;]+/)]
+    .map((entry) => entry.replace(/^[`'"]+|[`'",.;]+$/g, "").replaceAll("\\", "/").replace(/\/+$/, "")).filter((entry) => entry && entry !== "." );
+  const found = new Set();
+  for (const text of [fields.goal, fields.evidence]) {
+    for (const match of String(text ?? "").matchAll(PATH_TOKEN)) {
+      const file = match[1].replaceAll("\\", "/").replace(/^\.\//, "");
+      if (/^(?:[A-Za-z]:|~|\/)/.test(file) || file.includes("://") || file.split("/").includes("..")) continue;
+      if (scope.some((entry) => file === entry || file.startsWith(`${entry}/`))) continue;
+      found.add(file);
+    }
+  }
+  return [...found];
+}
+
+export function lintBrief(fields, { fileExists = null, writeScope = [], maxScopePaths = 8 } = {}) {
+  const errors = [], warnings = [];
+  const doneCommands = doneWhenCommands(fields.doneWhen);
+  if (!doneCommands.length) errors.push("Done when must name at least one command and its expected result, such as `npm test` -> exit 0 (a Done-when table of command -> expected).");
+  const referenced = briefReferencedFiles(fields, writeScope);
+  const missingFiles = typeof fileExists === "function" ? referenced.filter((file) => !fileExists(file)) : [];
+  if (missingFiles.length) errors.push(`Referenced files are missing in the worktree: ${missingFiles.join(", ")}. Commit them, plan with --snapshot, or point the brief at a file that exists.`);
+  const scopeEntries = String(fields.scope ?? "").split(/[\n,;]+/).map((entry) => entry.trim()).filter(Boolean);
+  if (scopeEntries.length > maxScopePaths) warnings.push(`Write scope lists ${scopeEntries.length} paths; a worker turn that would run over about 15 minutes should be split into smaller briefs.`);
+  return { ok: errors.length === 0, errors, warnings, doneCommands, referencedFiles: referenced, missingFiles };
+}
