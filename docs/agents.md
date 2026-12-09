@@ -282,11 +282,15 @@ The worker model reaches each CLI as one line per role file:
 `plugins/agentchef/agents/*.md`. Coordinators run on the worker model too, so
 only the session you open plans on its own model.
 
-Reasoning effort is not pinned. No role file sets `model_reasoning_effort`;
-the official Codex subagents guide says a custom agent file that sets only
-`model` keeps the effort already resolved for the spawn. Claude Code supports
-an `effort` frontmatter field for subagents (it overrides the session effort);
-AgentChef does not set it, so Claude roles inherit the session effort too.
+From 1.11.1, each role pins its reasoning effort by risk
+([ADR 009](decisions/009-per-role-runtime-settings.md)). Codex role files set
+`model_reasoning_effort`: `low` for read-only roles and coordinators,
+`medium` for writers, `high` for code_reviewer, security_auditor,
+release_verifier, root_cause_debugger, and engineering_planner. Claude agent
+files take `effort`, `maxTurns`, `autoCompactWindow`, `omitClaudeMd`, and a
+`model` override from `claudeRuntime` in `catalog/agents.json`;
+security-auditor and engineering-planner run on `opus`. Edit the installed
+role file to change one role's effort.
 
 Which value wins when several are set:
 

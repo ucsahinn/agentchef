@@ -470,8 +470,8 @@ codebase graph reads are enabled only with destructive/admin graph tools
 disabled.
 From 1.3.2, every agent role file carries the catalog
 worker model (`model = "gpt-6-luna"` in `~/.codex/agents/*.toml`,
-`model: sonnet` in the Claude plugin's agent files) and no reasoning-effort
-pin, so the model/reasoning split is: worker model fixed, effort inherited.
+`model: sonnet` in the Claude plugin's agent files) and, from 1.11.1, a per-role reasoning-effort
+pin, so the model/reasoning split is: worker model fixed, effort set by role risk.
 The session you open keeps the model and profile you chose; see
 [Model Tiers](agents.md#model-tiers) for how to change the worker model. Use
 `token-safe.config.toml` for broad or long-running work that needs lower

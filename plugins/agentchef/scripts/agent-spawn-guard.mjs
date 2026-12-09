@@ -10,13 +10,41 @@
 // agentchef:<role>), a user's own agents, or anything it cannot read: on
 // unknown input it exits 0 and lets Claude Code decide.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { recommendProfiles } from "./routing-recommendation.mjs";
 
 const PLUGIN = "agentchef";
 const agentsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "agents");
-const repositoryRoot = path.resolve(agentsDirectory, "..", "..", "..");
+const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
+// Search-shaped prompts (find, locate, where is; Turkish ara, bul, nerede) go
+// to the read-only explorers rather than a general-purpose agent.
+const SEARCH_PROMPT = /\b(?:search|find|locate|grep|where (?:is|are|does)|which files?|ara|arat|bul|nerede|hangi dosya)\b/i;
+
+// The fail-open path records one short line per distinct failure (the error message, never the prompt) in the plugin
+// data directory, or the OS temp directory when there is none, so a broken install is visible once per cause instead of
+// silently or on every spawn. A new cause is recorded too; the log keeps its last 20 causes. The first time a cause is
+// seen, the line also goes to stderr (exit 0, so the call proceeds). Injecting it into the model's context is left out on
+// purpose: scripts/security-audit.mjs allows no context-injection fields in plugin hooks.
+const FAIL_OPEN_LOG_LINES = 20;
+function logFailOpenOnce(error, dependencies) {
+  try {
+    const base = dependencies.dataDirectory ?? (process.env.CLAUDE_PLUGIN_DATA || process.env.PLUGIN_DATA || os.tmpdir());
+    const directory = path.join(base, "agentchef-routing");
+    fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const marker = path.join(directory, "spawn-guard-fail-open.log");
+    const line = `agentchef spawn guard failed open: ${String(error?.message || error).replace(/[\r\n]+/g, " ").slice(0, 200)}`;
+    let lines = [];
+    try { lines = fs.readFileSync(marker, "utf8").split("\n").filter(Boolean); } catch { lines = []; }
+    if (lines.includes(line)) return;
+    fs.writeFileSync(marker, `${[...lines, line].slice(-FAIL_OPEN_LOG_LINES).join("\n")}\n`, { encoding: "utf8", mode: 0o600 });
+    dependencies.failOpenNotice = line;
+    if (!dependencies.quiet) process.stderr.write(`${line}\n`);
+  } catch {
+    // No writable directory: stay silent rather than block the spawn.
+  }
+}
 
 // Claude Code names a plugin agent "agentchef:<role>" in the Agent tool and,
 // in some hook inputs, "plugin_agentchef_<role>" or "plugin:agentchef:<role>".
@@ -52,17 +80,24 @@ export function decide(input, dependencies = {}) {
       const prompt = typeof input.tool_input?.prompt === "string" ? input.tool_input.prompt : "";
       if (target && target !== "general-purpose") return null;
       if (/^genel-gerekce:[^\S\r\n]*\S[^\r\n]*(?:\r?\n|$)/i.test(prompt)) return null;
-      const routing = dependencies.routing ?? JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "routing-index.json"), "utf8"));
-      const catalog = dependencies.catalog ?? JSON.parse(fs.readFileSync(path.join(repositoryRoot, "catalog", "agents.json"), "utf8"));
-      const specialistNames = [...new Set(catalog.coordinatorDomains.flatMap((domain) => domain.specialists))];
+      // The specialist list ships inside the plugin's routing-index.json, so the
+      // nudge also works from the installed plugin cache (no catalog/ there).
+      const routing = dependencies.routing ?? JSON.parse(fs.readFileSync(path.join(scriptDirectory, "routing-index.json"), "utf8"));
+      const specialistNames = Array.isArray(routing.specialists) ? routing.specialists.filter((name) => /^[a-z0-9_]+$/.test(name)) : [];
+      if (!specialistNames.length) throw new Error("routing index has no specialist list");
       const specialists = new Set(specialistNames);
-      const match = (dependencies.recommendProfiles ?? recommendProfiles)(routing.profiles, prompt, 1)[0];
-      let choices = (match?.profile.agents || []).filter((name) => specialists.has(name)).slice(0, 5);
-      choices = [...choices, ...specialistNames.filter((name) => !choices.includes(name))].slice(0, 5);
-      if (!choices.length) return null;
-      return `Choose a matching AgentChef specialist: ${choices.map((name) => `agentchef:${name.replace(/_/g, "-")}`).join(", ")}. If no specialist fits, put this as the first line of the prompt: genel-gerekce: <why no specialist fits>.`;
-    } catch {
-      // Guard errors must never prevent a tool call.
+      const scoped = (name) => `agentchef:${name.replace(/_/g, "-")}`;
+      const match = (dependencies.recommendProfiles ?? recommendProfiles)(routing.profiles || [], prompt, 1)[0];
+      // A user's own domain agent (for example oyun-gelistirici for Godot) leads.
+      const companions = (match?.profile.companions?.agents || []).filter((name) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(name));
+      const searchLike = SEARCH_PROMPT.test(prompt) ? ["Explore", scoped("code_mapper")] : [];
+      const profileAgents = (match?.profile.agents || []).filter((name) => specialists.has(name)).map(scoped);
+      const fallback = specialistNames.map(scoped);
+      const choices = [...new Set([...companions, ...searchLike, ...profileAgents, ...fallback])].slice(0, 5);
+      return `Choose a matching specialist instead of general-purpose: ${choices.join(", ")}. If no specialist fits, put this as the first line of the prompt: genel-gerekce: <why no specialist fits>, and pass a model (for example model: "sonnet") for the general-purpose agent.`;
+    } catch (error) {
+      // Guard errors must never prevent a tool call; say why once per install.
+      logFailOpenOnce(error, dependencies);
       return null;
     }
   }

@@ -48,7 +48,7 @@ test("collect rejects only the worker whose added line is secret-like and contin
 });
 test("collect truncates long evidence and records a patch without committing",async(t)=>{
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-long-evidence-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
-  const {state,env,run}=makeRun(temp,"R-long-evidence",["TASK-LONG"],"ok",{FAKE_CODEX_EVIDENCE_CHARS:"3000"});
+  const {state,env,run}=makeRun(temp,"R-long-evidence",["TASK-LONG"],"ok",{FAKE_CODEX_EVIDENCE_CHARS:"18000"});
   await startRun(state,run,env,1);
   const result=node(cli,["collect","--state",state,"--json","--run",run.runId],{env}); assert.equal(result.status,0,result.stderr||result.stdout);
   const worker=JSON.parse(result.stdout).run.workers[0]; assert.equal(worker.status,"collected"); assert.equal(worker.commit,null); assert.ok(worker.patchHash);
@@ -224,4 +224,73 @@ test("plain output (no --json) is a human summary, never [object Object]", (t) =
   assert.equal(JSON.parse(json.stdout).run.runId, "R-plain");
   const doctor = node(cli, ["doctor", "--state", state]);
   assert.doesNotMatch(doctor.stdout, /\[object Object\]/);
+});
+test("an early delivery check resumes the worker's thread once to replace a literal secret before collection",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-fixup-secret-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const resumeLog=path.join(temp,"resume.log");
+  const {state,env,run}=makeRun(temp,"R-fixup-secret",["TASK-FIX"],"fixup-secret",{FAKE_CODEX_RESUME_LOG:resumeLog});
+  await startRun(state,run,env,1);
+  assert.equal(fs.readFileSync(resumeLog,"utf8").trim(),"TASK-FIX fake-thread-fixup");
+  const result=node(cli,["collect","--state",state,"--json","--run",run.runId],{env}); assert.equal(result.status,0,result.stderr||result.stdout);
+  const worker=JSON.parse(result.stdout).run.workers[0];
+  assert.equal(worker.status,"collected"); assert.equal(worker.fixupTurns,1);
+  assert.equal(worker.usage.input_tokens,22,"both turns are counted"); assert.equal(worker.codexThreadId,"fake-thread-fixup");
+});
+test("an empty write worktree gets one fix-up turn; a worker still empty keeps its usage and thread id when it fails",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-fixup-empty-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const fixed=makeRun(temp,"R-fixup-empty",["TASK-EMPTY"],"fixup-empty");
+  await startRun(fixed.state,fixed.run,fixed.env,1);
+  const collected=node(cli,["collect","--state",fixed.state,"--json","--run",fixed.run.runId],{env:fixed.env}); assert.equal(collected.status,0,collected.stderr||collected.stdout);
+  assert.equal(JSON.parse(collected.stdout).run.workers[0].status,"collected");
+  const temp2=fs.mkdtempSync(path.join(os.tmpdir(),"team-still-empty-")); t.after(()=>fs.rmSync(temp2,{recursive:true,force:true}));
+  const empty=makeRun(temp2,"R-still-empty",["TASK-NONE"],"always-empty");
+  await startRun(empty.state,empty.run,empty.env,1);
+  const result=node(cli,["collect","--state",empty.state,"--json","--run",empty.run.runId],{env:empty.env});
+  const worker=JSON.parse(result.stdout).run.workers[0];
+  assert.equal(worker.status,"failed"); assert.match(worker.failure,/no Git changes/); assert.equal(worker.fixupTurns,1);
+  assert.equal(worker.usage.input_tokens,22); assert.equal(worker.codexThreadId,"fake-thread-fixup");
+});
+
+const cleanup=(dir)=>()=>{ try { fs.rmSync(dir,{recursive:true,force:true}); } catch { /* Windows may hold the temp dir briefly */ } };
+async function waitStatus(state,runId,predicate,ms=20000){ const until=Date.now()+ms; while(Date.now()<until){ const r=JSON.parse(node(cli,["status","--state",state,"--json","--run",runId]).stdout).run; if(predicate(r)) return r; await new Promise(res=>setTimeout(res,100)); } throw new Error("status never matched"); }
+test("a fix-up turn that still adds a secret gets no second turn and is rejected at collection",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-fixup-still-")); t.after(cleanup(temp));
+  const log=path.join(temp,"resume.log");
+  const {state,env,run}=makeRun(temp,"R-fixup-still",["TASK-STILL"],"fixup-still-secret",{FAKE_CODEX_RESUME_LOG:log});
+  await startRun(state,run,env,1);
+  assert.equal(fs.readFileSync(log,"utf8").trim().split("\n").length,1,"exactly one fix-up turn");
+  const result=node(cli,["collect","--state",state,"--json","--run",run.runId],{env}); const worker=JSON.parse(result.stdout).run.workers[0];
+  assert.equal(worker.status,"rejected_content"); assert.equal(worker.fixupTurns,1); assert.doesNotMatch(worker.failure,/q{12}/);
+});
+test("a pass handoff that claims no change is collected as a report without a fix-up turn",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-noop-")); t.after(cleanup(temp));
+  const log=path.join(temp,"resume.log");
+  const {state,env,run}=makeRun(temp,"R-noop",["TASK-NOOP"],"noop-pass",{FAKE_CODEX_RESUME_LOG:log});
+  await startRun(state,run,env,1);
+  assert.equal(fs.existsSync(log),false,"no resumed turn");
+  const result=node(cli,["collect","--state",state,"--json","--run",run.runId],{env}); assert.equal(result.status,0,result.stderr||result.stdout);
+  const worker=JSON.parse(result.stdout).run.workers[0]; assert.equal(worker.status,"collected"); assert.equal(worker.fixupTurns,undefined);
+});
+test("a usage limit during the fix-up turn pauses the worker, and resume sends the fix-up prompt",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-fixup-limit-")); t.after(cleanup(temp));
+  const stateDir=path.join(temp,"fake-state"); fs.mkdirSync(stateDir); const prompts=path.join(temp,"prompts.log");
+  const {state,env,run}=makeRun(temp,"R-fixup-limit",["TASK-LIM"],"fixup-limit",{FAKE_CODEX_STATE_DIR:stateDir,FAKE_CODEX_PROMPT_LOG:prompts});
+  approveStart(state,run); assert.equal(node(cli,["start","--state",state,"--json","--run",run.runId],{env}).status,0);
+  const paused=await waitStatus(state,run.runId,(r)=>r.workers[0].status==="paused_limit");
+  assert.equal(paused.workers[0].pendingFixup.kind,"empty"); assert.equal(paused.workers[0].codexThreadId,"fake-thread-edge");
+  let resumed=null; for(let i=0;i<100&&!resumed;i++){ const r=node(cli,["resume","--state",state,"--json","--run",run.runId],{env}); if(r.status===0) resumed=r; else await new Promise(res=>setTimeout(res,100)); }
+  assert.ok(resumed,"resume never succeeded");
+  await waitFinished(state,run.runId,1);
+  assert.deepEqual(fs.readFileSync(prompts,"utf8").trim().split("\n"),["fixup","fixup"]);
+  const done=JSON.parse(node(cli,["status","--state",state,"--json","--run",run.runId]).stdout).run.workers[0];
+  assert.equal(done.fixupTurns,1); assert.ok(!done.pendingFixup);
+});
+test("an abort during the fix-up turn settles the worker as aborted",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-fixup-abort-")); t.after(cleanup(temp));
+  const {state,env,run}=makeRun(temp,"R-fixup-abort",["TASK-ABT"],"fixup-slow");
+  approveStart(state,run); assert.equal(node(cli,["start","--state",state,"--json","--run",run.runId],{env}).status,0);
+  await waitStatus(state,run.runId,(r)=>r.history.some((item)=>item.event==="worker_fixup_turn"));
+  assert.equal(node(cli,["abort","--state",state,"--json","--run",run.runId,"--reason","test abort during fix-up"],{env}).status,0);
+  const aborted=await waitStatus(state,run.runId,(r)=>r.workers[0].status==="aborted",40000);
+  assert.equal(aborted.workers[0].fixupTurns,1);
 });

@@ -216,8 +216,8 @@ Agent templates must not use `danger-full-access`,
 Read-only specialists stay read-only, while verifier/release roles can use
 `workspace-write` only for local evidence such as smoke-test output.
 From 1.3.2, agent role templates carry only the catalog
-worker `model` (`workerModels`) and never `model_reasoning_effort`, so the
-profile still sets effort and the session you open keeps the model you chose.
+worker `model` (`workerModels`); from 1.11.1 they also pin a per-role
+`model_reasoning_effort` (ADR 009), and the session you open keeps the model you chose.
 The model line changes no role boundary or approval gate.
 
 `max_threads = 10` is a concurrency capacity ceiling, not permission to fan

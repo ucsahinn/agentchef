@@ -1,5 +1,21 @@
 # Release Notes
 
+## v1.11.1 - 2026-12-09
+
+AgentChef 1.11.1 makes the right skill, agent and MCP come up on its own and
+cuts always-loaded and team-run tokens without removing a capability.
+
+### What Changed
+
+- The spawn guard nudge works from the installed plugin; Godot, video,
+  YouTube, reverse-engineering, Beyin and research prompts route to their
+  skills and agents; the Claude hint is a direct instruction and Codex gets
+  its own hint form.
+- The working agreement is shorter; moved detail lives in skill references
+  and a test proves no rule was dropped.
+- Team-run workers start leaner, keep their usage on failure, get one early
+  fix-up turn, and return bounded handoffs.
+
 ## v1.11.0 - 2026-12-09
 
 AgentChef 1.11.0 makes verification proportional to the change and tightens

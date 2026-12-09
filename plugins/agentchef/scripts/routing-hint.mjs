@@ -14,7 +14,7 @@ import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { formatRoutingHint, recommendProfiles, tokens } from "./routing-recommendation.mjs";
+import { formatRoutingHint, isCompanionIdentifier, recommendProfiles, tokens } from "./routing-recommendation.mjs";
 
 const IDENTIFIER = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
 const SESSION_HASH = /^[0-9a-f]{64}$/;
@@ -72,12 +72,17 @@ function isIdentifier(value) {
 function readIndex() {
   const parsed = JSON.parse(fs.readFileSync(path.join(scriptDirectory, "routing-index.json"), "utf8"));
   const keys = Object.keys(parsed).sort().join(",");
-  if (keys !== "cap,pluginVersion,profiles,schemaVersion" || parsed.schemaVersion !== 1) throw new Error("index shape");
+  if (keys !== "cap,pluginVersion,profiles,schemaVersion,specialists" || parsed.schemaVersion !== 1) throw new Error("index shape");
+  if (!Array.isArray(parsed.specialists) || !parsed.specialists.every(isIdentifier)) throw new Error("index specialists");
   if (!/^\d+\.\d+\.\d+$/.test(parsed.pluginVersion)) throw new Error("index version");
   if (!Number.isInteger(parsed.cap) || parsed.cap < 1 || parsed.cap > 4) throw new Error("index cap");
   if (!Array.isArray(parsed.profiles) || parsed.profiles.length === 0) throw new Error("index profiles");
   for (const profile of parsed.profiles) {
-    if (Object.keys(profile).sort().join(",") !== "agents,autoSkill,autoSkillMode,autoVerify,id,match,verifier") throw new Error("profile shape");
+    if (Object.keys(profile).sort().join(",") !== "agents,autoSkill,autoSkillMode,autoVerify,companions,id,match,verifier") throw new Error("profile shape");
+    if (Object.keys(profile.companions || {}).sort().join(",") !== "agents,mcp,skills") throw new Error("profile companions");
+    for (const key of ["agents", "mcp", "skills"]) {
+      if (!Array.isArray(profile.companions[key]) || !profile.companions[key].every(isCompanionIdentifier)) throw new Error("profile companions");
+    }
     if (!isIdentifier(profile.id) || !isIdentifier(profile.verifier) || typeof profile.autoVerify !== "boolean") throw new Error("profile ids");
     if (profile.autoSkill !== null && !isIdentifier(profile.autoSkill)) throw new Error("profile skill");
     if (!["load", "suggest"].includes(profile.autoSkillMode)) throw new Error("profile skill mode");
@@ -179,8 +184,21 @@ function skipReason(input, prompt) {
   return null;
 }
 
+// The hook file of each CLI passes its own --target (Codex: hooks/routing-hint.json
+// with $PLUGIN_ROOT; Claude: the plugin manifest with ${CLAUDE_PLUGIN_ROOT}).
+// Without the flag, AGENTCHEF_ROUTING_TARGET, then the runtime's own plugin-root
+// variable decides; Claude stays the default.
+export function resolveTarget(argv = process.argv.slice(2), env = process.env) {
+  const flag = argv.indexOf("--target");
+  const value = flag >= 0 ? argv[flag + 1] : env.AGENTCHEF_ROUTING_TARGET;
+  if (value === "codex" || value === "claude") return value;
+  if (env.CLAUDE_PLUGIN_ROOT) return "claude";
+  if (env.PLUGIN_ROOT) return "codex";
+  return "claude";
+}
+
 // Pure decision: the line to print, or null, plus the counter to bump.
-export function decide(input, index, state) {
+export function decide(input, index, state, { target = "claude" } = {}) {
   if (!input || typeof input !== "object") return { line: null, skipped: null };
   if (input.hook_event_name !== "UserPromptSubmit" || typeof input.prompt !== "string") return { line: null, skipped: null };
   const reason = skipReason(input, input.prompt);
@@ -196,8 +214,9 @@ export function decide(input, index, state) {
     autoSkillMode: profile.autoSkillMode,
     verifier: profile.verifier,
     autoVerify: profile.autoVerify,
-    agents: profile.agents
-  }, { version: index.pluginVersion, cap: index.cap, target: "claude" });
+    agents: profile.agents,
+    companions: profile.companions
+  }, { version: index.pluginVersion, cap: index.cap, target });
   if (/^[\[{]/.test(line)) return { line: null, skipped: "low" };
   return { line, skipped: null, profileId: profile.id };
 }
@@ -216,7 +235,7 @@ async function main() {
   stateForRun = handle;
   let outcome;
   try {
-    outcome = decide(input, index, handle?.state ?? null);
+    outcome = decide(input, index, handle?.state ?? null, { target: resolveTarget() });
   } catch {
     if (handle) { handle.state.errors += 1; saveState(handle); }
     return;

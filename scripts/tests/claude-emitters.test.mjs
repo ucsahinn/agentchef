@@ -38,7 +38,8 @@ test("every catalog role becomes a namespaced Claude subagent without permission
       assert.ok(!toolsLine.includes(`mcp__serena__${writeTool}`), `${fileName} must not grant ${writeTool}`);
     }
   }
-  assert.ok(agents.get("code-mapper.md").includes("mcp__serena__find_symbol"), "code-mapper keeps semantic navigation");
+  assert.ok(agents.get("code-mapper.md").includes("mcp__plugin_agentchef_serena__find_symbol"), "code-mapper keeps semantic navigation");
+  for (const [fileName, text] of agents) assert.ok(!/(^|, )mcp__(serena|context7)(__|,|$)/m.test(/^tools:.*$/m.exec(text)[0]), `${fileName} lists no dead bare plugin MCP names`);
   const coordinatorNames = new Set((catalog.coordinators || []).map((coordinator) => coordinator.name.replace(/_/g, "-")));
   for (const [fileName, text] of agents) {
     assert.match(fileName, /^[a-z0-9-]+\.md$/, "kebab-case file names");
@@ -173,7 +174,7 @@ test("the Claude plugin manifest mirrors the Codex manifest version and lists ev
   assert.deepEqual(Object.keys(manifest.hooks), ["PreToolUse", "SessionEnd", "UserPromptSubmit"]);
   const [hint] = manifest.hooks.UserPromptSubmit;
   assert.equal(hint.matcher, undefined, "the prompt-submit event has no matcher");
-  assert.deepEqual(hint.hooks.map((entry) => [entry.command, entry.args, entry.timeout]), [["node", ["${CLAUDE_PLUGIN_ROOT}/scripts/routing-hint.mjs"], 10]]);
+  assert.deepEqual(hint.hooks.map((entry) => [entry.command, entry.args, entry.timeout]), [["node", ["${CLAUDE_PLUGIN_ROOT}/scripts/routing-hint.mjs", "--target", "claude"], 10]]);
   const [guard] = manifest.hooks.PreToolUse;
   assert.equal(guard.matcher, "Agent");
   assert.deepEqual(guard.hooks.map((entry) => entry.args), [["${CLAUDE_PLUGIN_ROOT}/scripts/agent-spawn-guard.mjs"]]);
@@ -186,12 +187,13 @@ test("the Claude plugin manifest mirrors the Codex manifest version and lists ev
   assert.ok(!fs.existsSync(path.join(root, "plugins", "agentchef", "hooks", "hooks.json")), "Claude would auto-load hooks/hooks.json");
 });
 
-test("every role runs on the catalog worker model; the orchestrating session keeps its own", () => {
+test("every role runs on the catalog worker model unless claudeRuntime names a stronger one; the orchestrating session keeps its own", () => {
   assert.equal(catalog.workerModels?.claude, "sonnet");
   assert.equal(catalog.workerModels?.codex, "gpt-6-luna");
   const agents = emitClaudeAgents({ catalog, roleDirectory, pluginName: "agentchef" });
   for (const [fileName, text] of agents) {
-    assert.match(text, /^model: sonnet$/m, `${fileName} runs on the worker model`);
+    const expected = ["security-auditor.md", "engineering-planner.md"].includes(fileName) ? "opus" : "sonnet";
+    assert.match(text, new RegExp(`^model: ${expected}$`, "m"), `${fileName} model`);
   }
   for (const file of fs.readdirSync(roleDirectory).filter((name) => name.endsWith(".toml"))) {
     assert.match(fs.readFileSync(path.join(roleDirectory, file), "utf8"), /^model = "gpt-6-luna"$/m, `${file} runs on the worker model`);
@@ -231,4 +233,32 @@ test("the Agent spawn guard requires a specialist for main-session general-purpo
   assert.match(denied.stderr, /may spawn only agentchef:frontend-verifier/);
   const garbage = spawnSync(process.execPath, [script], { input: "not json", encoding: "utf8" });
   assert.deepEqual([garbage.status, garbage.stdout], [0, ""]);
+});
+
+test("catalog claudeRuntime renders per-role effort, turn caps, compaction, and omitClaudeMd; coordinators drop the title prefix", () => {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "plugins", "agentchef", "agents");
+  const agents = emitClaudeAgents({ catalog, roleDirectory, pluginName: "agentchef" });
+  for (const role of [...catalog.agents, ...catalog.coordinators]) {
+    const fileName = `${role.name.replaceAll("_", "-")}.md`;
+    const text = agents.get(fileName);
+    assert.equal(fs.readFileSync(path.join(dir, fileName), "utf8"), text, `${fileName} is rendered`);
+    const runtime = role.claudeRuntime;
+    assert.ok(runtime, `${role.name} declares claudeRuntime`);
+    const lines = text.split(String.fromCharCode(10));
+    for (const key of ["effort", "maxTurns", "autoCompactWindow"]) {
+      if (key in runtime) assert.ok(lines.includes(`${key}: ${runtime[key]}`), `${fileName} ${key}`);
+      else assert.ok(!lines.some((line) => line.startsWith(`${key}:`)), `${fileName} has no ${key}`);
+    }
+    assert.equal(lines.includes("omitClaudeMd: true"), runtime.omitClaudeMd === true, `${fileName} omitClaudeMd`);
+  }
+  const front = (name) => frontmatter(agents.get(`${name}.md`));
+  assert.deepEqual([front("code-mapper").effort, front("code-mapper").maxTurns, front("code-mapper").autoCompactWindow], ["low", "60", "200000"]);
+  assert.deepEqual([front("security-auditor").model, front("security-auditor").effort], ["opus", "high"]);
+  assert.equal(front("docs-researcher").omitClaudeMd, "true");
+  assert.deepEqual([front("qa-coordinator").effort, front("qa-coordinator").maxTurns], ["medium", "40"]);
+  const testVerifierTools = front("test-verifier").tools.split(", ");
+  assert.ok(!testVerifierTools.includes("Edit") && testVerifierTools.includes("Write"), "test-verifier keeps Write but not Edit");
+  assert.match(front("test-verifier").disallowedTools, /\bEdit\b/);
+  const coordinator = fs.readFileSync(path.join(dir, "qa-coordinator.md"), "utf8");
+  assert.match(coordinator, /^description: "Use only for an explicit coordination-board task.*\(TR: kalite test doğrulama güvenlik\)"$/m);
 });

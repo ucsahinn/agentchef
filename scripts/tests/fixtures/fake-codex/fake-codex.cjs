@@ -20,6 +20,37 @@ const scenario = process.env.FAKE_CODEX_SCENARIO || (fs.existsSync(scenarioFile)
 if (scenario === "crash") { console.error("simulated crash"); process.exit(9); }
 if (scenario === "slow") { setTimeout(() => process.exit(0), 30000); return; }
 if (scenario === "usage-limit") { console.log(JSON.stringify({ type: "thread.started", thread_id: "fake-thread-limit" })); console.log(JSON.stringify({ type: "error", message: "weekly limit reached" })); process.exit(1); }
+// Fix-up edge cases: fixup-still-secret writes a secret on both turns; fixup-limit hits a usage limit on its first
+// resumed turn and fixes on the next resume (FAKE_CODEX_STATE_DIR counts turns; FAKE_CODEX_PROMPT_LOG records whether a
+// resumed turn got the delivery-check prompt); fixup-slow sleeps in its resumed turn; noop-pass changes nothing and says so.
+if (process.env.FAKE_CODEX_PROMPT_LOG && resumed) fs.appendFileSync(process.env.FAKE_CODEX_PROMPT_LOG, `${/Delivery check before collection/.test(prompt) ? "fixup" : "task"}\n`);
+if (["fixup-still-secret", "fixup-limit", "fixup-slow", "noop-pass"].includes(scenario)) {
+  const file = path.join(worktree, "src", "change.txt");
+  const counter = process.env.FAKE_CODEX_STATE_DIR ? path.join(process.env.FAKE_CODEX_STATE_DIR, "turns") : null;
+  const turn = counter ? Number(fs.existsSync(counter) ? fs.readFileSync(counter, "utf8") : 0) + 1 : 1;
+  if (counter) fs.writeFileSync(counter, String(turn));
+  console.log(JSON.stringify({ type: "thread.started", thread_id: resumed ? args[2] : "fake-thread-edge" }));
+  if (scenario === "fixup-limit" && resumed && turn === 2) { console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 5, cached_input_tokens: 0, output_tokens: 1 } })); console.log(JSON.stringify({ type: "error", message: "weekly limit reached" })); process.exit(1); }
+  if (scenario === "fixup-slow" && resumed) { setTimeout(() => process.exit(0), 30000); return; }
+  if (scenario === "fixup-still-secret") { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${["pass", "word"].join("")}: ${"q".repeat(16)}\n`); }
+  if (scenario === "fixup-limit" && resumed) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, "fixed after the limit\n"); }
+  const none = scenario === "noop-pass";
+  const value = { outcome: none ? "nothing needed to change" : "turn", evidence: ["fixture evidence"], changedScope: none ? [] : ["src/change.txt"], risks: [], openQuestions: [], needs: [], nextVerification: "none", verdict: "pass", mutationCheck: { claimedPaths: none ? [] : ["src/change.txt"], outsideScope: [] } };
+  fs.writeFileSync(output, JSON.stringify(value));
+  console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 11, cached_input_tokens: 3, output_tokens: 7 } }));
+  process.exit(0);
+}
+// The early delivery check resumes the same thread once: the first turn leaves a literal secret (fixup-secret) or no
+// change at all (fixup-empty); the resumed turn writes clean content.
+if (scenario === "fixup-secret" || scenario === "fixup-empty" || scenario === "always-empty") {
+  const file = path.join(worktree, "src", "change.txt");
+  if (scenario !== "always-empty" && (resumed || scenario === "fixup-secret")) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, resumed ? "worker output after fix-up\n" : `${["pass", "word"].join("")}: ${"x".repeat(16)}\n`); }
+  const value = { outcome: resumed ? "fixed" : "first turn", evidence: ["fixture evidence"], changedScope: ["src/change.txt"], risks: [], openQuestions: [], needs: [], nextVerification: "none", verdict: "pass", mutationCheck: { claimedPaths: ["src/change.txt"], outsideScope: [] } };
+  fs.writeFileSync(output, JSON.stringify(value));
+  console.log(JSON.stringify({ type: "thread.started", thread_id: resumed ? args[2] : "fake-thread-fixup" }));
+  console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 11, cached_input_tokens: 3, output_tokens: 7 } }));
+  process.exit(0);
+}
 if (scenario === "ok" || scenario === "commit-dirty" || scenario === "fixture-context" || scenario === "sensitive-output" || scenario === "verifier-pass" || scenario === "verifier-fail" || scenario === "verifier-warn" || scenario === "verifier-blocked" || scenario === "verifier-partial" || scenario === "outside-scope" || scenario === "conflict" || scenario === "read-only" || scenario === "no-handoff" || scenario === "invalid-handoff") {
   const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
   void schema;

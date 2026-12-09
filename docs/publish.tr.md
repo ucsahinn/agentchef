@@ -4,7 +4,7 @@ Yayın, lokal güvenin public bir iddiaya dönüştüğü noktadır. Sıralamay�
 
 Yayın adayı temel sürümü: **v1.3.5**.
 
-Geliştirme sürümü **v1.11.0** katalog-farkında test seçimini, yazma kapsamı çakışma denetimli pano ready sorgularını ve Claude Agent çağrılarında uzman zorlamasını ekler.
+Geliştirme sürümü **v1.11.1** Godot, video, YouTube, tersine mühendislik, Beyin ve araştırma istemlerini ilgili skill ve ajanlara yönlendirir, kurulu spawn guard ile Codex routing-hint hedefini düzeltir ve her zaman yüklenen çalışma sözleşmesini kısaltır.
 
 ## Commit Veya Push Öncesi
 

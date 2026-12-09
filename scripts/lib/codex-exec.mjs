@@ -87,18 +87,103 @@ export function workerMcpOverrides(template = fs.readFileSync(new URL('../../tem
   return [...required.map(name => `mcp_servers.${name}.enabled=false`), 'mcp_servers.node_repl.command=node'];
 }
 
+// The worker's own Codex home may define MCP servers and plugins AgentChef does
+// not catalog (a user's rea or reva, bundled plugins such as browser or pdf).
+// Workers get an allowlist: every server or plugin not explicitly allowed is
+// disabled for that one worker process; interactive sessions are untouched.
+// Only table headers are read; values never leave the file.
+export const WORKER_ALLOWED_MCP = Object.freeze([]);
+export const WORKER_ALLOWED_PLUGIN_PREFIXES = Object.freeze(["agentchef@"]);
+export function userConfigTables(text) {
+  const servers = new Set(); const plugins = new Set();
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const server = /^\s*\[mcp_servers\.(?:"([^"\]]+)"|([A-Za-z0-9_-]+))\]\s*(?:#.*)?$/.exec(line);
+    if (server) servers.add(server[1] ?? server[2]);
+    const plugin = /^\s*\[plugins\."([^"\]]+)"\]\s*(?:#.*)?$/.exec(line);
+    if (plugin) plugins.add(plugin[1]);
+  }
+  return { servers: [...servers], plugins: [...plugins] };
+}
+const TOML_BARE_KEY = /^[A-Za-z0-9_-]+$/;
+const TOML_QUOTED_KEY = /^[A-Za-z0-9_.@:\/-]+$/;
+export function workerUserConfigOverrides(configText, { allowedMcp = WORKER_ALLOWED_MCP, allowedPluginPrefixes = WORKER_ALLOWED_PLUGIN_PREFIXES, alreadyParked = [], quotedKeys = true } = {}) {
+  const { servers, plugins } = userConfigTables(configText);
+  const overrides = [];
+  for (const name of servers) {
+    if (allowedMcp.includes(name) || alreadyParked.includes(name)) continue;
+    if (TOML_BARE_KEY.test(name)) overrides.push(`mcp_servers.${name}.enabled=false`);
+    else if (quotedKeys && TOML_QUOTED_KEY.test(name)) overrides.push(`mcp_servers."${name}".enabled=false`);
+  }
+  for (const id of plugins) {
+    // cmd.exe cannot carry a quoted key safely, so a codex.cmd launch keeps plugins.
+    if (!quotedKeys || allowedPluginPrefixes.some((prefix) => id.startsWith(prefix)) || !TOML_QUOTED_KEY.test(id)) continue;
+    overrides.push(`plugins."${id}".enabled=false`);
+  }
+  return overrides;
+}
+export function readWorkerCodexConfig(env = process.env) {
+  const home = env.CODEX_HOME || path.join(env.USERPROFILE || env.HOME || "", ".codex");
+  try { return fs.readFileSync(path.join(home, "config.toml"), "utf8"); } catch { return ""; }
+}
+
+// Lean worker turns: no reasoning summary, low verbosity, and the role's
+// catalog modelReasoningEffort (ADR 009). A role missing from the catalog
+// falls back to low for read-only and medium for writers.
+let catalogEfforts;
+function catalogEffort(role) {
+  if (!catalogEfforts) {
+    catalogEfforts = new Map();
+    try {
+      const catalog = JSON.parse(fs.readFileSync(new URL("../../catalog/agents.json", import.meta.url), "utf8"));
+      for (const entry of [...(catalog.agents || []), ...(catalog.coordinators || [])]) {
+        if (["low", "medium", "high"].includes(entry.modelReasoningEffort)) catalogEfforts.set(entry.name, entry.modelReasoningEffort);
+      }
+    } catch { /* fall back below */ }
+  }
+  return catalogEfforts.get(role);
+}
+export function workerEffort(role, sandbox) {
+  return catalogEffort(role) || (sandbox === "read-only" ? "low" : "medium");
+}
+
+// An npm codex.cmd shim only forwards to a node entry script. Running that script with node directly keeps quoted TOML
+// keys (plugins."pdf@openai-bundled".enabled=false) out of cmd.exe, which cannot carry a double quote safely.
+// A wrapper that only does `call "%~dp0..\\x\\codex.cmd" %*` is followed (up to three hops) to the npm shim.
+export function cmdShimNodeEntry(shimPath, readFile = (file) => fs.readFileSync(file, "utf8"), depth = 0) {
+  let text;
+  try { text = readFile(shimPath); } catch { return null; }
+  const match = /"%(?:~dp0|dp0)%\\?([^"%\r\n]+\.(?:c|m)?js)"/i.exec(text);
+  if (match) return path.win32.join(path.win32.dirname(shimPath), match[1]);
+  const next = /^\s*call\s+"%~dp0%?([^"%\r\n]+\.cmd)"\s+%\*\s*$/im.exec(text);
+  return next && depth < 3 ? cmdShimNodeEntry(path.win32.join(path.win32.dirname(shimPath), next[1]), readFile, depth + 1) : null;
+}
+let quotedKeyWarningShown = false;
+export function workerInvocation({ command, platform = process.platform, env = process.env, build, readFile, exists = fs.existsSync, warn = (line) => process.stderr.write(line) }) {
+  if (!(platform === "win32" && command.toLowerCase().endsWith(".cmd"))) return { invocation: { command, args: build(true) }, quotedKeys: true };
+  const entry = cmdShimNodeEntry(command, readFile);
+  if (entry && exists(entry)) return { invocation: { command: env.AGENTCHEF_TEAM_NODE || process.execPath, args: [entry, ...build(true)] }, quotedKeys: true };
+  if (!quotedKeyWarningShown) { quotedKeyWarningShown = true; warn("agentchef team-run: codex.cmd has no node entry to call directly, so worker plugins and quoted MCP names stay enabled (cmd.exe cannot carry quoted keys).\n"); }
+  return { invocation: cmdShimInvocation(command, build(false)), quotedKeys: false };
+}
+
 export function assertWorkerMcpBoundary(configTexts) {
   if (configTexts.some(text => /^\s*\[mcp_servers\.node_repl\]\s*$/m.test(text))) throw new Error('node_repl worker override must not enter global config templates.');
 }
 
-export function buildExecArgs({ worktree, sandbox, model = "gpt-6-luna", profile = "offline", schema, output, resumeThreadId, platform = process.platform, workerConfig = false, maxWorkers = 1 }) {
+export function buildExecArgs({ worktree, sandbox, model = "gpt-6-luna", profile = "offline", schema, output, resumeThreadId, platform = process.platform, workerConfig = false, maxWorkers = 1, role = null, userConfig = "", quotedKeys = true }) {
   const args = ["exec"];
   const diet = () => {
     if (!workerConfig) return;
+    // maxWorkers is the run's live cap (checked here); one worker never fans out.
     if (!Number.isInteger(maxWorkers) || maxWorkers < 1 || maxWorkers > 8) throw new Error('Invalid live worker cap.');
-    for (const override of workerMcpOverrides()) args.push('-c', override);
-    // Bound only this worker process to measured capacity; role templates stay unrestricted.
-    args.push('-c', 'agents.max_depth=1', '-c', `agents.max_threads=${maxWorkers}`);
+    const catalogOverrides = workerMcpOverrides();
+    for (const override of catalogOverrides) args.push('-c', override);
+    const parked = catalogOverrides.map((entry) => /^mcp_servers\.([^.]+)\./.exec(entry)?.[1]).filter(Boolean);
+    for (const override of workerUserConfigOverrides(userConfig, { alreadyParked: parked, quotedKeys })) args.push('-c', override);
+    // A worker runs with features.multi_agent=false; max_threads=1 keeps it from
+    // ever multiplying into N sub-threads if that feature is turned on.
+    args.push('-c', 'agents.max_depth=1', '-c', 'agents.max_threads=1');
+    args.push('-c', 'model_reasoning_summary=none', '-c', 'model_verbosity=low', '-c', `model_reasoning_effort=${workerEffort(role, sandbox)}`);
   };
   if (resumeThreadId) {
     // `resume` does not accept -C, -s, -p, or --full-auto. The worktree is
@@ -212,8 +297,7 @@ export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId
   const stderrPath = path.join(runDir, "stderr.log");
   const result = { exitCode: null, signal: null, threadId: null, usage: null, finalMessage: null, items: [], failure: null };
   const command = resolveCodexCommand(env, platform);
-  const args = buildExecArgs({ worktree, sandbox, model, profile, schema, output, resumeThreadId, platform, workerConfig: true, maxWorkers });
-  const invocation = platform === "win32" && command.toLowerCase().endsWith(".cmd") ? cmdShimInvocation(command, args) : { command, args };
+  const { invocation } = workerInvocation({ command, platform, env, build: (quotedKeys) => buildExecArgs({ worktree, sandbox, model, profile, schema, output, resumeThreadId, platform, workerConfig: true, maxWorkers, role, userConfig: readWorkerCodexConfig(env), quotedKeys }) });
   let childRef = null;
   const execution = new Promise((resolve, reject) => {
     let pendingLine = "";

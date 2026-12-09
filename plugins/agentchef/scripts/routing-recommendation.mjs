@@ -84,28 +84,57 @@ function identifier(value, label) {
   return text;
 }
 
+// A companion is a user-installed agent, skill, or MCP server outside the
+// AgentChef catalogs (for example a user's own Godot agent). It may carry one
+// namespace ("anthropic-skills:deep-research") and is used only when installed.
+const COMPANION = /^(?:[a-z0-9][a-z0-9_.-]{0,31}:)?[a-z0-9][a-z0-9_.-]{0,63}$/;
+export function isCompanionIdentifier(value) {
+  return typeof value === "string" && COMPANION.test(value);
+}
+function companion(value, label) {
+  if (!isCompanionIdentifier(value)) throw new Error(`${label} is not a companion identifier.`);
+  return value;
+}
+
 // The one line a routing match turns into: a fixed template filled only with
 // validated catalog identifiers, so neither prompt text nor free text from an
 // index can reach the model through it. Used by the board, chef --routing
 // --task, and the prompt-submit hook, so they cannot disagree.
+//
+// The Claude form is written as direct instructions ("Skill aracıyla X yükle",
+// "Agent: Y"): the advisory "load skill: X" form was followed for only about
+// 5-10% of hinted prompts. Companion agents lead the Claude agent list because
+// they are the user's own specialists for that domain.
 export function formatRoutingHint(entry, { version, cap, target = "codex" }) {
   if (!VERSION.test(String(version))) throw new Error("version must be MAJOR.MINOR.PATCH.");
   if (!Number.isInteger(cap) || cap < 1 || cap > 4) throw new Error("cap must be an integer from 1 to 4.");
   if (!["high", "medium", "low"].includes(entry.confidence)) throw new Error("confidence must be high, medium, or low.");
+  if (!["codex", "claude"].includes(target)) throw new Error("target must be codex or claude.");
+  const claude = target === "claude";
+  const companions = entry.companions || {};
+  const companionSkills = (companions.skills || []).map((name) => companion(name, "companion skill"));
+  const companionAgents = (companions.agents || []).map((name) => companion(name, "companion agent"));
+  const companionMcp = (companions.mcp || []).map((name) => companion(name, "companion MCP server"));
   const parts = [`AgentChef route ${version}: ${identifier(entry.id, "profile id")} (${entry.confidence})`];
-  if (entry.autoSkill) {
-    const mode = entry.autoSkillMode === "suggest" ? "suggest skill" : "load skill";
-    parts.push(`${mode}: ${identifier(entry.autoSkill, "skill")}`);
+  const primarySkill = entry.autoSkill ? identifier(entry.autoSkill, "skill") : companionSkills[0] || null;
+  const suggestOnly = Boolean(entry.autoSkill) && entry.autoSkillMode === "suggest";
+  if (primarySkill) {
+    if (suggestOnly) parts.push(`suggest skill: ${primarySkill}`);
+    else parts.push(claude ? `Skill aracıyla ${primarySkill} yükle` : `load skill: ${primarySkill}`);
   }
+  const extraSkills = companionSkills.filter((name) => name !== primarySkill).slice(0, 2);
+  if (extraSkills.length) parts.push(`also: ${extraSkills.join(", ")}`);
   if (entry.verifier) {
     parts.push(`verifier: ${identifier(entry.verifier, "verifier")} (${entry.autoVerify === true ? "required" : "suggested"})`);
   }
-  if (!["codex", "claude"].includes(target)) throw new Error("target must be codex or claude.");
-  const agents = (entry.agents || []).slice(0, cap).map((agent) => {
+  const pluginAgents = (entry.agents || []).map((agent) => {
     const name = identifier(agent, "agent");
-    return target === "claude" ? `agentchef:${name.replace(/_/g, "-")}` : name;
+    return claude ? `agentchef:${name.replace(/_/g, "-")}` : name;
   });
-  if (agents.length) parts.push(`agents: ${agents.join(", ")}`);
+  // Codex has no copy of a user's Claude agents, so companions stay Claude-only.
+  const agents = [...(claude ? companionAgents : []), ...pluginAgents].slice(0, cap);
+  if (agents.length) parts.push(claude ? `Agent: ${agents.join(", ")}` : `agents: ${agents.join(", ")}`);
+  if (companionMcp.length) parts.push(`MCP: ${companionMcp.slice(0, 3).join(", ")}`);
   parts.push(`auto-spawn cap: ${cap}`);
   const line = parts.join(" | ");
   if (line.length > ROUTING_HINT_MAX_LENGTH || /[\u0000-\u001f\u007f]/.test(line)) throw new Error("hint line out of bounds.");

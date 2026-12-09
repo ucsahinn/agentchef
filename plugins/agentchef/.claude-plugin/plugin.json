@@ -1,6 +1,6 @@
 {
   "name": "agentchef",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "description": "Security-first AgentChef workflows for setup maintenance, planning, review, reconstruction, and verification.",
   "author": {
     "name": "AgentChef",
@@ -88,7 +88,9 @@
             "type": "command",
             "command": "node",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/routing-hint.mjs"
+              "${CLAUDE_PLUGIN_ROOT}/scripts/routing-hint.mjs",
+              "--target",
+              "claude"
             ],
             "timeout": 10
           }

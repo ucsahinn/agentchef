@@ -1,5 +1,20 @@
 # Sürüm Notları
 
+## v1.11.1 - 2026-12-09
+
+AgentChef 1.11.1 doğru skill, ajan ve MCP'nin kendiliğinden gelmesini sağlar;
+her zaman yüklenen ve takım koşusu token'larını hiçbir yetenek kaybetmeden azaltır.
+
+### Değişenler
+
+- Spawn guard yönlendirmesi kurulu eklentide çalışır; Godot, video, YouTube,
+  tersine mühendislik, Beyin ve araştırma istemleri ilgili skill ve ajanlara
+  gider; Claude ipucu doğrudan talimattır, Codex kendi biçimini alır.
+- Çalışma sözleşmesi kısaldı; taşınan ayrıntı skill referanslarında, hiçbir
+  kuralın düşmediğini bir test kanıtlar.
+- Takım koşusu işçileri daha yalın başlar, hata durumunda kullanımı korur,
+  bir erken düzeltme turu alır ve sınırlı handoff döndürür.
+
 ## v1.11.0 - 2026-12-09
 
 AgentChef 1.11.0 doğrulamayı değişikliğin boyutuna göre ölçekler ve mevcut 1.10.0
