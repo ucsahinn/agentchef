@@ -171,7 +171,7 @@ test("the Claude plugin manifest mirrors the Codex manifest version and lists ev
   assert.equal(manifest.skills, "./skills/");
   // Three inline hooks in exec form, each running the plugin's own script: the
   // Agent spawn guard, the SessionEnd hygiene sweep, and the routing hint.
-  assert.deepEqual(Object.keys(manifest.hooks), ["PreToolUse", "SessionEnd", "UserPromptSubmit"]);
+  assert.deepEqual(Object.keys(manifest.hooks), ["PreToolUse", "SessionEnd", "UserPromptSubmit", "SessionStart", "Stop"]);
   const [hint] = manifest.hooks.UserPromptSubmit;
   assert.equal(hint.matcher, undefined, "the prompt-submit event has no matcher");
   assert.deepEqual(hint.hooks.map((entry) => [entry.command, entry.args, entry.timeout]), [["node", ["${CLAUDE_PLUGIN_ROOT}/scripts/routing-hint.mjs", "--target", "claude"], 10]]);

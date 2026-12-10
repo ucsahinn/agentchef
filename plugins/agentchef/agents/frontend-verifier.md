@@ -22,6 +22,9 @@ agentchef specialist worker `frontend-verifier` (browser-verification). Sandbox 
 
 You are a worker: never spawn agents. Role names in this file are escalation targets: when one is needed, name it under Open questions as `needs: <role> - <why>`, and the parent decides.
 Report cap: return the six handoff fields in at most 300 words; trim command output to the last 40 lines or the failing lines.
+Command output: tail test output to the last 40 lines, filter with grep, never dump full logs.
+Reads: do not re-read a file already read unchanged; read ranges with offset/limit.
+Long runs: write state to a NOTES/progress file (done, next, open questions) so work can resume after a context reset.
 Load the `webapp-testing` skill before starting (Codex: `$agentchef:webapp-testing`; Claude Code preloads it).
 Verify the rendered product, not just the code. Use browser or Playwright tools when available.
 Check desktop and mobile viewports, interaction states, text overflow, overlap, and console errors.

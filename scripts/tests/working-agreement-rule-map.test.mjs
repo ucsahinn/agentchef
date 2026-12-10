@@ -17,6 +17,7 @@ const tokens = workingAgreementSharedTokens(root);
 const references = {
   "agent-brief/references/board-rules.md": { text: read("plugins/agentchef/skills/agent-brief/references/board-rules.md"), pointer: "`agent-brief` skill" },
   "adaptive-agent-routing/references/context-surface-placement.md": { text: read("plugins/agentchef/skills/adaptive-agent-routing/references/context-surface-placement.md"), pointer: "references/context-surface-placement.md" },
+  "adaptive-agent-routing/references/implementation-standards.md": { text: read("plugins/agentchef/skills/adaptive-agent-routing/references/implementation-standards.md"), pointer: "references/implementation-standards.md" },
   "context-budget-planner/references/context-strategy.md": { text: read("plugins/agentchef/skills/context-budget-planner/references/context-strategy.md"), pointer: "`context-budget-planner`" }
 };
 const rulesOf = (text) => text.split("\n").filter((entry) => /^(?:- |\d+\. )/.test(entry)).map((entry) => entry.replace(/^(?:- |\d+\. )/, ""));
@@ -48,6 +49,20 @@ const merged = new Map([
   ["Use `rg` or `rg --files` first", ["Use `rg` or `rg --files` first"]],
   ["If an obvious route is skipped", ["If an obvious route is skipped, state the concrete reason once"]],
   ["If agents may edit", ["If agents may edit, give them non-overlapping files"]],
+  // 1.13.0 compaction: reworded rules keep their load-bearing clauses as anchors.
+  ["Ask before irreversible data", ["Approval gates:", "billing or permission changes", "do none of these unless explicitly requested"]],
+  ["Keep approval rules general-purpose", ["Never auto-allow publishing, credential extraction, or destructive file operations in approval rules"]],
+  ["Agent role selection is automatic", ["Role selection is automatic when delegation is useful", "keep the session's own model and profile", "do not pass a model override when spawning them", "except a stronger model for one security or release review the user asks for"]],
+  ["Size the workers per task", ["Size workers to the task and the live capacity recommendation", "`beyin kapasite`", "never above 8", "a coordinator is not counted", "never replace your own `~/.claude/agents/` definitions"]],
+  ["\"Takım koşusu\" (team run) means `beyin takim` through", ["`beyin takim` through the `team-conductor` skill", "not the Workflow tool", "Use the Workflow tool only when a team run cannot run", "say which reason applies first"]],
+  ["When a request matches a routing profile", ["When a request matches a routing profile", "load the profile's auto-skill first", "explicit-only, suggest it instead", "run that verifier before reporting done"]],
+  ["Start at most", ["Start at most", "agents per task without the user naming them", "the live capacity limit still applies", "The routing-hint line is advice"]],
+  ["Keep write-heavy implementation", ["Keep write-heavy implementation in the main thread", "give them non-overlapping files", "reruns every Done-when check"]],
+  ["Use one compact initial line", ["Use one compact initial line, `Routing plan:`"]],
+  ["Use one compact final table", ["Use one compact final table or line, `Routing result:`"]],
+  ["Do not emit separate lifecycle messages", ["No per-agent, skill, or MCP lifecycle messages unless the user asks for verbose routing telemetry"]],
+  ["Use high autonomy for reversible local reads", ["Use high autonomy for reversible local reads, edits, lint, tests, builds, browser evidence, skills, and bounded read-heavy tools"]],
+  ["Treat repository-controlled package scripts", ["Treat repository package scripts as code execution: inspect the exact script and honor command-policy prompts even when the task authorizes local verification"]],
   // ADR 009 replaced "reasoning effort stays inherited" with per-role effort.
   ["Specialist and coordinator roles run on the catalog worker model", ["Specialist and coordinator roles run on the catalog worker model", "each role pins its own reasoning effort by risk"]]
 ]);

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { lintContextSizes } from "./lib/context-size-lint.mjs";
 
 const root = path.resolve(process.cwd());
 const failures = [];
@@ -19,6 +20,8 @@ function exists(rel) {
   return fs.existsSync(path.join(root, rel));
 }
 
+for (const finding of lintContextSizes(root)) fail(finding);
+
 function readTomlString(block, key) {
   const match = block.match(new RegExp(`^${key}\\s*=\\s*"([^"]*)"\\s*$`, "m"));
   return match ? match[1] : null;
@@ -29,20 +32,20 @@ for (const rel of [
   "scripts/validate-token-surfaces.mjs",
   "templates/codex/profiles/token-safe.config.toml"
 ]) {
-  if (!exists(rel)) fail(`Missing token optimization surface: ${rel}`);
+  if (!exists(rel)) fail(`Missing token optimization surface: ${rel}; fix: restore the file from git or recreate it.`);
 }
 
 if (exists("package.json")) {
   const packageJson = JSON.parse(read("package.json"));
   const scripts = packageJson.scripts || {};
   if (scripts["token:audit"] !== "node scripts/analyze-token-surfaces.mjs") {
-    fail("package.json must expose token:audit as node scripts/analyze-token-surfaces.mjs.");
+    fail("package.json must expose token:audit as node scripts/analyze-token-surfaces.mjs. fix: set scripts[\"token:audit\"] in package.json to that exact command.");
   }
   if (scripts["token:audit:json"] !== "node scripts/analyze-token-surfaces.mjs --json") {
-    fail("package.json must expose token:audit:json as node scripts/analyze-token-surfaces.mjs --json.");
+    fail("package.json must expose token:audit:json as node scripts/analyze-token-surfaces.mjs --json. fix: set scripts[\"token:audit:json\"] in package.json to that exact command.");
   }
   if (scripts["validate:tokens"] !== "node scripts/validate-token-surfaces.mjs") {
-    fail("package.json must expose validate:tokens as node scripts/validate-token-surfaces.mjs.");
+    fail("package.json must expose validate:tokens as node scripts/validate-token-surfaces.mjs. fix: set scripts[\"validate:tokens\"] in package.json to that exact command.");
   }
   if (!String(scripts.check || "").includes("node scripts/validate-token-surfaces.mjs")) {
     fail("package.json check script must include node scripts/validate-token-surfaces.mjs.");
@@ -55,7 +58,7 @@ if (exists(".github/workflows/validate.yml")) {
     "node --check scripts/analyze-token-surfaces.mjs",
     "node --check scripts/validate-token-surfaces.mjs"
   ]) {
-    if (!workflow.includes(required)) fail(`validate workflow must include ${required}.`);
+    if (!workflow.includes(required)) fail(`validate workflow must include ${required}; fix: add that step to .github/workflows/validate.yml.`);
   }
 }
 
@@ -68,7 +71,7 @@ if (exists("templates/codex/profiles/token-safe.config.toml")) {
     "model_auto_compact_token_limit = 64000",
     "tool_output_token_limit = 6000"
   ]) {
-    if (!profile.includes(required)) fail(`token-safe profile must include ${required}`);
+    if (!profile.includes(required)) fail(`token-safe profile must include ${required}; fix: add that line to templates/codex/profiles/token-safe.config.toml.`);
   }
   for (const forbidden of [
     /approval_policy\s*=\s*"never"/,
@@ -91,7 +94,7 @@ if (exists("templates/codex/AGENTS.md")) {
     "Do not disable agents, skills, MCPs, memory, hooks, or apps",
     "Close completed agent threads"
   ]) {
-    if (!agents.includes(required)) fail(`templates/codex/AGENTS.md missing token guidance: ${required}`);
+    if (!agents.includes(required)) fail(`templates/codex/AGENTS.md missing token guidance: ${required}; fix: edit templates/shared/working-agreement.md, then run npm run render:targets.`);
   }
 }
 
@@ -107,13 +110,13 @@ for (const rel of [
   "docs/verification.tr.md"
 ]) {
   if (exists(rel) && !read(rel).includes("npm run token:audit")) {
-    fail(`${rel} must document npm run token:audit.`);
+    fail(`${rel} must document npm run token:audit; fix: add the command to that doc and its twin.`);
   }
 }
 
 for (const rel of ["docs/verification.md", "docs/verification.tr.md"]) {
   if (exists(rel) && !read(rel).includes("scripts/validate-token-surfaces.mjs")) {
-    fail(`${rel} must document scripts/validate-token-surfaces.mjs.`);
+    fail(`${rel} must document scripts/validate-token-surfaces.mjs; fix: add the path to that doc and its twin.`);
   }
 }
 
@@ -128,7 +131,7 @@ for (const rel of [
   "docs/upgrade.tr.md"
 ]) {
   if (exists(rel) && !read(rel).includes("token-safe.config.toml")) {
-    fail(`${rel} must document token-safe.config.toml.`);
+    fail(`${rel} must document token-safe.config.toml; fix: add a mention to that doc and its twin.`);
   }
 }
 
@@ -142,7 +145,7 @@ for (const rel of ["docs/how-to.md", "docs/how-to.tr.md", "docs/install.md", "do
 for (const rel of ["docs/install.md", "docs/install.tr.md"]) {
   const text = exists(rel) ? read(rel) : "";
   if (!text.includes("npm run chef -- --backups --backup <id> --restore --apply")) {
-    fail(`${rel} must document backup restore through the Chef CLI.`);
+    fail(`${rel} must document backup restore through the Chef CLI; fix: add npm run chef -- --backups --backup <id> --restore --apply.`);
   }
 }
 

@@ -51,7 +51,7 @@ description = "Read-only strategist for where instructions belong: prompts, AGEN
 config_file = "agents/context_architect.toml"
 
 [agents.prompt_architect]
-description = "Read-only prompt and instruction designer for task briefs, mode contracts, and reusable agent workflows. Use proactively when a request is vague or multi-step and needs a plan before a brief; not for implementation."
+description = "Read-only prompt and instruction designer for task briefs and agent workflows (the `prompt-architect` skill holds the templates). Use proactively when a request is vague or multi-step and needs a plan before a brief; not for implementation."
 config_file = "agents/prompt_architect.toml"
 
 [agents.mcp_integrator]

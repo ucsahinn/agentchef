@@ -266,6 +266,46 @@ agent türünü başlatabilir. 1.3.3 ile plugin bu açığı
 1.3.2 ve öncesinde böyle bir hook yoktur: koordinatör subagent olarak
 çalışırken worker listesi yalnızca yönlendirme niteliğindedir.
 
+### Doğrulayıcı kapısı, brief kontrolü, skor kartı ve spec şablonları
+
+- **Doğrulayıcı kapısı (Claude Code).** Bir `Stop` hook'u
+  (`plugins/agentchef/scripts/verifier-gate.mjs`), ana iş parçacığının
+  transkriptinde bir düzenleme aracı çağrısı (`Edit`, `Write`, `MultiEdit`,
+  `NotebookEdit`), routing indeksinin yüksek güvenle bir `autoVerify` profiline
+  eşlediği bir kullanıcı istemi ve son düzenlemeden sonra o profilin
+  doğrulayıcısına (`agentchef:<verifier>`) yapılmış hiçbir `Agent` çağrısı
+  yoksa tek bir gerekçeyle 2 koduyla çıkar. Tek kanıt sinyali bu çağrıdır.
+  Yalnızca bir kez engeller (`stop_hook_active` döngüyü bitirir), her ayrıştırma
+  ya da okuma hatasında açık kalır (fail-open) ve `AGENTCHEF_VERIFIER_GATE=off`
+  onu kapatır.
+- **Niyet dizini (Claude Code).** Bir `SessionStart` hook'u
+  (`plugins/agentchef/scripts/intent-index.mjs`) eklentinin
+  `routing-index.json` dosyasından üretilen tek bir kompakt `niyet -> araç`
+  listesini (en fazla 30 satır ve 2 KB, yalnızca katalog tanımlayıcıları)
+  yazar. Tek yerel dosya okur, hata durumunda sessiz geçer ve
+  `AGENTCHEF_INTENT_INDEX=off` onu kapatır.
+- **Repo haritası (prototip).** `node scripts/repo-map.mjs [dizin] --budget <token>`
+  sıralı bir dosya ve sembol özeti yazar (js, ts, mjs, py, ps1, gd için regex),
+  yaklaşık 4 karakter/token ile bütçeye göre keser. Salt okunurdur ve
+  `code_mapper` rolü içindir; prototiptir, hiçbir hook'a bağlı değildir.
+- **Skill eşliği.** Skill'ler hedef başına üretilmez: iki eklenti manifesti de
+  aynı `./skills/` dizinini gösterir ve
+  `scripts/tests/skill-emitter-parity.test.mjs` iki manifestin uyumunu ve her
+  paketli skill'in `catalog/skills.json` içinde listelendiğini kanıtlar.
+- **Brief kontrolü.** Spawn guard, bir `agentchef:<rol>` için yazılmış brief'te
+  `Done when` ya da `Bitti kriteri` satırı yoksa uyarı yazar (spawn yine de
+  sürer).
+- **Skor kartı.** `npm run eval:scorecard`, canlı skill, agent ve routing
+  profili skorunu (açıklama uzunluğu ve tetik kelimeleri, her agent'ta model,
+  effort ve maxTurns, çözülen profil referansları) işlenmiş
+  `evals/scorecard.json` ile karşılaştırır; `npm run check` sapmada başarısız
+  olur. İncelenmiş bir değişiklikten sonra
+  `node scripts/eval-scorecard.mjs --update` ile yenile.
+- **Spec şablonları.** `templates/specs/` altında `constitution.md`, `spec.md`,
+  `plan.md` ve `story.md` (kabul ölçütleri, görevler, geliştirici notları,
+  Done when) bulunur; proje kurallarından tek bir uygulanabilir hikâyeye uzanan
+  bir spec zinciri sağlar.
+
 ## Model Katmanları
 
 AgentChef işi iki model katmanına böler. Bu, 1.3.2 ile geçerlidir;

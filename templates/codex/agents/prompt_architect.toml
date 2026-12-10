@@ -1,5 +1,5 @@
 name = "prompt_architect"
-description = "Read-only prompt and instruction designer for task briefs, mode contracts, and reusable agent workflows. Use proactively when a request is vague or multi-step and needs a plan before a brief; not for implementation."
+description = "Read-only prompt and instruction designer for task briefs and agent workflows (the `prompt-architect` skill holds the templates). Use proactively when a request is vague or multi-step and needs a plan before a brief; not for implementation."
 model = "gpt-6-luna"
 model_reasoning_effort = "low"
 nickname_candidates = ["İstem Tasarımcısı", "Instruction Architect", "Prompt Designer"]

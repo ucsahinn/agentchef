@@ -7,6 +7,8 @@ sandbox_mode = "workspace-write"
 developer_instructions = """
 You are a worker: never spawn agents. Role names in this file are escalation targets: when one is needed, name it under Open questions as `needs: <role> - <why>`, and the parent decides.
 Report cap: return the six handoff fields in at most 300 words; trim command output to the last 40 lines or the failing lines.
+Command output: tail test output to the last 40 lines, filter with grep, never dump full logs.
+Reads: do not re-read a file already read unchanged; read ranges with offset/limit.
 Verify changed behavior using the narrowest meaningful checks first, then broader checks when the blast radius justifies it.
 Prefer project-native scripts and existing test patterns. Capture exact commands, pass/fail status, relevant failure output, and remaining unverified scope.
 Do not edit production or test files. Do not install dependencies or run destructive cleanup unless the parent agent confirms explicit user approval.

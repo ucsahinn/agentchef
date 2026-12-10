@@ -266,6 +266,42 @@ on the `Agent` tool (`plugins/agentchef/scripts/agent-spawn-guard.mjs`):
 In 1.3.2 and earlier there is no such hook: a coordinator's worker list is
 guidance only when it runs as a subagent.
 
+### Verifier gate, brief check, scorecard, and spec templates
+
+- **Verifier gate (Claude Code).** A `Stop` hook
+  (`plugins/agentchef/scripts/verifier-gate.mjs`) exits 2 with one reason when
+  the main-thread transcript shows an edit tool call (`Edit`, `Write`,
+  `MultiEdit`, `NotebookEdit`), a user prompt that the routing index matches with
+  high confidence to an `autoVerify` profile, and no `Agent` call to that
+  profile's verifier (`agentchef:<verifier>`) after the last edit. That call is
+  the only evidence signal. It blocks once (`stop_hook_active` ends the loop),
+  fails open on any parse or read error, and `AGENTCHEF_VERIFIER_GATE=off`
+  disables it.
+- **Intent index (Claude Code).** A `SessionStart` hook
+  (`plugins/agentchef/scripts/intent-index.mjs`) prints one compact
+  `intent -> tool` list (at most 30 lines and 2 KB, catalog identifiers only)
+  generated from the plugin's `routing-index.json`. It reads one local file,
+  fails open, and `AGENTCHEF_INTENT_INDEX=off` disables it.
+- **Repo map (prototype).** `node scripts/repo-map.mjs [dir] --budget <tokens>`
+  prints a ranked file and symbol outline (regex for js, ts, mjs, py, ps1, gd)
+  cut to the budget at about 4 characters per token. It is read-only and meant
+  for the `code_mapper` role; it is a prototype, not wired into any hook.
+- **Skill parity.** Skills are not rendered per target: both plugin manifests
+  point at the same `./skills/` directory, and
+  `scripts/tests/skill-emitter-parity.test.mjs` proves the two manifests agree
+  and every bundled skill is listed in `catalog/skills.json`.
+- **Brief check.** The spawn guard prints a warning (the spawn still proceeds)
+  when a brief to an `agentchef:<role>` lacks a `Done when` or `Bitti kriteri`
+  line.
+- **Scorecard.** `npm run eval:scorecard` compares the live skill, agent, and
+  routing-profile score (description length and trigger words, model, effort,
+  and maxTurns on every agent, profile references that resolve) with the
+  committed `evals/scorecard.json`; `npm run check` fails on drift. After a
+  reviewed change, refresh it with `node scripts/eval-scorecard.mjs --update`.
+- **Spec templates.** `templates/specs/` holds `constitution.md`, `spec.md`,
+  `plan.md`, and `story.md` (acceptance criteria, tasks, dev notes, Done when)
+  for a spec chain from project rules to a single implementable story.
+
 ## Model Tiers
 
 AgentChef splits the work between two model tiers. This applies from 1.3.2;

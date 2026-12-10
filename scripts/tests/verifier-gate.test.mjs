@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { briefWarning } from "../../plugins/agentchef/scripts/agent-spawn-guard.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const script = path.join(root, "plugins", "agentchef", "scripts", "verifier-gate.mjs");
+
+const user = (text) => ({ type: "user", message: { role: "user", content: text } });
+const tool = (name, input) => ({ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", name, input }] } });
+const edit = () => tool("Edit", { file_path: "src/app.css" });
+const verifier = (type) => tool("Agent", { subagent_type: type, prompt: "Done when: x" });
+
+function run(records, extra = {}, env = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "verifier-gate-"));
+  try {
+    const transcript = path.join(dir, "t.jsonl");
+    fs.writeFileSync(transcript, records.map((record) => JSON.stringify(record)).join("\n"));
+    return spawnSync(process.execPath, [script], {
+      input: JSON.stringify({ hook_event_name: "Stop", transcript_path: transcript, ...extra }),
+      encoding: "utf8",
+      env: { ...process.env, ...env }
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const frontendPrompt = user("Polish the frontend ui responsive layout and fix the browser screenshot overflow");
+
+test("edited files + autoVerify profile + no verifier -> exit 2 with a reason", () => {
+  const result = run([frontendPrompt, edit()]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /agentchef:frontend-verifier/);
+});
+
+test("a verifier Agent call after the last edit -> exit 0", () => {
+  for (const type of ["agentchef:frontend-verifier", "plugin:agentchef:frontend-verifier"]) {
+    assert.equal(run([frontendPrompt, edit(), verifier(type)]).status, 0);
+  }
+});
+
+test("a verifier call before the last edit does not count", () => {
+  assert.equal(run([frontendPrompt, verifier("agentchef:frontend-verifier"), edit()]).status, 2);
+});
+
+test("stop_hook_active -> exit 0 (no loop)", () => {
+  assert.equal(run([frontendPrompt, edit()], { stop_hook_active: true }).status, 0);
+});
+
+test("no edit, a non-autoVerify prompt, or sidechain edits -> exit 0", () => {
+  assert.equal(run([frontendPrompt]).status, 0);
+  assert.equal(run([user("Fix the failing test and find the root cause of this bug"), edit()]).status, 0);
+  assert.equal(run([frontendPrompt, { ...edit(), isSidechain: true }]).status, 0);
+});
+
+test("fails open on garbage input, a missing transcript, and the off switch", () => {
+  const garbage = spawnSync(process.execPath, [script], { input: "not json", encoding: "utf8" });
+  assert.equal(garbage.status, 0);
+  const missing = spawnSync(process.execPath, [script], { input: JSON.stringify({ transcript_path: path.join(os.tmpdir(), "no-such-transcript.jsonl") }), encoding: "utf8" });
+  assert.equal(missing.status, 0);
+  assert.equal(run([frontendPrompt, edit()], {}, { AGENTCHEF_VERIFIER_GATE: "off" }).status, 0);
+});
+
+test("spawn guard warns when a brief to an AgentChef role lacks a Done when line", () => {
+  const input = (prompt, type = "agentchef:test-verifier") => ({ tool_name: "Agent", tool_input: { subagent_type: type, prompt } });
+  assert.match(briefWarning(input("Goal: x\nEvidence: y")), /no "Done when" line/);
+  assert.equal(briefWarning(input("Goal: x\nDone when: `npm test` -> exit 0")), null);
+  assert.equal(briefWarning(input("5. **Done when** (Bitti kriteri): e")), null);
+  assert.equal(briefWarning(input("Goal: x", "general-purpose")), null);
+  assert.equal(briefWarning({ tool_name: "Bash" }), null);
+});
+
+test("the Stop hook is registered in the Claude manifest", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "plugins", "agentchef", ".claude-plugin", "plugin.json"), "utf8"));
+  assert.deepEqual(manifest.hooks.Stop[0].hooks[0].args, ["${CLAUDE_PLUGIN_ROOT}/scripts/verifier-gate.mjs"]);
+});

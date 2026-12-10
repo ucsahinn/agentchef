@@ -19,6 +19,7 @@ field by field.
   reporting done.
 - If the request is vague or has many steps, first make a plan with
   `prompt-architect` in its plan-only mode, then write the brief from that plan.
+  The `prompt-architect` skill holds templates; the same-named agent designs.
 - If the user asked for a board task, record its write scope there
   (`create --write-repo --write-paths`) before work starts. Without a board
   task, list the write scope in the brief only. Never create a board task the
@@ -71,6 +72,12 @@ Rules for a worker brief:
   `--snapshot`; `brief-check --worktree <dir>` and `plan` check this.
 - Split a task that would run past about 15 minutes into smaller briefs with
   disjoint write scopes.
+- One goal and one Done-when per brief. Split large work into resumable phases,
+  each its own brief, so a stopped worker can restart from the last finished phase.
+- Tell a long-running worker to write state to a NOTES/progress file.
+- Delegate only read-only exploration or independent parallel work; write loops
+  stay in the main thread.
+- Waiting and context limits: [references/orchestration-hygiene.md](references/orchestration-hygiene.md).
 - State four stop conditions: the Done-when commands pass; the budget is spent;
   the next step is outside scope or sandbox; the same step failed 3 times in a
   row. The worker returns partial or blocked and says what is left, never asks

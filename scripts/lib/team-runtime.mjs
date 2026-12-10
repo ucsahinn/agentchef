@@ -148,14 +148,14 @@ export function composeWorkerPrompt({roleInstructions="",runId,taskId,role,brief
   if(!parsed.ok) fail(`Brief missing fields: ${parsed.missing.join(", ")}.`);
   // Fixed blocks first (team rules and return contract, then the role), the run- and task-specific blocks last, so
   // workers of the same run and role share one cacheable prompt prefix.
-  return [teamRules(language, platform),RETURN_CONTRACT,roleInstructions.trim(),`# Team run ${runId} - ${taskId} (${role})`,`## Brief\n${formatBrief(parsed.fields)}`].filter(Boolean).join("\n\n");
+  return [teamRules(language, platform),RETURN_CONTRACT,roleInstructions.trim(),`# Team run ${runId} - ${taskId} (${role})`,`## Brief\n${formatBrief(parsed.fields)}${typeof brief==="string"&&exactChange(brief)?`\n\n### Exact change\n${exactChange(brief)}`:""}`].filter(Boolean).join("\n\n");
 }
-export function composeVerifierPrompt({runId,brief,checks=[],hostResults=[],language,platform=process.platform}) { const host=hostResults.length?["## Host integration results","These checks already ran on the host against this exact integration commit. The read-only sandbox cannot create temp directories, so do not re-run test suites that need to write files; base the verdict on these results and on reading the diff. Use partial or fail only for a failing host check or a defect you can point to in the code.",...hostResults.map((r)=>`- ${Number(r.status)===0?"PASS":`FAIL (exit ${r.status})`} ${r.command}${r.tail?`\n  ${String(r.tail).replace(/\x1b\[[0-9;]*[A-Za-z]/g,"").replace(/[\x00-\x08\x0b-\x1f\x7f]/g,"").replace(/\s+/g," ").slice(-300)}`:""}`)].join("\n"):""; const list=checks.length?checks.map((check)=>`- ${check}`).join("\n"):"- No commands were specified. Compare the integration diff with the worker briefs and inspect relevant files."; return [`# Team run ${runId} verification`,`## Brief\n${formatBrief(typeof brief==="string"?parseBrief(brief).fields:brief)}`,"Verify independently in read-only mode. Reading files and running read-only commands such as git, rg, and node is allowed. Do not edit files.","Verdict must be pass, warn, partial, blocked, or fail. Use warn only when checks are inconclusive but safe to proceed with explicit limitations.",teamRules(language, platform).replace("## Team rules", "## Verifier rules"),`Checks:\n${list}`,host].filter(Boolean).join("\n\n"); }
+export function composeVerifierPrompt({runId,brief,checks=[],hostResults=[],language,platform=process.platform}) { const host=hostResults.length?["## Host integration results","These checks already ran on the host against this exact integration commit. The read-only sandbox cannot create temp directories, so do not re-run test suites that need to write files; base the verdict on these results and on reading the diff. Use partial or fail only for a failing host check or a defect you can point to in the code.",...hostResults.map((r)=>`- ${Number(r.status)===0?"PASS":`FAIL (exit ${r.status})`} ${r.command}${r.tail?`\n  ${String(r.tail).replace(/\x1b\[[0-9;]*[A-Za-z]/g,"").replace(/[\x00-\x08\x0b-\x1f\x7f]/g,"").replace(/\s+/g," ").slice(-300)}`:""}`)].join("\n"):""; const list=checks.length?checks.map((check)=>`- ${check}`).join("\n"):"- No commands were specified. Compare the integration diff with the worker briefs and inspect relevant files."; return [`# Team run ${runId} verification`,`## Brief\n${formatBrief(typeof brief==="string"?parseBrief(brief).fields:brief)}`,"Verify independently in read-only mode. Reading files and running read-only commands such as git, rg, and node is allowed. Do not edit files.","Verdict must be pass, warn, partial, blocked, or fail. Use warn only when checks are inconclusive but safe to proceed with explicit limitations.","Two-verdict review: also return specVerdict (pass or fail: does the integration meet the brief) and qualityFindings [{severity: critical|major|minor, text}]. Only a failed spec or a critical/major finding fails the review; minor findings go to a ledger.",teamRules(language, platform).replace("## Team rules", "## Verifier rules"),`Checks:\n${list}`,host].filter(Boolean).join("\n\n"); }
 export function parseWorkerHandoff(value) {
   let data=value;
   if(typeof value==="string") { const fenced=value.match(/```(?:json)?\s*([\s\S]*?)```/i); try { data=JSON.parse(fenced?.[1]??value); } catch { const p=parseHandoff(value); const cleanText=(input)=>String(input).replace(/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)?|[@-_])/g,"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"").split("\n").map((line)=>/^(?:\s*(?:\[Hafiza|<system-reminder|<\/system)|\s*(?:baslat\s|birlestir\s|onayla\s+TASK-))/i.test(line)?`> ${line}`:line).join("\n").slice(0,4000); const fields=Object.fromEntries(Object.entries(p.fields).map(([key,text])=>[key,cleanText(text)])); for(const text of Object.values(fields)) assertTeamTextSafe(text); return {ok:p.ok,fields,missing:p.missing}; } }
   const keys=["outcome","evidence","changedScope","risks","openQuestions","needs","nextVerification","verdict","mutationCheck"];
-  const valid=data&&Object.keys(data).length===keys.length&&keys.every(k=>Object.hasOwn(data,k))&&["pass","partial","blocked","warn","fail"].includes(data.verdict)&&["evidence","changedScope","risks","openQuestions","needs"].every(k=>Array.isArray(data[k]))&&data.needs.every(n=>n&&Object.keys(n).length===2&&n.role&&n.why)&&data.mutationCheck&&Object.keys(data.mutationCheck).length===2&&Array.isArray(data.mutationCheck.claimedPaths)&&Array.isArray(data.mutationCheck.outsideScope);
+  const valid=data&&typeof data==='object'&&Object.keys(data).length===keys.length+REVIEW_KEYS.filter(k=>Object.hasOwn(data,k)).length&&keys.every(k=>Object.hasOwn(data,k))&&reviewFieldsValid(data)&&["pass","partial","blocked","warn","fail"].includes(data.verdict)&&["evidence","changedScope","risks","openQuestions","needs"].every(k=>Array.isArray(data[k]))&&data.needs.every(n=>n&&Object.keys(n).length===2&&n.role&&n.why)&&data.mutationCheck&&Object.keys(data.mutationCheck).length===2&&Array.isArray(data.mutationCheck.claimedPaths)&&Array.isArray(data.mutationCheck.outsideScope);
   if(!valid) fail("Worker handoff does not match the strict handoff schema.");
   const clean = (input, limit) => {
     let text = String(input).replace(/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\)?|[@-_])/g, "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
@@ -168,6 +168,7 @@ export function parseWorkerHandoff(value) {
     return { role: clean(item.role, size), why: clean(item.why, size) };
   });
   const sanitized = { ...data,
+    ...(Object.hasOwn(data,"qualityFindings") ? { qualityFindings: data.qualityFindings.slice(0, L.items).map((f) => ({ severity: f.severity, text: clean(f.text, L.entry) })) } : {}),
     outcome: clean(data.outcome, L.outcome), nextVerification: clean(data.nextVerification, L.nextVerification),
     evidence: cleanArray(data.evidence, L.evidence), changedScope: cleanArray(data.changedScope), risks: cleanArray(data.risks), openQuestions: cleanArray(data.openQuestions), needs: cleanArray(data.needs),
     // Paths are what integration checks, so they keep their own, larger bound.
@@ -189,7 +190,7 @@ export function parseWorkerHandoff(value) {
     if (cut) list.push(key === "needs" ? { role: "conductor", why: markerText(cut) } : markerText(cut));
   }
   if (size() > L.total) sanitized.outcome = sanitized.outcome.slice(0, Math.max(200, sanitized.outcome.length - (size() - L.total)));
-  for(const v of [sanitized.outcome,sanitized.nextVerification,...sanitized.evidence,...sanitized.changedScope,...sanitized.risks,...sanitized.openQuestions,...sanitized.needs.flatMap(x=>[x.role,x.why]),...sanitized.mutationCheck.claimedPaths,...sanitized.mutationCheck.outsideScope]) assertTeamTextSafe(v);
+  for(const v of [...(sanitized.qualityFindings||[]).map(f=>f.text),sanitized.outcome,sanitized.nextVerification,...sanitized.evidence,...sanitized.changedScope,...sanitized.risks,...sanitized.openQuestions,...sanitized.needs.flatMap(x=>[x.role,x.why]),...sanitized.mutationCheck.claimedPaths,...sanitized.mutationCheck.outsideScope]) assertTeamTextSafe(v);
   return {ok:true,data:sanitized};
 }
 export function renderHandoffMarkdown(h) {
@@ -313,3 +314,122 @@ export function releaseReviewedLease(statePath, taskId) {
     task.history.push({ at: new Date().toISOString(), action: 'release-sequential-lease', reason: 'collected delivery handed to the next file owner' });
   });
 }
+
+// ---- 1.13.0 team-run orchestration helpers (H17-H27, G15) ----
+export const HANDOFF_SCHEMA = { type: "object", additionalProperties: false, required: ["outcome", "evidence", "changedScope", "risks", "openQuestions", "needs", "nextVerification", "verdict", "mutationCheck"], properties: { outcome: { type: "string" }, evidence: { type: "array", items: { type: "string" } }, changedScope: { type: "array", items: { type: "string" } }, risks: { type: "array", items: { type: "string" } }, openQuestions: { type: "array", items: { type: "string" } }, needs: { type: "array", items: { type: "object", additionalProperties: false, required: ["role", "why"], properties: { role: { type: "string" }, why: { type: "string" } } } }, nextVerification: { type: "string" }, verdict: { enum: ["pass", "warn", "partial", "blocked", "fail"] }, mutationCheck: { type: "object", additionalProperties: false, required: ["claimedPaths", "outsideScope"], properties: { claimedPaths: { type: "array", items: { type: "string" } }, outsideScope: { type: "array", items: { type: "string" } } } } } };
+const REVIEW_KEYS=["specVerdict","qualityFindings"], SEVERITIES=["critical","major","minor"];
+// The verifier's two-verdict result (H18): a spec verdict plus graded quality findings. Workers keep HANDOFF_SCHEMA; both fields are optional when parsing.
+export const VERIFIER_SCHEMA = { ...HANDOFF_SCHEMA, required: [...HANDOFF_SCHEMA.required, ...REVIEW_KEYS], properties: { ...HANDOFF_SCHEMA.properties, specVerdict: { enum: ["pass", "fail"] }, qualityFindings: { type: "array", items: { type: "object", additionalProperties: false, required: ["severity", "text"], properties: { severity: { enum: SEVERITIES }, text: { type: "string" } } } } } };
+function reviewFieldsValid(d) {
+  if(Object.hasOwn(d,"specVerdict")&&!["pass","fail"].includes(d.specVerdict)) return false;
+  if(Object.hasOwn(d,"qualityFindings")&&!(Array.isArray(d.qualityFindings)&&d.qualityFindings.every(f=>f&&typeof f==="object"&&Object.keys(f).length===2&&SEVERITIES.includes(f.severity)&&typeof f.text==="string"))) return false;
+  return true;
+}
+// Only a failed spec or a critical/major finding fails the review; minor findings go to the ledger.
+export function reviewOutcome(handoff) {
+  const findings=handoff?.qualityFindings||[], blocking=findings.filter(f=>f.severity!=="minor"), ledger=findings.filter(f=>f.severity==="minor"), specFail=handoff?.specVerdict==="fail";
+  return { fail: specFail||blocking.length>0, specFail, blocking, ledger };
+}
+// H17 bounded fix loop: rounds 1-2 resume the worker's thread, round 3 starts a new thread at high effort, then stop.
+export const FIX_ROUNDS_MAX = 3;
+export function nextFixRound(done=0, max=FIX_ROUNDS_MAX) {
+  const n=Number(done)||0; if(n>=max) return null;
+  const round=n+1, fresh=round>=max;
+  return { round, mode: fresh?"new-thread":"resume", reasoningEffort: fresh?"high":null };
+}
+// H24: a brief that carries a non-empty "Exact change" field is a transcription job; the worker runs on the cheap tier.
+export function exactChange(text) {
+  const lines=String(text??"").split(/\r?\n/); const label=/^\s*(?:[-*]\s*)?(?:\*\*)?Exact change(?:\*\*)?\s*:\s*(.*)$/i, other=/^\s*(?:[-*]\s*)?(?:\*\*)?[A-Z][A-Za-z' ]{2,30}(?:\*\*)?\s*:/;
+  const at=lines.findIndex(l=>label.test(l)); if(at<0) return "";
+  const body=[label.exec(lines[at])[1]]; for(const l of lines.slice(at+1)) { if(other.test(l)) break; body.push(l); }
+  return body.join("\n").trim();
+}
+export const hasExactChange = (text) => exactChange(text).length>0;
+export function reasoningEffortFor({ briefText="", worker } = {}) { return worker?.reasoningEffort || (hasExactChange(briefText)?"low":null); }
+// H19 review package: one capped diff per worker.
+export const REVIEW_DIFF_CAP = 200*1024;
+export function capReviewDiff(text, cap=REVIEW_DIFF_CAP) {
+  const value=String(text??""), bytes=Buffer.byteLength(value); if(bytes<=cap) return value;
+  return `${Buffer.from(value).subarray(0,cap).toString("utf8").replace(/\uFFFD+$/,"")}\n[review diff truncated: ${bytes} bytes, cap ${cap}; the full delivery patch is kept beside it]\n`;
+}
+export function writeReviewDiff(dir, taskId, patch, cap=REVIEW_DIFF_CAP) {
+  fs.mkdirSync(dir,{recursive:true}); const file=path.join(dir,`review-${taskId}.diff`); fs.writeFileSync(file,capReviewDiff(Buffer.isBuffer(patch)?patch.toString("utf8"):patch,cap),"utf8"); return file;
+}
+// H20 claim check.
+const claimPath=(entry)=>{
+  const tokens=String(entry??"").trim().split(/\s+/).map(t=>t.replace(/^[\`"'(]+|[\`"'),.;:]+$/g,"")).filter(Boolean);
+  const token=tokens.find(t=>/[\\/]/.test(t)||/\.[A-Za-z0-9]+$/.test(t))??(tokens.length===1?tokens[0]:"");
+  return token.replace(/\\/g,"/").replace(/^(?:\.\/)+/,"").toLowerCase();
+};
+const CLAIM_NEGATION=/\b(?:not|never|no|fail\w*|\w+n't)\b/i;
+export function claimsTestsPassed(handoff) {
+  const text=[handoff?.outcome,...(handoff?.evidence||[])].join("\n");
+  // Each "tests ... passed" phrase counts on its own; a negation inside the phrase ("did not pass", "didn't pass", "failed", "not passing") cancels it.
+  const phrases=text.match(/\btests?\b[^.\n]{0,30}\b(?:pass(?:ed|es|ing)?|green)\b/gi)||[];
+  return phrases.some(phrase=>!CLAIM_NEGATION.test(phrase));
+}
+export function claimWarnings({ handoff=null, actualPaths=[], checks=[], testsClaim=claimsTestsPassed(handoff) } = {}) {
+  const warnings=[];
+  if(handoff) {
+    const claimed=[...new Set([...handoff.changedScope,...handoff.mutationCheck.claimedPaths].map(claimPath).filter(Boolean))], actual=[...new Set(actualPaths.map(claimPath).filter(Boolean))];
+    const covers=(c,a)=>a===c||a.startsWith(`${c.replace(/\/$/,"")}/`);
+    const missing=claimed.filter(c=>!actual.some(a=>covers(c,a))), extra=actual.filter(a=>!claimed.some(c=>covers(c,a)));
+    if(missing.length) warnings.push(`Handoff changedScope claims paths the actual diff does not contain: ${missing.slice(0,5).join(", ")}.`);
+    if(extra.length) warnings.push(`The actual diff contains paths the handoff changedScope does not claim: ${extra.slice(0,5).join(", ")}.`);
+  }
+  if(testsClaim&&checks.some(c=>Number(c.status)!==0)) warnings.push("Handoff claims tests passed, but a host integration check failed: "+checks.filter(c=>Number(c.status)!==0).map(c=>c.command).join(", ")+".");
+  return warnings;
+}
+// H23 run ledger: <run dir>/progress.md; the first line is the run identity, decisions are "Ruling:" lines.
+export function appendRunLedger(runDir, runId, text, identity="") {
+  fs.mkdirSync(runDir,{recursive:true}); const file=path.join(runDir,"progress.md");
+  const head=fs.existsSync(file)&&fs.statSync(file).size>0?"":`Run ${runId}${identity?` | ${identity}`:""}\n`;
+  fs.appendFileSync(file,`${head}${text}\n`,"utf8"); return file;
+}
+export const rulingLine = (text, at=new Date().toISOString()) => `Ruling: ${at} ${String(text).replace(/\s+/g," ")}`;
+// H25 lead-owned contract files: workers read them, an integrated diff may not touch them.
+export function contractViolations(paths=[], contracts=[]) {
+  const norm=(x)=>String(x).replace(/\\/g,"/").replace(/^(?:\.\/)+/,"").replace(/\/$/,"").toLowerCase(), list=contracts.map(norm).filter(Boolean);
+  return paths.filter(p=>{ const v=norm(p); return list.some(c=>v===c||v.startsWith(`${c}/`)); });
+}
+// H26 same-shape tasks: >=3 workers with the same role and the same single target dir (or near-identical brief) should be one task.
+export function sameShapeWarnings(workers=[], { min=3, similarity=0.8 } = {}) {
+  const words=(w)=>new Set(String(w.briefText??w.brief?.goal??"").toLowerCase().match(/[\p{L}\p{N}_./-]+/gu)||[]);
+  const sets=workers.map(words), parent=workers.map((_,i)=>i), find=(i)=>parent[i]===i?i:(parent[i]=find(parent[i]));
+  const jaccard=(a,b)=>{ if(!a.size&&!b.size) return 1; let both=0; for(const x of a) if(b.has(x)) both++; return both/(a.size+b.size-both); };
+  for(let i=0;i<workers.length;i++) for(let j=i+1;j<workers.length;j++) {
+    const a=workers[i], b=workers[j]; if(a.role!==b.role) continue;
+    const sameDir=(a.writeScope||[]).length===1&&(b.writeScope||[]).length===1&&a.writeScope[0]===b.writeScope[0];
+    if(sameDir||jaccard(sets[i],sets[j])>=similarity) parent[find(i)]=find(j);
+  }
+  const groups=new Map(); workers.forEach((w,i)=>{ const k=find(i); (groups.get(k)||groups.set(k,[]).get(k)).push(w); });
+  return [...groups.values()].filter(g=>g.length>=min).map(g=>`${g.map(w=>w.taskId).join(", ")} have the same shape (role ${g[0].role}, same target or near-identical brief); consider merging them into one task.`);
+}
+// H27 summary and G15 outcome label.
+export function renderRunSummary(run) {
+  const rows=(run.workers||[]).map(w=>`- ${w.taskId} | ${w.role} | ${w.status} | tokens in ${Number(w.usage?.input_tokens)||0} out ${Number(w.usage?.output_tokens)||0} | turns ${Number(w.usage?.turns)||0} | verdict ${w.verdict||"n/a"}`);
+  const m=runMetrics(run), fmt=(v,d=2)=>v==null?"n/a":Number(v).toFixed(d);
+  const metrics=`\n## Pilot metrics (F09)\n\n| Metric | Value | Threshold | Status |\n|---|---|---|---|\n| Accept rate | ${fmt(m.acceptRate)} | >= ${PILOT_THRESHOLDS.minAcceptRate} | ${m.flags.acceptRate} |\n| Scope violation rate | ${fmt(m.scopeViolationRate)} | <= ${PILOT_THRESHOLDS.maxScopeViolationRate} | ${m.flags.scopeViolationRate} |\n| Tokens per accepted task | ${m.tokensPerAccepted??"n/a"} | <= ${PILOT_THRESHOLDS.maxTokensPerAccepted} | ${m.flags.tokensPerAccepted} |\n| Brief/diff byte ratio | ${fmt(m.briefDiffRatio)} | <= ${PILOT_THRESHOLDS.maxBriefDiffRatio} | ${m.flags.briefDiffRatio} |\n`;
+  return `# Run ${run.runId} summary\n\nStatus: ${run.status}\n\n${rows.join("\n")||"- no workers"}\n${metrics}`;
+}
+// F09: pilot thresholds (baseline 43 runs/163 workers: accept 54.5%, scope violation 3.8%). Outside them a run is flagged "watch".
+export const PILOT_THRESHOLDS = Object.freeze({ minAcceptRate: 0.7, maxScopeViolationRate: 0.02, maxTokensPerAccepted: 400_000, maxBriefDiffRatio: 3 });
+export function runMetrics(run) {
+  const workers=(run?.workers||[]).map(withOutcome), labelled=workers.filter(w=>w.outcome);
+  const accepted=labelled.filter(w=>w.outcome==="accepted").length, violations=workers.filter(w=>w.status==="scope_violation").length;
+  const tokens=workers.reduce((n,w)=>n+(Number(w.usage?.input_tokens)||0)+(Number(w.usage?.output_tokens)||0),0);
+  const brief=workers.reduce((n,w)=>n+(Number(w.briefBytes)||Buffer.byteLength(String(w.brief??""))),0), diff=workers.reduce((n,w)=>n+(Number(w.diffBytes)||Buffer.byteLength(String(w.diff??""))),0);
+  const acceptRate=labelled.length?accepted/labelled.length:null, scopeViolationRate=workers.length?violations/workers.length:null;
+  const tokensPerAccepted=accepted&&tokens?Math.round(tokens/accepted):null, briefDiffRatio=diff&&brief?brief/diff:null;
+  const flag=(v,ok)=>v==null?"n/a":ok(v)?"ok":"watch";
+  return { accepted, labelled: labelled.length, tokens, acceptRate, scopeViolationRate, tokensPerAccepted, briefDiffRatio,
+    flags: { acceptRate: flag(acceptRate,v=>v>=PILOT_THRESHOLDS.minAcceptRate), scopeViolationRate: flag(scopeViolationRate,v=>v<=PILOT_THRESHOLDS.maxScopeViolationRate), tokensPerAccepted: flag(tokensPerAccepted,v=>v<=PILOT_THRESHOLDS.maxTokensPerAccepted), briefDiffRatio: flag(briefDiffRatio,v=>v<=PILOT_THRESHOLDS.maxBriefDiffRatio) } };
+}
+export function outcomeLabel(worker) {
+  const s=worker?.status;
+  if(["scope_violation","rejected_content","conflict","aborted"].includes(s)) return "rejected";
+  if(["collected","integrated"].includes(s)) return ["pass","warn"].includes(worker.verdict)?"accepted":"rework";
+  if(["failed","timed_out","paused_limit"].includes(s)) return "rework";
+  return null;
+}
+export const withOutcome = (worker) => ({ ...worker, outcome: outcomeLabel(worker) ?? worker.outcome ?? null });

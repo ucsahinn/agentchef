@@ -201,7 +201,7 @@ test("team run completes plan, collect, integrate, verify, and approved merge", 
   assert.deepEqual(collected.json.run.setupJournal.map(entry => entry.event), ['proposed', 'approved', 'applied']);
   const integrated = runCli(state, "integrate", ["--run", runId, "--check", "node --version", "--check", "node --version"], env); assert.equal(integrated.status, 0, integrated.stderr || integrated.stdout);
   assert.equal(fs.existsSync(hookMarker), false, "engine integration must not execute repository merge hooks");
-  assert.equal(integrated.json.checks.length, 2);
+  assert.equal(integrated.json.checks.length, 2); { const w = readRun(state, runId).workers[0]; assert.ok(w.diffBytes > 0 && w.briefBytes > 0, "F09 brief/diff bytes recorded for a writing worker"); }
   assert.match(fs.readFileSync(path.join(path.dirname(state), "team-runs", runId, "integration.diff"), "utf8"), /worker output/);
   assert.match(fs.readFileSync(path.join(path.dirname(state), "team-runs", runId, "integration.stat"), "utf8"), /change\.txt/);
   const noLead = runCli(state, 'verify', ['--run', runId], env);
@@ -401,7 +401,7 @@ test("read-only workers collect a report without a commit or write scope", async
   fs.appendFileSync(eventLog, `${JSON.stringify({ type: "item.completed", item: { type: "command_execution", command: "\"powershell.exe\" -Command \"rg -n 'key: \\\"x\\\"' a.ts\"", exit_code: 1 } })}\n`);
   const collected = runCli(state, "collect", ["--run", run.runId], env);
   assert.equal(collected.status, 0, collected.stderr || collected.stdout);
-  assert.equal(collected.json.run.workers[0].status, "collected");
+  assert.equal(collected.json.run.workers[0].status, "collected"); assert.ok(collected.json.run.workers[0].briefBytes > 0, "F09 brief bytes recorded");
   assert.equal(collected.json.run.workers[0].commit, null);
   assert.equal(collected.json.run.workers[0].warnings.length, 1);
   assert.match(collected.json.run.workers[0].warnings[0], /1 command\(s\) passed a double quote to rg or used node -e \(1 failed\)/);
@@ -485,7 +485,7 @@ test("usage limits pause the run and abort reaches a slow worker", async (t) => 
   const limited = planRun({ temp: limitedTemp, state: limitedState, repo, runId: "R-usage-limit", scenario: "usage-limit" });
   validApproval(limitedState, limited.run.runId, "baslat", limited.run.plannedAt);
   assert.equal(runCli(limitedState, "start", ["--run", limited.run.runId], limited.env).status, 0);
-  const pausedWorker = await waitForWorker(limitedState, limited.run.runId);
+  await waitForWorker(limitedState, limited.run.runId); const pausedWorker = await waitForRunStatus(limitedState, limited.run.runId, "paused");
   assert.equal(pausedWorker.status, "paused"); assert.equal(pausedWorker.workers[0].status, "paused_limit");
   assert.equal(runCli(limitedState, "collect", ["--run", limited.run.runId], limited.env).status, 4);
   assert.equal(runCli(limitedState, "status", ["--run", limited.run.runId]).json.run.status, "collected");

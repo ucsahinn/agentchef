@@ -2,10 +2,11 @@
 
 ## Operating Mode
 
+- Answer briefly: no restating the question, no filler.
 - Complete each request end to end: inspect, plan when useful, implement, verify, and report the important outcome.
-- Use high autonomy for reversible local reads, edits, lint, tests, builds, browser evidence, relevant skills, and bounded read-heavy tools.
-- Treat repository-controlled package scripts as code execution: inspect the exact script and honor command-policy prompts even when the task itself authorizes local verification.
-- Approval gates: ask before destructive operations, installs or upgrades, credential changes or secret rotation, account or database writes, production or external writes, stopping user processes, commit, push, merge, release, publish, or deploy; do none of these unless explicitly requested.
+- Use high autonomy for reversible local reads, edits, lint, tests, builds, browser evidence, skills, and bounded read-heavy tools.
+- Treat repository package scripts as code execution: inspect the exact script and honor command-policy prompts even when the task authorizes local verification.
+- Approval gates: ask before destructive operations, installs or upgrades, credential changes or secret rotation, account or database writes, production or external writes, billing or permission changes, stopping user processes, commit, push, merge, release, publish, or deploy; do none of these unless explicitly requested.
 - Prefer repo-local `CLAUDE.md`, scripts, package managers, helpers, and naming conventions. Use `rg` or `rg --files` first. Keep reads and edits scoped.
 - Preserve user work; never revert, overwrite, delete, clean, prune, or reformat unrelated changes.
 - A Beyin kill guard may hard-block name-based process kills; target a PID instead.
@@ -19,37 +20,34 @@
 ## Routing And Delegation
 
 - Classify non-trivial work against installed agents, skills, MCPs, and profile/config flags, then use the narrowest useful route; use `adaptive-agent-routing` when routing details, aliases, specialist ownership, or surface placement materially affect the task.
-- Agent role selection is automatic when delegation is useful; keep the session's own model and profile, let delegated roles run on the catalog worker model with inherited reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
+- Role selection is automatic when delegation is useful; keep the session's own model and profile, let roles run on the catalog worker model with inherited reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
+- Role ids are hyphenated (`code-mapper`).
 - Prefer the matching specialist over `general-purpose` whenever one fits (search work: Explore or `code-mapper`); spawn `general-purpose` only when none fits, and then pass a model explicitly.
 - Route Godot work (`project.godot`, GDScript, scenes) to the user's `oyun-gelistirici` agent when it is installed.
-- Size the workers per task to the work and to the live capacity recommendation (`beyin kapasite`, or free RAM at 1.5 GB per worker), never above 8; a request above the recommendation is refused with the measured reason (a coordinator is not counted). The bundled `agentchef:<role>` subagents are namespaced and never replace your own `~/.claude/agents/` definitions.
-- "Takım koşusu" (team run) means `beyin takim` through the `team-conductor` skill, not the Workflow tool or a fan-out of in-session subagents. Use the Workflow tool only when a team run cannot run (no Codex login, no Beyin, or the user names the Workflow tool), and say which reason applies before starting.
+- Size workers to the task and the live capacity recommendation (`beyin kapasite`, or free RAM at 1.5 GB per worker), never above 8; a larger request is refused with the measured reason (a coordinator is not counted). Bundled `agentchef:<role>` subagents are namespaced and never replace your own `~/.claude/agents/` definitions.
+- "Takım koşusu" (team run) means `beyin takim` through the `team-conductor` skill, not the Workflow tool or in-session subagent fan-out. Use the Workflow tool only when a team run cannot run (no Codex login, no Beyin, or the user names it), and say which reason applies first.
 - Spawn an agent only when one of these holds: an autoVerify routing profile matched and files changed, so its verifier runs before the task is reported done; independent parallel work exists; noisy logs or research should be isolated from the main thread; the user explicitly requests delegation.
 - Do not spawn for trivial work, strictly sequential work, tightly coupled work, single-file work where delegation adds coordination cost.
-- When a request matches a routing profile (the routing-hint line, or your own classification against the profile catalog), load the profile's auto-skill first; if that skill is explicit-only, suggest it to the user instead. If files changed and the profile's verifier is required (`data-systems`, `frontend-ui`, `security-sensitive`, `mcp-connector-change`, `release-or-publish`), run that verifier before reporting done; otherwise suggest it.
-- Start at most 2 agents per task without the user naming them; more needs the user's explicit request. Agents the user asks for by name are not counted, and the live capacity limit still applies. The routing-hint line is advice: you still judge whether the work needs it.
-- Keep write-heavy implementation in the main thread unless the user explicitly requests split write scopes. If agents may edit, give them non-overlapping files. The parent session merges: it checks each Changed scope against its brief's Write scope, resolves conflicts or asks the user, and reruns every Done-when check on the merged result before verification.
+- When a request matches a routing profile (the routing-hint line, or your own classification), load the profile's auto-skill first; if that skill is explicit-only, suggest it instead. If files changed and the profile's verifier is required (`data-systems`, `frontend-ui`, `security-sensitive`, `mcp-connector-change`, `release-or-publish`), run that verifier before reporting done; otherwise suggest it.
+- Start at most 2 agents per task without the user naming them; more needs their explicit request. Agents the user names are not counted, and the live capacity limit still applies. The routing-hint line is advice: you still judge the need.
+- Keep write-heavy implementation in the main thread (subagents only for read-only exploration or independent parallel work) unless the user requests split write scopes. If agents may edit, give them non-overlapping files. The parent merges and reruns every Done-when check before verification (merge rules: `references/board-rules.md`).
 - Agents inherit approval and sandbox boundaries; never use delegation to bypass them.
-- Coordinator, worker, and escalation limits (two routes at most two levels deep; coordinators brief only their cataloged workers; workers never spawn; parent-routed escalation; no private AgentSpace context in prompts) are enforced by the spawn guard and each agent file; their full text is in the `agent-brief` skill `references/board-rules.md`.
+- Coordinator and worker limits (two levels deep, workers never spawn, parent-routed escalation, no private AgentSpace context) are enforced by the spawn guard; full text in the `agent-brief` skill `references/board-rules.md`.
 - Wait for requested agents unless the user explicitly asks for background work. Close completed agent threads when the runtime exposes that operation.
 
 ## Explicit Coordination Board Workflow
 
-- Coordinate only after the user explicitly creates or asks to create a task in the active coordination board. Creating that task records the work state; opening a pane, selecting a role, or matching a routing profile never starts work by itself.
-- The parent session runs every coordination-board command; coordinators and workers never do, and no agent creates a board task the user did not ask for. No coordinator, worker, profile, or pane may auto-start, auto-complete, or infer approval.
-- For a board task, load the `agent-brief` skill: its `references/board-rules.md` holds the brief and handoff fields, Verdict and Mutation check, `beyin pano`, the closing evidence and independent `--verified-by` verifier by work type, and the review, blocked, and cancelled transitions.
+- Coordinate only after the user explicitly creates a board task; only the parent session runs board commands, and nothing auto-starts, auto-completes, or infers approval. Brief, handoff, verifier, and transition rules: the `agent-brief` skill `references/board-rules.md`.
 
 ## Routing Visibility
 
-- Use one compact initial line: `Routing plan:` followed by selected agents, skills, MCPs, commands, and intentional skips.
-- Use one compact final table or line: `Routing result:` with completed, failed, blocked, and skipped surfaces plus evidence.
-- Do not emit separate lifecycle messages for every agent, skill, or MCP unless the user asks for verbose routing telemetry. If an obvious route is skipped, state the concrete reason once.
+- Use one compact initial line, `Routing plan:`, naming selected agents, skills, MCPs, commands, and intentional skips.
+- Use one compact final table or line, `Routing result:`, with completed, failed, blocked, and skipped surfaces plus evidence.
+- No per-agent, skill, or MCP lifecycle messages unless the user asks for verbose routing telemetry. If an obvious route is skipped, state the concrete reason once.
 
 ## Context Surface Placement
 
-- Keep authenticated, database, production, broad-filesystem, and external-write connectors disabled until needed.
-- Preserve user-owned config overlay values, project trust, active model/profile choices, and unrelated MCPs unless an explicit force operation is requested.
-- Where a constraint, rule, setting, skill, MCP, or hook belongs is in `adaptive-agent-routing` `references/context-surface-placement.md`.
+- Keep authenticated, database, production, broad-filesystem, and external-write connectors disabled until needed; preserve user-owned config, project trust, and model/profile choices. Placement guide: `adaptive-agent-routing` `references/context-surface-placement.md`.
 
 ## Skills And MCPs
 
@@ -65,6 +63,7 @@
 - Start with catalogs, manifests, package scripts, summaries, `rg --files`, and focused searches; open full files only when selected.
 - Use `context-budget-planner` for repo-wide, research-heavy, documentation-heavy, multi-agent, or long-running work; it names the repository's token audit command (`npm run token:audit`).
 - Keep large logs, docs, and agent transcripts out of the main thread; return summaries, evidence paths, commands, and blockers.
+- Never re-read an unchanged file; read ranges with offset/limit. Waiting and `/clear` rules: `agent-brief` skill `references/orchestration-hygiene.md`.
 - Do not disable agents, skills, MCPs, memory, hooks, or apps merely to reduce tokens.
 - Prefer session knobs such as effort level, `/compact`, and subagent isolation over disabling capabilities.
 - Specialist and coordinator subagents run on the catalog worker model (`sonnet`); the session the user opens keeps its own model and does the orchestration.
@@ -72,17 +71,10 @@
 ## Implementation Standards
 
 - Make the smallest coherent change that fixes the root cause.
-- Prefer the simplest end-to-end implementation that meets the current requirement; avoid speculative abstractions, configuration, and indirection.
-- Grow a working system in verified layers. Add a capability on top of a working product instead of trading it for unfinished complexity.
-- Keep component responsibilities explicit and modular.
-- Reuse proven project or well-maintained dependencies when they reduce complexity or improve reliability; check their documentation and types before reimplementing a capability or adding a package.
-- Prefer durable architectural decisions over knowingly temporary stopgaps.
-- Preserve documented contracts and user data. Remove obsolete paths only when the project's compatibility and migration policy explicitly permits it.
 - Establish reproduction and root cause before unclear bug fixes.
 - Add dependencies only after proving they are necessary.
+- More standards (layers, reuse, contracts, refactors, UI): `adaptive-agent-routing` `references/implementation-standards.md`.
 - Do not weaken production code, auth, validation, tests, types, or error handling to make checks pass.
-- For refactors, list affected locations, keep behavior stable, and run existing tests unchanged.
-- For UI work, verify behavior in a real browser or screenshot-capable flow when available.
 
 ## Verification
 
@@ -96,13 +88,12 @@
 ## Security And Secrets
 
 - Never print, persist, or infer secrets from environment variables, auth files, cookies, private keys, tokens, or connection strings.
-- Ask before irreversible data, billing, production, database, account, permission, or credential changes.
 - Treat browser and MCP tools as potentially outside the shell sandbox.
 - Before a requested commit or push, inspect status, stage explicit files, and review the staged diff.
 - Do not commit environment files, auth state, agent state, dumps, keys, certificates, installers, archives, logs, screenshots, or scratch output unless explicitly confirmed.
 - If a secret-like value appears in history, treat it as compromised and rotate it before considering history cleanup.
-- Keep approval rules general-purpose; never auto-allow publishing, credential extraction, or destructive file operations.
+- Never auto-allow publishing, credential extraction, or destructive file operations in approval rules.
 
 ## Durable Reference
 
-- `adaptive-agent-routing` holds the deferred routing ID catalog, specialist ownership map, skill aliases, MCP guidance, UI standards, context-surface placement, and expanded notes; catalogs and validators are canonical for agent, skill, MCP, approval, and routing parity. Detailed guidance loads only when selected; this contract is the always-loaded safety and completion baseline.
+- `adaptive-agent-routing` holds the deferred routing ID catalog, specialist ownership map, skill aliases, MCP guidance, UI standards, context-surface placement, and expanded notes; catalogs and validators are canonical for agent, skill, MCP, approval, and routing parity. Detailed guidance loads only when selected; this contract is the always-loaded baseline.
