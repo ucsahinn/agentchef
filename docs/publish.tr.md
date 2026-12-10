@@ -4,7 +4,7 @@ Yayın, lokal güvenin public bir iddiaya dönüştüğü noktadır. Sıralamay�
 
 Yayın adayı temel sürümü: **v1.3.5**.
 
-Geliştirme sürümü **v1.11.1** Godot, video, YouTube, tersine mühendislik, Beyin ve araştırma istemlerini ilgili skill ve ajanlara yönlendirir, kurulu spawn guard ile Codex routing-hint hedefini düzeltir ve her zaman yüklenen çalışma sözleşmesini kısaltır.
+Geliştirme sürümü **v1.12.0**, 1.11.1 yönlendirme ve token çalışmasının üzerine takım koşusuna alan uygulayıcı rolleri ile işçi başına token ve tur bütçesi ekler.
 
 ## Commit Veya Push Öncesi
 

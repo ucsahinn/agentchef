@@ -4,7 +4,7 @@ Publishing is the point where local confidence becomes a public claim. Keep it d
 
 Release candidate baseline: **v1.3.5**.
 
-Development version **v1.11.1** routes Godot, video, YouTube, reverse-engineering, Beyin, and research prompts to their skills and agents, fixes the installed spawn guard and the Codex routing-hint target, and shortens the always-loaded working agreement.
+Development version **v1.12.0** adds domain implementer roles and per-worker token and turn budgets to team runs, on top of the 1.11.1 routing and token work.
 
 ## Before Commit Or Push
 
