@@ -91,6 +91,7 @@
       "name": "gptpro",
       "category": "code-review",
       "install": false,
+      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/gptpro",
       "reason": "Bundled local plugin skill for preparing secret-safe, architecture-aware GPT Pro Project context from a fresh AgentChef external-review snapshot without automatic upload."
@@ -99,6 +100,7 @@
       "name": "gptpro-handoff",
       "category": "code-review",
       "install": false,
+      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/gptpro-handoff",
       "reason": "Bundled local plugin skill for authoring a manifest-bound GPT Pro review prompt and verifying its returned report against the live repository before implementation."
@@ -572,6 +574,7 @@
       "name": "offline-diagram-triplet",
       "category": "documentation-diagrams",
       "install": false,
+      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/offline-diagram-triplet",
       "reason": "Bundled local plugin skill that converts Mermaid source into editable Excalidraw plus SVG/PNG artifacts with zero network, with direct invocation."

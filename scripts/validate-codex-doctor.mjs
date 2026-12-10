@@ -32,7 +32,7 @@ if (failures.length === 0) {
 
 if (report) {
   if (report.teamMode?.contract?.status !== "ok") {
-    fail("codex doctor must report a passing team-mode.contract check.");
+    fail("codex doctor must report a passing team-mode.contract check; fix: run npm run render:targets, then node scripts/validate-subscription-team-mode.mjs.");
   }
   // Team workers are every cataloged agent plus the team-only domain roles.
   const teamWorkerRoleCount =
@@ -45,7 +45,7 @@ if (report) {
     fail("codex doctor schemaVersion drifted.");
   }
   if (report.status !== "ok") {
-    fail(`codex doctor status must be ok, got ${report.status}.`);
+    fail(`codex doctor status must be ok, got ${report.status}; fix: run node scripts/codex-doctor.mjs and resolve the first failing check.`);
   }
   if (report.repo?.private !== true) {
     fail("codex doctor must report package private=true.");
@@ -66,13 +66,13 @@ if (report) {
     fail("codex doctor must cover managed direct skills.");
   }
   if (report.skills?.lockEntries !== report.skills?.installableCount) {
-    fail("codex doctor lockEntries must match installableCount.");
+    fail("codex doctor lockEntries must match installableCount; fix: add or remove the matching entry in catalog/skills-lock.json.");
   }
   if (report.docs?.languages !== 2) {
     fail("codex doctor must report the complete English and Turkish operator-doc matrix.");
   }
   if ((report.docs?.missing || []).length > 0) {
-    fail("codex doctor must not report missing localized docs.");
+    fail("codex doctor must not report missing localized docs; fix: add the missing .tr.md twin named in `node scripts/codex-doctor.mjs --json`.");
   }
   if ((report.installPlan?.globalWriteOperations || 0) === 0) {
     fail("codex doctor must identify install-plan global-write operations.");

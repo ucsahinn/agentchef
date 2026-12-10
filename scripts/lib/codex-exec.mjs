@@ -52,7 +52,55 @@ export function workerModelCheck({ command, version = "", model, probe }) {
 }
 
 export function classifyFailure(message = "") {
-  return /usage\s*limit|rate\s*limit|quota|too many requests|\b429\b|weekly limit/i.test(String(message)) ? "usage_limit" : "exec_failed";
+  return /usage\s*limit|rate\s*limit|quota|too many requests|\b429\b|weekly limit|hour(?:ly)?\s*limit/i.test(String(message)) ? "usage_limit" : "exec_failed";
+}
+
+// H22: a transient failure (network, 5xx, a short rate-limit hint) is retried; a usage/quota limit never is, it keeps the
+// usage_limit pause-and-resume path. Permanent failures (auth, model_not_found, bad request) are not retried either.
+const USAGE_QUOTA = /usage\s*limit|weekly\s*limit|quota|plan\s*limit|hour(?:ly)?\s*limit|\d+[-\s]?hours?\s*limit|credits?/i;
+const TRANSIENT = /ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE|socket hang up|network (?:error|is unreachable)|connection (?:reset|closed|refused|timed out|error)|stream (?:disconnected|closed|error)|temporar(?:y|ily)|overloaded|bad gateway|service unavailable|gateway time-?out|internal server error|\b(?:HTTP|status)[^\d]{0,12}(?:500|502|503|504|529)\b/i;
+const RATE_HINT = /(?:try again|retry)(?: again)? in \d+(?:\.\d+)?\s*(?:ms|milliseconds?|s|secs?|seconds?)\b|retry-after/i;
+const RETRY_AFTER_MAX_MS = 60_000;
+// Milliseconds a failure message asks us to wait ("Retry-After: 30", "try again in 2s"), or null when it names none.
+export function parseRetryAfterMs(message) {
+  const text = String(message ?? "");
+  const header = /retry-after\W{0,4}(\d+(?:\.\d+)?)/i.exec(text);
+  if (header) return Math.round(Number(header[1]) * 1000);
+  const hint = /(?:try again|retry)(?: again)? in (\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?)\b/i.exec(text);
+  return hint ? Math.round(Number(hint[1]) * (/^m/i.test(hint[2]) ? 1 : 1000)) : null;
+}
+export function isTransientFailure(failure) {
+  const message = String(failure?.message ?? failure ?? "");
+  if (!message || ["spawn_error", "stdin_error"].includes(failure?.kind)) return false;
+  if (USAGE_QUOTA.test(message)) return false;
+  const wait = parseRetryAfterMs(message);
+  if (wait !== null && wait > RETRY_AFTER_MAX_MS) return false;
+  if (failure?.kind === "usage_limit") return RATE_HINT.test(message);
+  return TRANSIENT.test(message) || RATE_HINT.test(message);
+}
+export function backoffMs(attempt, { base = 1000, cap = 30_000, random = Math.random, retryAfterMs = null } = {}) {
+  const ceiling = Math.min(cap, base * 2 ** Math.max(0, attempt - 1));
+  const jittered = Math.round(ceiling * (0.5 + 0.5 * random()));
+  // Never wait less than the server asked (Retry-After); isTransientFailure already refuses waits above 60 s.
+  return retryAfterMs == null ? jittered : Math.max(jittered, Math.min(retryAfterMs, RETRY_AFTER_MAX_MS));
+}
+// factory({ attempt, threadId }) starts one exec; the returned promise also exposes the live child like spawnCodexExec does.
+export function retryTransient(factory, { max = 3, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), random = Math.random, onRetry = () => {} } = {}) {
+  let current = null;
+  const run = (async () => {
+    let attempt = 0, last = null;
+    for (;;) {
+      current = factory({ attempt, threadId: last?.threadId || null });
+      last = await current;
+      if ((last.exitCode === 0 && !last.failure) || attempt >= max || !isTransientFailure(last.failure)) return { ...last, retries: attempt };
+      attempt += 1;
+      const delay = backoffMs(attempt, { random, retryAfterMs: parseRetryAfterMs(last.failure?.message) });
+      try { onRetry({ attempt, delay, failure: last.failure }); } catch { /* observer only */ }
+      await sleep(delay);
+    }
+  })();
+  Object.defineProperty(run, "child", { get: () => current?.child ?? null });
+  return run;
 }
 
 export function parseExecEvent(line, result) {
@@ -171,7 +219,7 @@ export function assertWorkerMcpBoundary(configTexts) {
   if (configTexts.some(text => /^\s*\[mcp_servers\.node_repl\]\s*$/m.test(text))) throw new Error('node_repl worker override must not enter global config templates.');
 }
 
-export function buildExecArgs({ worktree, sandbox, model = "gpt-6-luna", profile = "offline", schema, output, resumeThreadId, platform = process.platform, workerConfig = false, maxWorkers = 1, role = null, userConfig = "", quotedKeys = true }) {
+export function buildExecArgs({ worktree, sandbox, model = "gpt-6-luna", profile = "offline", schema, output, resumeThreadId, platform = process.platform, workerConfig = false, maxWorkers = 1, role = null, userConfig = "", quotedKeys = true, effort = null }) {
   const args = ["exec"];
   const diet = () => {
     if (!workerConfig) return;
@@ -184,7 +232,7 @@ export function buildExecArgs({ worktree, sandbox, model = "gpt-6-luna", profile
     // A worker runs with features.multi_agent=false; max_threads=1 keeps it from
     // ever multiplying into N sub-threads if that feature is turned on.
     args.push('-c', 'agents.max_depth=1', '-c', 'agents.max_threads=1');
-    args.push('-c', 'model_reasoning_summary=none', '-c', 'model_verbosity=low', '-c', `model_reasoning_effort=${workerEffort(role, sandbox)}`);
+    args.push('-c', 'model_reasoning_summary=none', '-c', 'model_verbosity=low', '-c', `model_reasoning_effort=${["low", "medium", "high"].includes(effort) ? effort : workerEffort(role, sandbox)}`);
   };
   if (resumeThreadId) {
     // `resume` does not accept -C, -s, -p, or --full-auto. The worktree is
@@ -292,13 +340,13 @@ export function isProcessAlive(pid, platform = process.platform) {
     return Boolean(state) && !state.startsWith("Z");
   } catch { return false; }
 }
-export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId, taskId, role, boardState, sandbox, model, profile, resumeThreadId, onActivity = () => {}, onUsage = () => {}, env = process.env, platform = process.platform, spawnImpl = spawn, maxWorkers = 1, resources }) {
+export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId, taskId, role, boardState, sandbox, model, profile, resumeThreadId, onActivity = () => {}, onUsage = () => {}, env = process.env, platform = process.platform, spawnImpl = spawn, maxWorkers = 1, resources, effort = null, onEvent = null }) {
   fs.mkdirSync(runDir, { recursive: true });
   const eventsPath = path.join(runDir, "events.jsonl");
   const stderrPath = path.join(runDir, "stderr.log");
   const result = { exitCode: null, signal: null, threadId: null, usage: null, finalMessage: null, items: [], failure: null };
   const command = resolveCodexCommand(env, platform);
-  const { invocation } = workerInvocation({ command, platform, env, build: (quotedKeys) => buildExecArgs({ worktree, sandbox, model, profile, schema, output, resumeThreadId, platform, workerConfig: true, maxWorkers, role, userConfig: readWorkerCodexConfig(env), quotedKeys }) });
+  const { invocation } = workerInvocation({ command, platform, env, build: (quotedKeys) => buildExecArgs({ worktree, sandbox, model, profile, schema, output, resumeThreadId, platform, workerConfig: true, maxWorkers, role, effort, userConfig: readWorkerCodexConfig(env), quotedKeys }) });
   let childRef = null;
   const execution = new Promise((resolve, reject) => {
     let pendingLine = "";
@@ -332,6 +380,7 @@ export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId
         const category = secretLikeCategory(line);
         fs.appendFileSync(eventsPath, category ? `[sensitive ${category} event omitted]\n` : `${line}\n`);
         parseExecEvent(line, result);
+        if (onEvent) { try { onEvent(JSON.parse(line)); } catch { /* a stuck-detector hook must not break the stream */ } }
         if (result.usage && /"turn.completed"/.test(line)) { try { onUsage(result.usage, result.turns || 0); } catch { /* a budget hook must not break the stream */ } }
       }
     });

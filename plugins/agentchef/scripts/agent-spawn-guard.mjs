@@ -118,6 +118,19 @@ export function decide(input, dependencies = {}) {
   return `${PLUGIN}:${caller} may spawn only ${[...policy.allowed].join(", ")} (use the full ${PLUGIN}: name); "${requested || "(none)"}" is outside its workers. Escalate other domains to the parent session.`;
 }
 
+// A delegation brief to an AgentChef role must carry a "Done when" line (the
+// agent-brief skill's checkable stop condition). Warn-only: the spawn still
+// proceeds (exit 0); the line goes to stderr so the parent can add it next time.
+const DONE_WHEN_LINE = /^[ \t]*(?:[-*>]\s*|\d+[.)]\s*)?\**(?:done when|bitti kriteri)\b/im;
+export function briefWarning(input) {
+  if (!["Agent", "Task"].includes(input?.tool_name)) return null;
+  const target = roleName(input.tool_input?.subagent_type);
+  if (!target) return null;
+  const prompt = typeof input.tool_input?.prompt === "string" ? input.tool_input.prompt : "";
+  if (DONE_WHEN_LINE.test(prompt)) return null;
+  return `agentchef brief check: the brief to ${PLUGIN}:${target} has no "Done when" line. Add one with the command and expected result that proves the task is finished (see the agent-brief skill).`;
+}
+
 function main() {
   let raw = "";
   try {
@@ -132,7 +145,11 @@ function main() {
     return;
   }
   const reason = decide(input);
-  if (!reason) return;
+  if (!reason) {
+    const warning = briefWarning(input);
+    if (warning) process.stderr.write(`${warning}\n`);
+    return;
+  }
   // Exit code 2 blocks the tool call and shows stderr to the caller.
   process.stderr.write(`${reason}\n`);
   process.exitCode = 2;

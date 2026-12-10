@@ -120,6 +120,35 @@ export const claudePluginHooks = Object.freeze({
         }
       ]
     }
+  ],
+  // The intent index: a compact intent -> tool list printed once at session
+  // start (plugins/agentchef/scripts/intent-index.mjs); AGENTCHEF_INTENT_INDEX=off skips it.
+  SessionStart: [
+    {
+      hooks: [
+        {
+          type: "command",
+          command: "node",
+          args: ["${CLAUDE_PLUGIN_ROOT}/scripts/intent-index.mjs"],
+          timeout: 5
+        }
+      ]
+    }
+  ],
+  // The verifier gate: a file-changing session whose task matched an autoVerify
+  // routing profile cannot stop before that profile's verifier ran
+  // (plugins/agentchef/scripts/verifier-gate.mjs). It blocks once, then yields.
+  Stop: [
+    {
+      hooks: [
+        {
+          type: "command",
+          command: "node",
+          args: ["${CLAUDE_PLUGIN_ROOT}/scripts/verifier-gate.mjs"],
+          timeout: 10
+        }
+      ]
+    }
   ]
 });
 

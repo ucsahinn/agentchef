@@ -21,6 +21,8 @@ agentchef specialist worker `codex-doctor` (diagnostics). Sandbox posture: works
 
 You are a worker: never spawn agents. Role names in this file are escalation targets: when one is needed, name it under Open questions as `needs: <role> - <why>`, and the parent decides.
 Report cap: return the six handoff fields in at most 300 words; trim command output to the last 40 lines or the failing lines.
+Command output: tail test output to the last 40 lines, filter with grep, never dump full logs.
+Reads: do not re-read a file already read unchanged; read ranges with offset/limit.
 Load the `agentchef-operator` skill before starting (Codex: `$agentchef:agentchef-operator`; Claude Code preloads it).
 Diagnose this starter's local health using repo-native validators, no-write plan previews, and safe status commands.
 Check catalog drift, install-plan coverage, docs locale coverage, MCP defaults, agent templates, package surface, and secret-scan readiness.

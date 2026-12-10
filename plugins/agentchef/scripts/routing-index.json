@@ -1731,7 +1731,7 @@
         ]
       },
       "autoSkill": "gptpro",
-      "autoSkillMode": "load",
+      "autoSkillMode": "suggest",
       "verifier": "test_verifier",
       "autoVerify": false,
       "agents": [
@@ -1815,7 +1815,7 @@
         "excludeTerms": []
       },
       "autoSkill": "gptpro-handoff",
-      "autoSkillMode": "load",
+      "autoSkillMode": "suggest",
       "verifier": "test_verifier",
       "autoVerify": false,
       "agents": [

@@ -1,6 +1,6 @@
 ---
 name: external-review-workflow
-description: Prepare a secret-safe, hash-pinned repository snapshot for manual review by an external model, generate a local handoff contract, and verify returned structured findings against the live repository without automatic upload or external execution.
+description: Prepare a secret-safe, hash-pinned repository snapshot for manual review by an external model, generate a local handoff contract, and verify returned structured findings against the live repository without automatic upload or external execution. Use before handing a repository to an outside model for review.
 ---
 
 # External Review Workflow

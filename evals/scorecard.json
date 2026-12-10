@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "descriptionMaxChars": 1024,
+  "skills": {
+    "total": 12,
+    "passing": 12,
+    "failures": []
+  },
+  "agents": {
+    "total": 28,
+    "passing": 28,
+    "failures": []
+  },
+  "routing": {
+    "total": 24,
+    "autoVerify": 5,
+    "passing": 24,
+    "failures": []
+  },
+  "overall": {
+    "total": 64,
+    "passing": 64,
+    "score": 1
+  }
+}

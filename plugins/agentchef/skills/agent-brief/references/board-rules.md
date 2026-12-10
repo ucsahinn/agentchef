@@ -4,6 +4,10 @@ Moved verbatim from the always-loaded working agreement in 1.11.1. They apply
 only to a board task the user explicitly created; the agreement keeps the
 trigger, the parent-only command rule, and the no-auto-start rule.
 
+- Coordinate only after the user explicitly creates or asks to create a task in the active coordination board. Creating that task records the work state; opening a pane, selecting a role, or matching a routing profile never starts work by itself.
+- The parent session runs every coordination-board command; coordinators and workers never do, and no agent creates a board task the user did not ask for. No coordinator, worker, profile, or pane may auto-start, auto-complete, or infer approval.
+- Role ids: snake_case for Codex roles (`code_mapper`, `test_verifier`), hyphen for Claude agent names (`code-mapper`, `test-verifier`). State and read each in its own harness's form.
+- Merge: the parent checks each Changed scope against its brief's Write scope, resolves conflicts or asks the user, and reruns every Done-when check on the merged result before verification.
 - Brief fields, one brief per worker: Goal, Evidence, Write scope, Boundaries, Done when (the stop condition), Return format, and the user's words verbatim (the `agent-brief` skill; `coordination-board brief-check` checks one).
 - Handoff fields: workers return exactly six labeled fields, in order: Outcome, Evidence (commands, paths, observations), Changed scope (`none` if nothing changed), Risks, Open questions, Next verification (`coordination-board handoff-check` checks one). Workers do not message peer coordinators or delegate further.
 - Board handoffs carry a Verdict and a Mutation check (`none - <reason>` for documentation-only work).

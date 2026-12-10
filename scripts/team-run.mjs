@@ -7,7 +7,8 @@ import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseBrief } from "./lib/agent-brief.mjs";
 import { CliUsageError, emitCliError, redactCliPaths } from "./lib/cli-error-contract.mjs";
-import { codexBinariesOnPath, isProcessAlive, openViewerPane, processCreatedAt, resolveCodexCommand, spawnCodexExec, stopChild, workerModelCheck } from "./lib/codex-exec.mjs";
+import { codexBinariesOnPath, isProcessAlive, openViewerPane, processCreatedAt, resolveCodexCommand, retryTransient, spawnCodexExec, stopChild, workerModelCheck } from "./lib/codex-exec.mjs";
+import { createStuckDetector, nudgePrompt } from "./lib/stuck-detector.mjs";
 import { cmdShimInvocation, resolveWindowsCli } from "./lib/platform-command.mjs";
 import {
   acquireTeamOperationLock, assignTask, assertTeamTextSafe, approvalIsValid, consumeApprovalWith, createTask,
@@ -23,6 +24,7 @@ import { memoryAllowance } from "./lib/memory-guard.mjs";
 import { nextResumeAt } from "./lib/usage-limit-reset.mjs";
 import { capacityRecommendation, resolveStartCap, resolveWorkerCap } from "./lib/team-capacity.mjs";
 import { handoffWarnings, quotedNativeCalls } from "./lib/team-warnings.mjs";
+import { FIX_ROUNDS_MAX, HANDOFF_SCHEMA, VERIFIER_SCHEMA, appendRunLedger, claimWarnings, claimsTestsPassed, contractViolations, nextFixRound, outcomeLabel, reasoningEffortFor, resolveWorkerTier, tierModel, renderRunSummary, reviewOutcome, rulingLine, sameShapeWarnings, withOutcome, writeReviewDiff } from "./lib/team-runtime.mjs";
 import { budgetCheck, workerUsageSummary, collectUsage, cacheHitRate, usageCost, buildOwnership, requiredVerifiers, validateLeadReview, workerResources, releaseReviewedLease } from "./lib/team-runtime.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -151,6 +153,8 @@ function planCommand(options) {
   const dirty = Boolean(git(["status", "--porcelain"], repo));
   if (dirty && !options.snapshot) throw new Error("--repo has uncommitted changes. Rerun with --snapshot to base the run on a private snapshot of the working tree (the branch and index stay untouched), or commit first.");
   const plan = readPlan(options["plan-file"]);
+  if (plan.contracts != null && !Array.isArray(plan.contracts)) throw new Error("contracts must be a list of repository-relative paths.");
+  const contracts = (plan.contracts || []).length ? normalizeScope(plan.contracts, repo) : [];
   const id = options.run || `R${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${crypto.randomBytes(2).toString("hex")}`;
   if (!safeRunId(id)) throw new CliUsageError("--run must match the documented run identifier format.");
   const capacity = capacityRecommendation({ contract: CONTRACT });
@@ -187,8 +191,9 @@ function planCommand(options) {
     const sandbox = effectiveSandbox(item.role, role.sandboxMode);
     // A write scope on a read-only role used to surface only at collect time, after the worker ran; refuse it here.
     if (sandbox === "read-only" && Array.isArray(item.writeScope) && item.writeScope.length) throw new Error(`${item.taskId}: role ${item.role} is read-only but the plan gives it a write scope. ${writeRoleSuggestion(briefText)}`);
-    return { taskId: item.taskId, role: item.role, coordinator: item.coordinator || null, checks: item.checks || [], briefFile, briefText, brief: brief.fields, writeScope: sandbox === "read-only" ? [] : normalizeScope(item.writeScope || brief.fields.scope, repo), sandbox, model: role.model, roleInstructions: role.developerInstructions };
+    return { taskId: item.taskId, role: item.role, coordinator: item.coordinator || null, checks: item.checks || [], briefFile, briefText, brief: brief.fields, writeScope: sandbox === "read-only" ? [] : normalizeScope(item.writeScope || brief.fields.scope, repo), sandbox, tier: resolveWorkerTier(item.tier, { briefText }), model: role.model, roleInstructions: role.developerInstructions };
   });
+  for (const warning of sameShapeWarnings(workers)) briefWarnings.push(warning);
   if (new Set(workers.map((w) => w.taskId)).size !== workers.length) throw new Error("Worker taskId values must be unique.");
   for (let i = 0; i < workers.length; i += 1) for (let j = i + 1; j < workers.length; j += 1) if (scopesOverlap(workers[i].writeScope, workers[j].writeScope) && !options['serialize-overlaps']) throw new Error(`Write scopes overlap: ${workers[i].taskId} and ${workers[j].taskId}. Use --serialize-overlaps to order these tasks.`);
   const ownership = buildOwnership(workers);
@@ -202,27 +207,35 @@ function planCommand(options) {
   if (fs.existsSync(runFile(options.state, id))) throw new Error(`Run already exists: ${id}.`);
   // Snapshot last, after every refusal above, so a refused plan leaves no ref behind.
   const snapshot = dirty ? createSnapshot(repo, id) : null;
-  const run = { schemaVersion: 1, revision: 0, runId: id, status: "planned", planHash: hashPlan(workers), repo, repoName: path.basename(repo), baseBranch, baseCommit: snapshot ? snapshot.commit : headCommit(repo), baseHead: headCommit(repo), snapshot, integrationBranch: `${CONTRACT.branches.integrationPrefix}${id}`, integrationWorktree: path.join(root, "_integration"), worktreeRoot: root, planFile: path.resolve(options["plan-file"]), profile, model: "gpt-6-luna", maxWorkers: workerCap, capacity: { recommended: capacity.recommended, ceiling: capacity.ceiling, source: capacity.source, reason: capacity.reason, measuredAt: capacity.measuredAt, requested: options["max-workers"] == null ? null : Number(options["max-workers"]), ownerOverride: options["max-workers"] != null && Number(options["max-workers"]) > capacity.recommended }, maxMinutes, checks: [...new Set(workers.flatMap((w) => w.checks))], plannedAt, startedAt: null, approvals: { start: null, merge: null }, supervisor: { pid: null, createdAt: null, heartbeatAt: null }, workers: workers.map((w) => ({ taskId: w.taskId, role: w.role, coordinator: w.coordinator, sandbox: w.sandbox, writeScope: w.writeScope, worktree: null, branch: null, promptHash: null, status: "planned", pid: null, cmdShim: null, processCreatedAt: null, codexThreadId: null, pane: null, startedAt: null, finishedAt: null, lastEventAt: null, exitCode: null, failure: null, usage: null, verdict: null, changedPaths: [], outsideScope: [], leaseRenewedAt: null })), usage: {}, history: [{ at: plannedAt, event: "planned" }] };
+  const run = { schemaVersion: 1, revision: 0, runId: id, status: "planned", planHash: hashPlan(workers), repo, repoName: path.basename(repo), baseBranch, baseCommit: snapshot ? snapshot.commit : headCommit(repo), baseHead: headCommit(repo), snapshot, integrationBranch: `${CONTRACT.branches.integrationPrefix}${id}`, integrationWorktree: path.join(root, "_integration"), worktreeRoot: root, planFile: path.resolve(options["plan-file"]), profile, model: "gpt-6-luna", maxWorkers: workerCap, capacity: { recommended: capacity.recommended, ceiling: capacity.ceiling, source: capacity.source, reason: capacity.reason, measuredAt: capacity.measuredAt, requested: options["max-workers"] == null ? null : Number(options["max-workers"]), ownerOverride: options["max-workers"] != null && Number(options["max-workers"]) > capacity.recommended }, maxMinutes, checks: [...new Set(workers.flatMap((w) => w.checks))], plannedAt, startedAt: null, approvals: { start: null, merge: null }, supervisor: { pid: null, createdAt: null, heartbeatAt: null }, workers: workers.map((w) => ({ taskId: w.taskId, role: w.role, coordinator: w.coordinator, sandbox: w.sandbox, tier: w.tier || null, writeScope: w.writeScope, worktree: null, branch: null, promptHash: null, status: "planned", pid: null, cmdShim: null, processCreatedAt: null, codexThreadId: null, pane: null, startedAt: null, finishedAt: null, lastEventAt: null, exitCode: null, failure: null, usage: null, durationMs: null, outcome: null, verdict: null, changedPaths: [], outsideScope: [], leaseRenewedAt: null })), usage: {}, history: [{ at: plannedAt, event: "planned" }] };
   run.ownership = ownership.ownership;
   run.verifierRoles = verifierRoles;
   run.routingProfiles = plan.routingProfiles || [];
+  run.contracts = contracts;
   run.setupJournal = [{ event: 'proposed', at: plannedAt, planHash: run.planHash }];
   run.workers = run.workers.map((worker, index) => ({ ...worker, dependsOn: ownership.dependencies[worker.taskId], resources: workerResources(root, index) }));
   const directory = path.dirname(runFile(options.state, id)); fs.mkdirSync(directory, { recursive: true });
   if (fs.existsSync(runFile(options.state, id))) throw new Error(`Run already exists: ${id}.`);
   writeRunRecord(runFile(options.state, id), run);
   const briefDirectory = path.join(directory, id, "briefs"); fs.mkdirSync(briefDirectory, { recursive: true });
+  appendRunLedger(path.join(directory, id), id, `Plan: ${workers.length} worker(s)${contracts.length ? `; lead-owned contracts: ${contracts.join(", ")}` : ""}`, `repo ${run.repoName} | base ${baseBranch}@${run.baseCommit.slice(0, 8)} | planned ${plannedAt}`);
   for (const worker of workers) fs.writeFileSync(path.join(briefDirectory, `${worker.taskId}.md`), assertTeamTextSafe(worker.briefText), "utf8");
+  const createdTaskIds = [];
   try {
     for (const w of workers) {
       const taskInfo = { id: w.taskId, title: `Team run ${id}: ${w.role}`, ownerCoordinator: w.coordinator || "leadership_coordinator", ownerAgent: "codex", ownerSession: `team-${id}`, ...(w.sandbox === "read-only" ? {} : { writeRepo: path.basename(repo), writePaths: w.writeScope.join(", ") }) };
-      createTask(options.state, taskInfo);
+      createTask(options.state, taskInfo); createdTaskIds.push(w.taskId);
       setBrief(options.state, { taskId: w.taskId, brief: w.briefText });
       const dependencyIds = dependencyRelatedTaskIds(run, w.taskId);
       assignTask(options.state, { taskId: w.taskId, ownerAgent: "codex", ownerSession: `team-${id}`, ownerCoordinator: w.coordinator || "leadership_coordinator", ...(dependencyIds.length ? { allowOverlapTaskIds: dependencyIds } : {}) });
       transitionTask(options.state, { taskId: w.taskId, status: "todo" });
     }
-  } catch (error) { updateRunRecord(runFile(options.state, id), (current) => ({ ...current, status: "failed", failure: error.message, history: [...current.history, { at: now(), event: "planning_failed" }] })); throw error; }
+  } catch (error) {
+    // A plan that fails part-way must not leave board tasks behind: they would block a re-plan with the same task ids
+    // ("Task already exists") and their write scopes would still count as live leases.
+    for (const taskId of createdTaskIds) { try { transitionTask(options.state, { taskId, status: "cancelled", reason: `planning of ${id} failed` }); } catch { /* best effort */ } }
+    updateRunRecord(runFile(options.state, id), (current) => ({ ...current, status: "failed", failure: error.message, history: [...current.history, { at: now(), event: "planning_failed" }] })); throw error;
+  }
   output({ ok: true, planHash: run.planHash.slice(0, 12), ...(briefWarnings.length ? { briefWarnings } : {}), run: readRun(options.state, id) }, options.json); return 0;
 }
 // Snapshot of a dirty working tree: tracked changes plus untracked, non-ignored files, written through a temporary
@@ -360,7 +373,7 @@ function startCommandLocked(options, wasInterrupted = () => false, lockedAt = no
       const { developerInstructions } = readRoleToml(worker.role), prompt = composePrompt(developerInstructions, run, worker, brief);
       const schema = path.join(run.worktreeRoot, `${worker.taskId}.handoff.schema.json`), promptPath = path.join(run.worktreeRoot, `${worker.taskId}.prompt.md`);
       fs.writeFileSync(promptPath, prompt, "utf8"); fs.writeFileSync(schema, JSON.stringify(HANDOFF_SCHEMA, null, 2), "utf8"); generatedFiles.push(promptPath, schema);
-      updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, worktree: wt, branch, promptHash: crypto.createHash("sha256").update(prompt).digest("hex") } : w) }));
+      updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, worktree: wt, branch, promptHash: crypto.createHash("sha256").update(prompt).digest("hex"), briefBytes: Buffer.byteLength(prompt) } : w) }));
       if (!(worker.dependsOn || []).length) {
         const allowOverlapTaskIds = dependencyRelatedTaskIds(run, worker.taskId);
         if (worker.sandbox !== "read-only") renewLease(options.state, { taskId: worker.taskId, minutes: CONTRACT.limits.leaseMinutes, ...(allowOverlapTaskIds.length ? { allowOverlapTaskIds } : {}) });
@@ -394,10 +407,11 @@ function startCommandLocked(options, wasInterrupted = () => false, lockedAt = no
     throw error;
   }
 }
-const HANDOFF_SCHEMA = { type: "object", additionalProperties: false, required: ["outcome", "evidence", "changedScope", "risks", "openQuestions", "needs", "nextVerification", "verdict", "mutationCheck"], properties: { outcome: { type: "string" }, evidence: { type: "array", items: { type: "string" } }, changedScope: { type: "array", items: { type: "string" } }, risks: { type: "array", items: { type: "string" } }, openQuestions: { type: "array", items: { type: "string" } }, needs: { type: "array", items: { type: "object", additionalProperties: false, required: ["role", "why"], properties: { role: { type: "string" }, why: { type: "string" } } } }, nextVerification: { type: "string" }, verdict: { enum: ["pass", "warn", "partial", "blocked", "fail"] }, mutationCheck: { type: "object", additionalProperties: false, required: ["claimedPaths", "outsideScope"], properties: { claimedPaths: { type: "array", items: { type: "string" } }, outsideScope: { type: "array", items: { type: "string" } } } } } };
+// HANDOFF_SCHEMA and VERIFIER_SCHEMA live in lib/team-runtime.mjs.
 function composePrompt(roleInstructions, run, worker, item) {
   const text = item.briefText || fs.readFileSync(path.resolve(path.dirname(run.planFile), item.briefFile || ""), "utf8");
-  return composeWorkerPrompt({ roleInstructions, runId: run.runId, taskId: worker.taskId, role: worker.role, brief: text });
+  const prompt = composeWorkerPrompt({ roleInstructions, runId: run.runId, taskId: worker.taskId, role: worker.role, brief: text });
+  return run.contracts?.length ? `${prompt}\n\n## Lead-owned contracts\nRead these paths if you need them; do not modify them (integration rejects a diff that touches them): ${run.contracts.join(", ")}` : prompt;
 }
 function readPlanForRun(state, run) {
   // Planned metadata stores validated brief content without storing filesystem paths.
@@ -441,6 +455,8 @@ async function statusCommand(options) {
   const totalUsage = collectUsage(run.workers);
   const usage = { workers: run.workers.map((worker) => workerUsageSummary(worker)), total: { inputTokens: totalUsage.input_tokens || 0, cachedInputTokens: totalUsage.cached_input_tokens || 0, outputTokens: totalUsage.output_tokens || 0, cacheHitRate: cacheHitRate(totalUsage), costUsd: usageCost(totalUsage) } };
   const snapshot = { ok: true, ...(waitChange ? { changed } : {}), usage, run, planHash: run.planHash?.slice(0, 12) || null, supervisor: { alive: supervisorAlive, heartbeatAgeMs: Number.isFinite(supervisorAge) ? supervisorAge : null }, resumeAt, warnings };
+  // The summary is refreshed by a plain `status` only (not by watch ticks) and only when its content changed.
+  if (!watchSeconds) try { const reports = path.join(path.dirname(runFile(options.state, run.runId)), run.runId, "reports"), file = path.join(reports, "summary.md"), text = renderRunSummary(run); fs.mkdirSync(reports, { recursive: true }); if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== text) fs.writeFileSync(file, text, "utf8"); } catch { /* the summary is best effort */ }
   if (options.json) snapshots.push(snapshot); else output(snapshot, false);
   if (waitChange) break;
   if (Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, Math.min(1000, deadline - Date.now())));
@@ -613,10 +629,23 @@ function superviseCommand(options) {
         settleWorker(file, worker.taskId, "failed", 1, "budget_exceeded", { usage: { ...usage, turns } });
       }
     };
+    // H21 stuck detector: the same command four times in a row stops the worker and resumes its thread with a nudge (once).
+    const stuck = { hit: null, nudges: 0 };
+    const detector = createStuckDetector({ repeat: 4, noChangeTurns: Number(process.env.AGENTCHEF_TEAM_STUCK_NOCHANGE_TURNS) || 0 });
+    const onEvent = (event) => {
+      if (stuck.hit) return;
+      const hit = detector.observe(event); if (!hit) return;
+      stuck.hit = hit;
+      try { appendEvent(file, worker.taskId, { type: "stuck_detected", at: now(), ...hit }); } catch { /* observer only */ }
+      const entry = activeMap.get(worker.taskId); if (entry) stopChild(entry.child, { createdAt: entry.createdAt });
+    };
+    // H24: an "Exact change" brief runs on the cheap tier; H17: a scheduled fix round may carry its own effort.
+    const execBase = { worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: tierModel(worker.tier) || run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, effort: reasoningEffortFor({ briefText: item.briefText, worker }), onUsage: onBudgetUsage, onEvent, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) };
     let execution;
-    try { execution = spawnCodexExec({ resumeThreadId: worker.resumeThreadId || undefined, prompt, worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, onUsage: onBudgetUsage, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) }); }
+    try { execution = retryTransient(({ attempt, threadId }) => spawnCodexExec({ ...execBase, resumeThreadId: threadId || worker.resumeThreadId || undefined, prompt: attempt > 0 && threadId ? TRANSIENT_RETRY_PROMPT : prompt }), { onRetry: ({ attempt, delay, failure }) => appendEvent(file, worker.taskId, { type: "transient_retry", at: now(), attempt, delayMs: delay, message: failure?.message }) }); }
     catch (error) { settleWorker(file, worker.taskId, "failed", 1, error.message); return; }
-    const child = execution.child; const createdAt = processCreatedAt(child?.pid) || null; activeMap.set(worker.taskId, { child, createdAt });
+    const child = execution.child; const createdAt = processCreatedAt(child?.pid) || null;
+    activeMap.set(worker.taskId, { get child() { return execution.child; }, get createdAt() { return execution.child?.pid === child?.pid ? createdAt : processCreatedAt(execution.child?.pid) || null; } });
     try { updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...transitionWorker(w, "running"), pid: child?.pid || null, cmdShim: child?.agentChefCmdShim === true, processCreatedAt: createdAt, startedAt: now() } : w) })); }
     catch { /* keep the spawned child owned and monitored */ }
     try {
@@ -627,6 +656,17 @@ function superviseCommand(options) {
       const abortFile = path.join(path.dirname(file), run.runId, "control", "abort.json");
       // Early delivery check: a literal secret or an empty write worktree used to surface only at collect time, after
       // the worker's whole budget was spent. One fix-up turn on the same thread repairs it while the context is warm.
+      if (stuck.hit && stuck.nudges < 1 && result.threadId && !fs.existsSync(abortFile)) {
+        const hit = stuck.hit; stuck.nudges += 1; stuck.hit = null; detector.reset();
+        try {
+          appendEvent(file, worker.taskId, { type: "stuck_nudge", at: now(), kind: hit.kind });
+          updateRunRecord(file, (current) => ({ ...current, history: [...current.history, { at: now(), event: "worker_stuck_nudge", taskId: worker.taskId, kind: hit.kind }] }));
+          const nudge = spawnCodexExec({ ...execBase, resumeThreadId: result.threadId, prompt: nudgePrompt(hit) });
+          activeMap.set(worker.taskId, { child: nudge.child, createdAt: processCreatedAt(nudge.child?.pid) || null });
+          const second = await nudge;
+          result = { ...second, threadId: second.threadId || result.threadId, usage: addUsage(result.usage, second.usage) };
+        } catch (error) { result = { ...result, failure: { kind: "exec_failed", message: `stuck nudge failed: ${error.message}` }, exitCode: 1 }; }
+      }
       const fixupDone = worker.pendingFixup && worker.resumeThreadId;
       if (result.exitCode === 0 && !result.failure && result.threadId && !fs.existsSync(abortFile) && !fixupDone) {
         let problem = null;
@@ -691,11 +731,12 @@ function writeRoleSuggestion(text, routing = JSON.parse(fs.readFileSync(path.joi
   const choice = (top?.profile.agents || []).find((agent) => writers.has(agent)) || (writers.has("docs_author") ? "docs_author" : [...writers][0]);
   return choice ? `Use a writing role such as ${choice}${top ? ` (routing profile ${top.profile.id})` : ""}, or drop writeScope for a read-only report.` : "Use a writing role, or drop writeScope for a read-only report.";
 }
+const TRANSIENT_RETRY_PROMPT = "The previous turn was interrupted by a transient connection error. Continue the task where you stopped and return the JSON handoff again. Team rules still apply.";
 function settleWorker(file, taskId, status, exitCode, failure, result = {}) {
   updateRunRecord(file, (current) => {
     const worker = current.workers.find((w) => w.taskId === taskId);
     if (!worker || ["failed", "paused_limit", "timed_out", "aborted", "scope_violation", "rejected_content", "collected", "integrated", "conflict"].includes(worker.status)) return current;
-    return { ...current, workers: current.workers.map((w) => w.taskId === taskId ? { ...transitionWorker(w, status), exitCode, failure, finishedAt: now(), usage: result.usage ?? w.usage ?? null, codexThreadId: result.threadId ?? w.codexThreadId ?? null, lastEventAt: now() } : w), history: [...current.history, { at: now(), event: `worker_${status}`, taskId }] };
+    return { ...current, workers: current.workers.map((w) => w.taskId === taskId ? withOutcome({ ...transitionWorker(w, status), exitCode, failure, finishedAt: now(), durationMs: w.startedAt ? Math.max(0, Date.now() - Date.parse(w.startedAt)) : null, usage: result.usage ?? w.usage ?? null, codexThreadId: result.threadId ?? w.codexThreadId ?? null, lastEventAt: now() }) : w), history: [...current.history, { at: now(), event: `worker_${status}`, taskId }] };
   });
 }
 function appendEvent(file, taskId, event) { const location = path.join(path.dirname(file), path.basename(file, ".json"), taskId, "events.jsonl"); fs.mkdirSync(path.dirname(location), { recursive: true }); fs.appendFileSync(location, `${JSON.stringify(event)}\n`); }
@@ -866,6 +907,7 @@ function collectCommandLocked(options) {
       if (head !== run.baseCommit) priorCommit = head;
     }
     const outside = changed.filter((item) => !pathWithinScope(item, worker.writeScope));
+    if (worker.sandbox !== "read-only") warnings.push(...claimWarnings({ handoff, actualPaths: changed }));
     if (outside.length) {
       partial = true;
       updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "scope_violation"), changedPaths: changed, outsideScope: [...new Set([...outside, ...handoff.mutationCheck.outsideScope])], verdict: handoff.verdict, failure: "actual worktree changes exceed the declared write scope" } : item), history: [...current.history, { at: now(), event: "scope_violation", taskId: worker.taskId }] }));
@@ -930,9 +972,10 @@ function collectCommandLocked(options) {
       updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "failed"), failure: `coordination board rejected collection: ${error.message}` } : item) }));
       continue;
     }
-    updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "collected"), verdict: handoff.verdict, warnings, changedPaths: changed, outsideScope: [], reportId, commit, patchFile, patchHash } : item), history: [...current.history, { at: now(), event: priorCommit ? "worker_collected_existing_commit" : "worker_collected", taskId: worker.taskId, ...(commitWarning ? { warning: commitWarning } : {}) }] }));
+    updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "collected"), diffBytes: patch.length, verdict: handoff.verdict, warnings, testsClaim: claimsTestsPassed(handoff), changedPaths: changed, outsideScope: [], reportId, commit, patchFile, patchHash } : item), history: [...current.history, { at: now(), event: priorCommit ? "worker_collected_existing_commit" : "worker_collected", taskId: worker.taskId, ...(commitWarning ? { warning: commitWarning } : {}) }] }));
     if (handoff.verdict !== "pass") partial = true;
   }
+  if (readRun(options.state, options.run).workers.some((worker) => outcomeLabel(worker) && outcomeLabel(worker) !== worker.outcome)) updateRunRecord(file, (record) => ({ ...record, workers: record.workers.map(withOutcome) }));
   const current = readRun(options.state, options.run);
   if (current.workers.every((worker) => ["collected", "scope_violation", "rejected_content", "failed", "aborted", "timed_out", "paused_limit"].includes(worker.status))) {
     if (current.status !== "collected") updateRunRecord(file, (record) => ({ ...transitionRun(record, "collected"), history: [...record.history, { at: now(), event: "collection_complete" }] }));
@@ -1009,6 +1052,14 @@ function integrateCommandLocked(options) {
       merged.push(worker.taskId);
       continue;
     }
+    const runDirectory = path.join(path.dirname(file), run.runId);
+    const violated = contractViolations(worker.changedPaths || [], run.contracts || []);
+    if (violated.length) {
+      conflicts.push(...violated);
+      updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? withOutcome({ ...transitionWorker(item, "conflict"), outsideScope: [...new Set([...item.outsideScope, ...violated])], failure: "worker diff touches lead-owned contract files" }) : item), history: [...current.history, { at: now(), event: "contract_violation", taskId: worker.taskId, paths: violated }] }));
+      appendRunLedger(runDirectory, run.runId, rulingLine(`${worker.taskId} rejected: diff touches lead-owned contracts ${violated.join(", ")}`));
+      continue;
+    }
     let appliedPatch = null, integrated = false;
     try {
       const emptyHooks = path.join(path.dirname(file), run.runId, "empty-hooks"); fs.mkdirSync(emptyHooks, { recursive: true });
@@ -1016,6 +1067,7 @@ function integrateCommandLocked(options) {
         const patch = fs.readFileSync(worker.patchFile);
         if (crypto.createHash('sha256').update(patch).digest('hex') !== worker.patchHash) throw new Error('Collected delivery patch changed.');
         assertAddedDiffTextSafe(patch.toString('utf8'));
+        writeReviewDiff(path.join(runDirectory, 'reports'), worker.taskId, patch);
         git(['apply', '--check', '--index', worker.patchFile], cwd);
         const before = git(['rev-parse', 'HEAD'], cwd);
         const intent = { taskId: worker.taskId, before, tree: integrationPatchTree(cwd, before, worker.patchFile, path.dirname(file)), subject: 'feat(team-mode): ' + worker.taskId + ' integration', patchHash: worker.patchHash };
@@ -1035,13 +1087,15 @@ function integrateCommandLocked(options) {
       const paths = [...new Set([...conflictPaths(cwd), ...(worker.changedPaths || [])])];
       try { git(["merge", "--abort"], cwd); } catch { /* preserve the recorded conflict as the primary result */ }
       conflicts.push(...paths);
-      updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "conflict"), outsideScope: [...new Set([...item.outsideScope, ...paths])] } : item) }));
+      updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? withOutcome({ ...transitionWorker(item, "conflict"), outsideScope: [...new Set([...item.outsideScope, ...paths])] }) : item) }));
+      appendRunLedger(runDirectory, run.runId, rulingLine(`${worker.taskId} not integrated: conflict on ${paths.join(", ") || "unknown paths"}`));
     }
     if (integrated) {
       // Keep this state write outside the Git failure handler: a durable intent
       // reconciles a successful commit if storage fails here.
       updateRunRecord(file, current => ({ ...current, integrationIntent: null, workers: current.workers.map(item => item.taskId === worker.taskId ? transitionWorker(item, 'integrated') : item), history: [...current.history, { at: now(), event: 'worker_integrated', taskId: worker.taskId }] }));
       merged.push(worker.taskId);
+      appendRunLedger(runDirectory, run.runId, rulingLine(`${worker.taskId} integrated`));
     }
   }
   const checks = [], checkList = options.check ? (Array.isArray(options.check) ? options.check : [options.check]) : run.checks;
@@ -1059,8 +1113,11 @@ function integrateCommandLocked(options) {
   const runDir = path.join(path.dirname(file), run.runId); fs.mkdirSync(runDir, { recursive: true });
   fs.writeFileSync(path.join(runDir, "integration.diff"), diff, "utf8"); fs.writeFileSync(path.join(runDir, "integration.stat"), stat, "utf8");
   const ok = conflicts.length === 0 && checksOk && merged.length === run.workers.length;
-  updateRunRecord(file, (current) => ({ ...transitionRun(current, "integrated"), workers: current.workers.map((item) => merged.includes(item.taskId) && item.status === "collected" ? transitionWorker(item, "integrated") : item), integration: { worktree: cwd, merged, conflicts: [...new Set(conflicts)], checks, ok, diffStat: stat, commit: integrationCommit }, history: [...current.history, { at: now(), event: "integration_complete" }] }));
-  output({ ok, run: readRun(options.state, options.run), conflicts: [...new Set(conflicts)], checks }, options.json);
+  // H20: a worker that claimed passing tests while a host check failed.
+  const claims = checksOk ? [] : run.workers.filter((item) => item.testsClaim).flatMap((item) => claimWarnings({ checks, testsClaim: true }).map((message) => `${item.taskId}: ${message}`));
+  updateRunRecord(file, (current) => ({ ...transitionRun(current, "integrated"), workers: current.workers.map((item) => merged.includes(item.taskId) && item.status === "collected" ? transitionWorker(item, "integrated") : item).map(withOutcome), integration: { worktree: cwd, merged, conflicts: [...new Set(conflicts)], checks, ok, diffStat: stat, commit: integrationCommit, ...(claims.length ? { claimWarnings: claims } : {}) }, history: [...current.history, { at: now(), event: "integration_complete" }, ...(claims.length ? [{ at: now(), event: "claim_check_warning", warnings: claims }] : [])] }));
+  appendRunLedger(runDir, run.runId, rulingLine(`integration ${ok ? "ok" : "failed"}: ${merged.length}/${run.workers.length} worker(s) merged, ${conflicts.length} conflict path(s), checks ${checksOk ? "pass" : "fail"}`));
+  output({ ok, run: readRun(options.state, options.run), conflicts: [...new Set(conflicts)], checks, ...(claims.length ? { claimWarnings: claims } : {}) }, options.json);
   return ok ? 0 : 4;
 }
 // After a failed integration the conductor may repair the integration branch (a recorded conductor commit). --recheck
@@ -1135,7 +1192,7 @@ async function verifyCommand(options) {
   const integrationCommit = git(["rev-parse", "HEAD"], run.integrationWorktree);
   if (run.integration.commit && integrationCommit !== run.integration.commit) throw new Error("Integration worktree changed after integration checks.");
   const schema = path.join(run.worktreeRoot, "verifier.schema.json"), final = path.join(run.worktreeRoot, `verification.${verifierRole}.final.json`);
-  fs.writeFileSync(schema, JSON.stringify(HANDOFF_SCHEMA, null, 2));
+  fs.writeFileSync(schema, JSON.stringify(VERIFIER_SCHEMA, null, 2));
   let exec;
   try { exec = spawnCodexExec({ prompt, worktree: run.integrationWorktree, runDir: path.join(path.dirname(file), run.runId, "verification"), schema, output: final, runId: run.runId, taskId: "TASK-VERIFIER", role: verifierRole, boardState: path.resolve(options.state), sandbox: "read-only", model: run.model, profile: run.profile, maxWorkers: run.maxWorkers }); }
   catch (error) { exec = Promise.resolve({ exitCode: 1, threadId: null, failure: { message: error.message } }); exec.child = null; }
@@ -1149,14 +1206,43 @@ async function verifyCommand(options) {
   }
   const handoff = result.exitCode === 0 && fs.existsSync(final) ? (() => { try { return parseWorkerHandoff(fs.readFileSync(final, "utf8")).data; } catch { return null; } })() : null;
   try { fs.rmSync(final, { force: true }); } catch {}
+  // H18: a failed spec verdict or a critical/major finding fails the review; minor findings only reach the ledger.
+  const review = reviewOutcome(handoff);
+  if (handoff && (verdict === "pass" || verdict === "warn") && review.fail) { verdict = "fail"; failure = failure || `two-verdict review failed: ${[review.specFail ? "spec verdict fail" : "", review.blocking.length ? `${review.blocking.length} critical/major finding(s)` : ""].filter(Boolean).join(", ")}`; }
   const reportId = `verification-${run.runId}-${verifierRole}.md`, reportDir = path.join(path.dirname(file), run.runId, "reports"); fs.mkdirSync(reportDir, { recursive: true });
-  fs.writeFileSync(path.join(reportDir, reportId), `# Independent verification\n\nVerdict: ${verdict}\n\nOutcome: ${handoff?.outcome || "Verifier did not provide a valid handoff."}\n\nEvidence:\n${(handoff?.evidence || []).map((item) => `- ${item}`).join("\n") || "- None"}\n\nRisks:\n${(handoff?.risks || []).map((item) => `- ${item}`).join("\n") || "- None"}\n\nChecks: ${run.checks.join(", ") || "No commands specified; integration diff compared with briefs."}\n\n${failure || "No execution failure."}\n`, "utf8");
+  fs.writeFileSync(path.join(reportDir, reportId), `# Independent verification\n\nVerdict: ${verdict}\n\nOutcome: ${handoff?.outcome || "Verifier did not provide a valid handoff."}\n\nEvidence:\n${(handoff?.evidence || []).map((item) => `- ${item}`).join("\n") || "- None"}\n\nRisks:\n${(handoff?.risks || []).map((item) => `- ${item}`).join("\n") || "- None"}\n\nSpec verdict: ${handoff?.specVerdict ?? "n/a"}\n\nQuality findings:\n${(handoff?.qualityFindings || []).map((item) => `- [${item.severity}] ${item.text}`).join("\n") || "- None"}\n\nChecks: ${run.checks.join(", ") || "No commands specified; integration diff compared with briefs."}\n\n${failure || "No execution failure."}\n`, "utf8");
+  if (review.ledger.length) fs.appendFileSync(path.join(reportDir, "quality-ledger.md"), `## ${verifierRole} ${now()}\n${review.ledger.map((item) => `- [minor] ${item.text}`).join("\n")}\n\n`, "utf8");
   if (verdict === "pass" || verdict === "warn") for (const worker of run.workers) addEvidence(options.state, { taskId: worker.taskId, evidence: `verified-by: ${verifierRole} - ${verdict}` });
+  // H17 bounded fix loop: a failed verification that produced a real review schedules a fix round (1-2 resume the worker thread,
+  // 3 starts a new thread at high effort); after that the run stops as failed. Verifier crashes and timeouts do not use up a round.
+  let scheduled = null, exhausted = false;
   updateRunRecord(file, current => {
     const verificationResults = { ...(current.verificationResults || {}), [verifierRole]: { verdict, reportId, threadId: result.threadId || null, at: now(), failure, integrationCommit } };
     const all = (current.verifierRoles || [CONTRACT.verification.roleId]).every(role => ['pass', 'warn'].includes(verificationResults[role]?.verdict) && verificationResults[role].integrationCommit === integrationCommit);
-    return { ...(all && (!options._quiet || options._last) ? transitionRun(current, 'verified') : current), verificationResults, verification: { verdict: all ? (Object.values(verificationResults).some(r => r.verdict === 'warn') ? 'warn' : 'pass') : 'fail', reportId, at: now(), failure, integrationCommit }, history: [...current.history, { at: now(), event: 'verification_complete', role: verifierRole, verdict }] };
+    const final = !options._quiet || options._last;
+    let next = all && final ? transitionRun(current, 'verified') : current, fixLoop = current.fixLoop;
+    const history = [...current.history, { at: now(), event: 'verification_complete', role: verifierRole, verdict }];
+    // A round is consumed only by a definite fail on an integration commit no earlier round has verified: re-verifying the same
+    // commit, or a partial/blocked verifier handoff (it could not judge), schedules nothing.
+    const verifiedCommits = current.fixLoop?.verifiedCommits || [];
+    const consumesRound = !['partial', 'blocked'].includes(verdict) && !verifiedCommits.includes(integrationCommit);
+    if (!all && handoff && final && consumesRound) {
+      const round = nextFixRound(current.fixLoop?.rounds || 0);
+      if (round) {
+        const target = current.workers.find(w => w.sandbox !== 'read-only');
+        scheduled = { ...round, taskId: target?.taskId || null, resumeThreadId: round.mode === 'resume' ? target?.codexThreadId || null : null, reportId, at: now() };
+        // fixLoop.scheduled is a record for the conductor: team-run does not start the fix worker itself; the conductor reads it and acts.
+        fixLoop = { rounds: round.round, exhausted: false, scheduled, verifiedCommits: [...verifiedCommits, integrationCommit] };
+        history.push({ at: now(), event: 'fix_round_scheduled', round: round.round, mode: round.mode, taskId: scheduled.taskId });
+      } else {
+        exhausted = true; fixLoop = { ...current.fixLoop, scheduled: null, exhausted: true };
+        next = { ...transitionRun(current, 'failed'), failure: `verification still failing after ${FIX_ROUNDS_MAX} fix rounds` };
+        history.push({ at: now(), event: 'fix_loop_exhausted' });
+      }
+    } else if (all && fixLoop) fixLoop = { ...fixLoop, scheduled: null };
+    return { ...next, ...(fixLoop ? { fixLoop } : {}), verificationResults, verification: { verdict: all ? (Object.values(verificationResults).some(r => r.verdict === 'warn') ? 'warn' : 'pass') : 'fail', reportId, at: now(), failure, integrationCommit }, history };
   });
+  appendRunLedger(path.join(path.dirname(file), run.runId), run.runId, rulingLine(`verification ${verifierRole}: ${verdict}${scheduled ? `; fix round ${scheduled.round} scheduled (${scheduled.mode})` : ""}${exhausted ? "; fix loop exhausted, run failed" : ""}`));
   if (!options._quiet) output({ ok: verdict === "pass" || verdict === "warn", run: readRun(options.state, options.run) }, options.json);
   return verdict === "pass" || verdict === "warn" ? 0 : 4;
 }
@@ -1196,6 +1282,7 @@ function mergeCommandLocked(options) {
     try { git(["merge", "--abort"], run.repo); } catch { /* preserve the state update failure as the primary result */ }
     throw error;
   }
+  appendRunLedger(path.join(path.dirname(file), run.runId), run.runId, rulingLine(`merged ${run.integrationBranch} into ${run.baseBranch}`));
   if (options["cleanup-approved"] && !options["keep-worktrees"]) try { removeWorktrees(run); } catch (error) { output({ ok: true, run: readRun(options.state, options.run), cleanupWarning: `Run merged; worktree cleanup failed: ${error.message}` }, options.json); return 0; }
   output({ ok: true, run: readRun(options.state, options.run) }, options.json); return 0;
 }

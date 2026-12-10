@@ -1,6 +1,7 @@
 ---
 name: gptpro-handoff
 description: Author a manifest-bound GPT Pro (ChatGPT Project) prompt and verify the returned report against the live repository. Use when asking GPT Pro for an architecture, bug, security, or optimization analysis, or when a GPT Pro report came back and must be checked before implementation.
+disable-model-invocation: true
 ---
 # GPT Pro Handoff and Verification
 

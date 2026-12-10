@@ -1,0 +1,5 @@
+[
+  { "name": "no-changes handoff", "scenario": "noop-pass", "collectExit": 0, "status": "collected", "outcome": "accepted", "outsideScope": [], "failureMatch": null },
+  { "name": "out-of-scope change", "scenario": "outside-scope", "collectExit": 4, "status": "scope_violation", "outcome": "rejected", "outsideScope": ["escape.txt"], "failureMatch": null },
+  { "name": "secret in the diff", "scenario": "fixup-still-secret", "collectExit": 4, "status": "rejected_content", "outcome": "rejected", "outsideScope": [], "failureMatch": "secret|credential|token|password|rejected" }
+]

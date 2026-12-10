@@ -239,6 +239,8 @@ if (result.error) {
     "plugins/agentchef/scripts/codex-process-hygiene.mjs",
     "plugins/agentchef/scripts/agent-spawn-guard.mjs",
     "plugins/agentchef/scripts/routing-hint.mjs",
+    "plugins/agentchef/scripts/verifier-gate.mjs",
+    "plugins/agentchef/scripts/intent-index.mjs",
     "plugins/agentchef/scripts/routing-recommendation.mjs",
     "plugins/agentchef/scripts/routing-index.json",
     "plugins/agentchef/hooks/routing-hint.json",
