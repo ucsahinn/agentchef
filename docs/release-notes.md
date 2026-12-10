@@ -1,5 +1,19 @@
 # Release Notes
 
+## v1.13.0 - 2026-12-10
+
+AgentChef 1.13.0 picks the right model for each team-run worker, measures
+how well runs go, and keeps sensitive skills from starting on their own.
+
+### What Changed
+
+- Team-run workers take a model tier: mechanical work runs on the cheaper
+  model, review and root-cause work on the stronger one.
+- Run summaries carry pilot metrics; a failed plan no longer leaves orphan
+  board tasks; retries honour Retry-After and stuck workers are stopped.
+- `fetch`, `gptpro`, `gptpro-handoff` and `offline-diagram-triplet` run
+  only when you name them.
+
 ## v1.12.0 - 2026-12-10
 
 AgentChef 1.12.0 lets team runs hand work to domain implementers and keeps
