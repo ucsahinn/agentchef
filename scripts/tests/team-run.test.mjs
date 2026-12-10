@@ -920,3 +920,11 @@ test("plan refuses a write scope on a read-only role and suggests a writing role
   assert.notEqual(planned.status, 0);
   assert.match(`${planned.stderr}${planned.stdout}`, /code_mapper is read-only but the plan gives it a write scope\. Use a writing role such as [a-z_]+/);
 });
+
+test("G04 plan keeps each worker's tier in the run record", () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-tier-")); const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
+  const planned = planRun({ temp, state, repo, runId: "R-tier", workers: [{ taskId: "TASK-T1", role: "docs_author", tier: "strong", briefFile: "brief.md", writeScope: ["src/"] }, { taskId: "TASK-T2", role: "code_reviewer", briefFile: "brief.md" }] });
+  const workers = planned.run.workers;
+  assert.equal(workers.find((w) => w.taskId === "TASK-T1").tier, "strong");
+  assert.equal(workers.find((w) => w.taskId === "TASK-T2").tier, null);
+});
