@@ -53,6 +53,9 @@ Workflow tool), and say which reason applies in one line before starting.
    without a command (add `--worktree <repo>` to also check that referenced
    files exist), and `plan` refuses a brief that references a file missing from
    the worktree. Split a task that would take a worker more than about 15 minutes.
+   A plan worker may set `tier`: `cheap` (Luna, low effort; the default for an
+   Exact change brief), `standard` (Luna), or `strong` (Sol, the trial model for
+   PowerShell/Windows work and long debugging); without it the run model is used.
 3. Run `plan`. If the repository has uncommitted changes, add `--snapshot`:
    workers start from a private snapshot commit
    (`refs/agentchef/snapshots/<runId>`) and the user's branch, index and files

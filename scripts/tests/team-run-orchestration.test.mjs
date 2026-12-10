@@ -270,3 +270,15 @@ test("F09 run metrics compute accept rate, tokens per accepted task and flag thr
   assert.match(renderRunSummary(run), /Pilot metrics \(F09\)/); assert.ok(PILOT_THRESHOLDS.minAcceptRate > 0);
   assert.equal(runMetrics({ workers: [] }).acceptRate, null);
 });
+
+test("G04 worker tier picks the model and effort; exact-change briefs default to cheap", async () => {
+  const { WORKER_TIERS, resolveWorkerTier, tierModel, reasoningEffortFor } = await import("../lib/team-runtime.mjs");
+  assert.equal(resolveWorkerTier(undefined), null);
+  assert.equal(resolveWorkerTier(undefined, { briefText: "Exact change: rename foo to bar" }), "cheap");
+  assert.equal(resolveWorkerTier("strong"), "strong");
+  assert.throws(() => resolveWorkerTier("turbo"), /Unknown worker tier/);
+  assert.equal(tierModel("strong"), WORKER_TIERS.strong.model);
+  assert.equal(tierModel(null), null);
+  assert.equal(reasoningEffortFor({ worker: { tier: "cheap" } }), "low");
+  assert.equal(reasoningEffortFor({ worker: { tier: "strong", reasoningEffort: "high" } }), "high");
+});

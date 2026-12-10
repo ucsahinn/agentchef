@@ -24,7 +24,7 @@ import { memoryAllowance } from "./lib/memory-guard.mjs";
 import { nextResumeAt } from "./lib/usage-limit-reset.mjs";
 import { capacityRecommendation, resolveStartCap, resolveWorkerCap } from "./lib/team-capacity.mjs";
 import { handoffWarnings, quotedNativeCalls } from "./lib/team-warnings.mjs";
-import { FIX_ROUNDS_MAX, HANDOFF_SCHEMA, VERIFIER_SCHEMA, appendRunLedger, claimWarnings, claimsTestsPassed, contractViolations, nextFixRound, outcomeLabel, reasoningEffortFor, renderRunSummary, reviewOutcome, rulingLine, sameShapeWarnings, withOutcome, writeReviewDiff } from "./lib/team-runtime.mjs";
+import { FIX_ROUNDS_MAX, HANDOFF_SCHEMA, VERIFIER_SCHEMA, appendRunLedger, claimWarnings, claimsTestsPassed, contractViolations, nextFixRound, outcomeLabel, reasoningEffortFor, resolveWorkerTier, tierModel, renderRunSummary, reviewOutcome, rulingLine, sameShapeWarnings, withOutcome, writeReviewDiff } from "./lib/team-runtime.mjs";
 import { budgetCheck, workerUsageSummary, collectUsage, cacheHitRate, usageCost, buildOwnership, requiredVerifiers, validateLeadReview, workerResources, releaseReviewedLease } from "./lib/team-runtime.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -191,7 +191,7 @@ function planCommand(options) {
     const sandbox = effectiveSandbox(item.role, role.sandboxMode);
     // A write scope on a read-only role used to surface only at collect time, after the worker ran; refuse it here.
     if (sandbox === "read-only" && Array.isArray(item.writeScope) && item.writeScope.length) throw new Error(`${item.taskId}: role ${item.role} is read-only but the plan gives it a write scope. ${writeRoleSuggestion(briefText)}`);
-    return { taskId: item.taskId, role: item.role, coordinator: item.coordinator || null, checks: item.checks || [], briefFile, briefText, brief: brief.fields, writeScope: sandbox === "read-only" ? [] : normalizeScope(item.writeScope || brief.fields.scope, repo), sandbox, model: role.model, roleInstructions: role.developerInstructions };
+    return { taskId: item.taskId, role: item.role, coordinator: item.coordinator || null, checks: item.checks || [], briefFile, briefText, brief: brief.fields, writeScope: sandbox === "read-only" ? [] : normalizeScope(item.writeScope || brief.fields.scope, repo), sandbox, tier: resolveWorkerTier(item.tier, { briefText }), model: role.model, roleInstructions: role.developerInstructions };
   });
   for (const warning of sameShapeWarnings(workers)) briefWarnings.push(warning);
   if (new Set(workers.map((w) => w.taskId)).size !== workers.length) throw new Error("Worker taskId values must be unique.");
@@ -634,7 +634,7 @@ function superviseCommand(options) {
       const entry = activeMap.get(worker.taskId); if (entry) stopChild(entry.child, { createdAt: entry.createdAt });
     };
     // H24: an "Exact change" brief runs on the cheap tier; H17: a scheduled fix round may carry its own effort.
-    const execBase = { worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, effort: reasoningEffortFor({ briefText: item.briefText, worker }), onUsage: onBudgetUsage, onEvent, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) };
+    const execBase = { worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: tierModel(worker.tier) || run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, effort: reasoningEffortFor({ briefText: item.briefText, worker }), onUsage: onBudgetUsage, onEvent, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) };
     let execution;
     try { execution = retryTransient(({ attempt, threadId }) => spawnCodexExec({ ...execBase, resumeThreadId: threadId || worker.resumeThreadId || undefined, prompt: attempt > 0 && threadId ? TRANSIENT_RETRY_PROMPT : prompt }), { onRetry: ({ attempt, delay, failure }) => appendEvent(file, worker.taskId, { type: "transient_retry", at: now(), attempt, delayMs: delay, message: failure?.message }) }); }
     catch (error) { settleWorker(file, worker.taskId, "failed", 1, error.message); return; }

@@ -345,7 +345,16 @@ export function exactChange(text) {
   return body.join("\n").trim();
 }
 export const hasExactChange = (text) => exactChange(text).length>0;
-export function reasoningEffortFor({ briefText="", worker } = {}) { return worker?.reasoningEffort || (hasExactChange(briefText)?"low":null); }
+// G04: a plan may pick a worker tier instead of the run's single model. Luna is the default; Sol is the trial
+// model for PowerShell/Windows work, long debugging and late fix rounds (G05 measures it against Luna).
+export const WORKER_TIERS = Object.freeze({ cheap: { model: "gpt-6-luna", effort: "low" }, standard: { model: "gpt-6-luna", effort: null }, strong: { model: "gpt-6.2-sol", effort: null } });
+export function resolveWorkerTier(tier, { briefText = "" } = {}) {
+  if (tier === undefined || tier === null || tier === "") return hasExactChange(briefText) ? "cheap" : null;
+  if (!Object.hasOwn(WORKER_TIERS, tier)) throw new Error(`Unknown worker tier "${tier}"; use ${Object.keys(WORKER_TIERS).join(", ")}.`);
+  return tier;
+}
+export const tierModel = (tier) => (tier && WORKER_TIERS[tier]?.model) || null;
+export function reasoningEffortFor({ briefText="", worker } = {}) { return worker?.reasoningEffort || (worker?.tier ? WORKER_TIERS[worker.tier]?.effort : null) || (hasExactChange(briefText)?"low":null); }
 // H19 review package: one capped diff per worker.
 export const REVIEW_DIFF_CAP = 200*1024;
 export function capReviewDiff(text, cap=REVIEW_DIFF_CAP) {
