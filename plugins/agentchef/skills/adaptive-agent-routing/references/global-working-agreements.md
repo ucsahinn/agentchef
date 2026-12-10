@@ -33,8 +33,8 @@ Rendered from `catalog/routing-profiles.json` by `scripts/render-target-artifact
 - `onboarding-support`: agents `devex_auditor`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 - `docs-and-adrs`: agents `docs_author`, `devex_auditor`; skills `documentation-and-adrs`, `ai-project-starter`, `offline-diagram-triplet`; auto-skill `documentation-and-adrs`; verifier `test_verifier` (suggested).
 - `external-deep-review`: agents `code_reviewer`, `security_auditor`, `test_verifier`; skills `external-review-workflow`; auto-skill `external-review-workflow`; verifier `test_verifier` (suggested).
-- `gptpro-project-context`: agents `code_reviewer`, `test_verifier`; skills `gptpro`; auto-skill `gptpro`; verifier `test_verifier` (suggested).
-- `gptpro-report-verification`: agents `code_reviewer`, `test_verifier`; skills `gptpro-handoff`; auto-skill `gptpro-handoff`; verifier `test_verifier` (suggested).
+- `gptpro-project-context`: agents `code_reviewer`, `test_verifier`; skills `gptpro`; auto-skill `gptpro` (explicit-only: suggest, do not load); verifier `test_verifier` (suggested).
+- `gptpro-report-verification`: agents `code_reviewer`, `test_verifier`; skills `gptpro-handoff`; auto-skill `gptpro-handoff` (explicit-only: suggest, do not load); verifier `test_verifier` (suggested).
 - `starter-health`: agents `codex_doctor`, `test_verifier`; skills `agentchef-operator`, `context-budget-planner`; auto-skill `agentchef-operator`; verifier `test_verifier` (suggested).
 - `game-dev-godot`: agents `code_mapper`, `root_cause_debugger`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 - `video-edit-render`: agents `qa_lead`; skills none; auto-skill none; verifier `test_verifier` (suggested).

@@ -1,6 +1,7 @@
 ---
 name: offline-diagram-triplet
 description: "Create editable offline diagrams from an English description or Mermaid source. Use when the agent should emit a triplet: Mermaid source, an editable .excalidraw file for excalidraw.com, and rendered SVG/PNG assets with zero network access."
+disable-model-invocation: true
 ---
 
 # Offline Diagram Triplet

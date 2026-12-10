@@ -66,9 +66,12 @@ function parseFrontmatter(text, rel) {
     }
     data[match[1]] = rawValue.replace(/^["']|["']$/g, "");
   }
-  const keys = Object.keys(data).sort();
+  const keys = Object.keys(data).filter((key) => key !== "disable-model-invocation").sort();
   if (keys.join(",") !== "description,name") {
-    failures.push(`${rel} frontmatter must contain only name and description.`);
+    failures.push(`${rel} frontmatter must contain only name, description, and optional disable-model-invocation.`);
+  }
+  if ("disable-model-invocation" in data && data["disable-model-invocation"] !== "true") {
+    failures.push(`${rel} frontmatter disable-model-invocation may only be true.`);
   }
   return data;
 }
@@ -84,7 +87,7 @@ function parseSimpleOpenAiYaml(text, rel) {
   if (!shortDescription) failures.push(`${rel} must define interface.short_description.`);
   if (!defaultPrompt) failures.push(`${rel} must define interface.default_prompt.`);
   if (!allowImplicit) failures.push(`${rel} must define policy.allow_implicit_invocation.`);
-  return { shortDescription, defaultPrompt };
+  return { shortDescription, defaultPrompt, allowImplicit };
 }
 
 function walk(dir) {
@@ -195,6 +198,9 @@ if (!fs.existsSync(pluginManifestPath)) {
           const openAi = parseSimpleOpenAiYaml(readText(openAiYamlPath), `${skillRel}/agents/openai.yaml`);
           if (openAi.shortDescription && (openAi.shortDescription.length < 25 || openAi.shortDescription.length > 80)) {
             failures.push(`${skillRel}/agents/openai.yaml short_description should be 25-80 characters.`);
+          }
+          if (frontmatter["disable-model-invocation"] === "true" && openAi.allowImplicit !== "false") {
+            failures.push(`${skillRel}: disable-model-invocation in SKILL.md requires policy.allow_implicit_invocation: false in agents/openai.yaml.`);
           }
           if (openAi.defaultPrompt && !openAi.defaultPrompt.includes(`$${skillName}`)) {
             failures.push(`${skillRel}/agents/openai.yaml default_prompt must mention $${skillName}.`);

@@ -1,6 +1,7 @@
 ---
 name: fetch
 description: Reconstruct an authorized reference website from a supplied URL with high visual, responsive, interaction, and behavior fidelity. Use only when the user explicitly invokes $fetch or $agentchef:fetch; not for the JavaScript Fetch API, scraping, archiving, credential capture, or deployment.
+disable-model-invocation: true
 ---
 
 # Fetch

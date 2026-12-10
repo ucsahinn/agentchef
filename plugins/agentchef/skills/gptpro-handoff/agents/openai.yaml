@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $gptpro-handoff to write a review-ID-bound GPT Pro prompt for this decision and verify any returned report against the live repository."
 
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false

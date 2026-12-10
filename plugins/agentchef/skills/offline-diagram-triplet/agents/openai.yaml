@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $offline-diagram-triplet to turn this diagram brief into Mermaid, editable Excalidraw, SVG, PNG, and a Markdown snippet."
 
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false
