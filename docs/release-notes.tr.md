@@ -1,5 +1,20 @@
 # Sürüm Notları
 
+## v1.13.0 - 2026-12-10
+
+AgentChef 1.13.0 her takım koşusu işçisi için doğru modeli seçer, koşuların
+ne kadar iyi gittiğini ölçer ve hassas skill'lerin kendiliğinden başlamasını
+önler.
+
+### Değişenler
+
+- Takım koşusu işçileri model kademesi alır: mekanik işler ucuz modelde,
+  inceleme ve kök neden analizi güçlü modelde çalışır.
+- Koşu özetinde pilot metrikleri var; yarıda kalan plan panoda yetim görev
+  bırakmaz; yeniden denemeler Retry-After başlığına uyar, takılan işçi durdurulur.
+- `fetch`, `gptpro`, `gptpro-handoff` ve `offline-diagram-triplet` yalnız
+  adı anılınca çalışır.
+
 ## v1.12.0 - 2026-12-10
 
 AgentChef 1.12.0 takım koşusunda işi alan uygulayıcı rollerine verir ve her

@@ -1,6 +1,6 @@
 # Orkestrasyon adayı
 
-Bu çalışma 1.9.0 takım motorunu genişletir. Paket sürümü 1.12.0 kullanıcı onayıyla
+Bu çalışma 1.9.0 takım motorunu genişletir. Paket sürümü 1.13.0 kullanıcı onayıyla
 hazırlanmıştır; uzaktan yayın ayrı bir adımdır. İkinci çalıştırıcı
 veya brif/handoff sözleşmesi eklenmez.
 

@@ -1,6 +1,6 @@
 # Orchestration candidate
 
-This work extends the 1.9.0 team runtime. Package version 1.12.0 is prepared
+This work extends the 1.9.0 team runtime. Package version 1.13.0 is prepared
 with user approval; remote publication remains a separate step.
 No second executor or brief/handoff contract is introduced.
 

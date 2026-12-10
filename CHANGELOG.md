@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.13.0 - 2026-12-10
+
+- Team runs: each worker takes a model tier (`cheap`/`standard` on
+  gpt-6-luna, `strong` on gpt-6.2-sol); a brief that spells out the exact
+  change defaults to `cheap`. The tier is kept in the run record.
+- Team runs: a plan that fails part-way cancels the board tasks it already
+  created, so the same plan can be created again.
+- Team runs: retry backoff honours `Retry-After` (capped at 60 s); a stuck
+  detector stops idle workers; the run summary carries pilot metrics (accept
+  rate, scope violations, tokens per accepted task, brief/diff ratio) with
+  `briefBytes`/`diffBytes` per worker.
+- Plugin: verifier-gate Stop hook, intent index and spawn-guard updates.
+- Skills: `fetch`, `gptpro`, `gptpro-handoff` and `offline-diagram-triplet`
+  are explicit-only (`disable-model-invocation`, `allow_implicit_invocation:
+  false`); the gptpro routing profiles suggest them instead of loading them.
+  The validator accepts `implicitInvocation: false` only when the Codex
+  metadata agrees.
+- Evals: scorecard (`eval-scorecard`), context-size lint, repo map, skill
+  emitter parity test and spec templates.
+- The working agreement stays under 10 KB; ADR 010 records the cross-family
+  cold review gate.
+
 ## 1.12.0 - 2026-12-10
 
 - Tests: team-run test cleanup retries `rmSync` (`maxRetries`) so Windows
