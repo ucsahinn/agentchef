@@ -928,3 +928,14 @@ test("G04 plan keeps each worker's tier in the run record", () => {
   assert.equal(workers.find((w) => w.taskId === "TASK-T1").tier, "strong");
   assert.equal(workers.find((w) => w.taskId === "TASK-T2").tier, null);
 });
+
+test("a plan that fails part-way cancels the board tasks it already created", () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-plan-rollback-")); const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
+  const existing = runNode(boardCli, ["create", "--state", state, "--id", "TASK-B", "--title", "Already on the board", "--owner-coordinator", "qa_coordinator", "--json"]);
+  assert.equal(existing.status, 0, existing.stderr || existing.stdout);
+  const planned = planRun({ temp, state, repo, runId: "R-rollback", allowFailure: true, workers: [{ taskId: "TASK-A", role: "code_reviewer", briefFile: "brief.md" }, { taskId: "TASK-B", role: "code_reviewer", briefFile: "brief.md" }] });
+  assert.notEqual(planned.planned.status, 0);
+  assert.match(planned.planned.stdout + planned.planned.stderr, /Task already exists: TASK-B/);
+  const board = JSON.parse(fs.readFileSync(state, "utf8"));
+  assert.equal(board.tasks.find((t) => t.id === "TASK-A").status, "cancelled");
+});

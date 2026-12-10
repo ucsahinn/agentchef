@@ -220,16 +220,22 @@ function planCommand(options) {
   const briefDirectory = path.join(directory, id, "briefs"); fs.mkdirSync(briefDirectory, { recursive: true });
   appendRunLedger(path.join(directory, id), id, `Plan: ${workers.length} worker(s)${contracts.length ? `; lead-owned contracts: ${contracts.join(", ")}` : ""}`, `repo ${run.repoName} | base ${baseBranch}@${run.baseCommit.slice(0, 8)} | planned ${plannedAt}`);
   for (const worker of workers) fs.writeFileSync(path.join(briefDirectory, `${worker.taskId}.md`), assertTeamTextSafe(worker.briefText), "utf8");
+  const createdTaskIds = [];
   try {
     for (const w of workers) {
       const taskInfo = { id: w.taskId, title: `Team run ${id}: ${w.role}`, ownerCoordinator: w.coordinator || "leadership_coordinator", ownerAgent: "codex", ownerSession: `team-${id}`, ...(w.sandbox === "read-only" ? {} : { writeRepo: path.basename(repo), writePaths: w.writeScope.join(", ") }) };
-      createTask(options.state, taskInfo);
+      createTask(options.state, taskInfo); createdTaskIds.push(w.taskId);
       setBrief(options.state, { taskId: w.taskId, brief: w.briefText });
       const dependencyIds = dependencyRelatedTaskIds(run, w.taskId);
       assignTask(options.state, { taskId: w.taskId, ownerAgent: "codex", ownerSession: `team-${id}`, ownerCoordinator: w.coordinator || "leadership_coordinator", ...(dependencyIds.length ? { allowOverlapTaskIds: dependencyIds } : {}) });
       transitionTask(options.state, { taskId: w.taskId, status: "todo" });
     }
-  } catch (error) { updateRunRecord(runFile(options.state, id), (current) => ({ ...current, status: "failed", failure: error.message, history: [...current.history, { at: now(), event: "planning_failed" }] })); throw error; }
+  } catch (error) {
+    // A plan that fails part-way must not leave board tasks behind: they would block a re-plan with the same task ids
+    // ("Task already exists") and their write scopes would still count as live leases.
+    for (const taskId of createdTaskIds) { try { transitionTask(options.state, { taskId, status: "cancelled", reason: `planning of ${id} failed` }); } catch { /* best effort */ } }
+    updateRunRecord(runFile(options.state, id), (current) => ({ ...current, status: "failed", failure: error.message, history: [...current.history, { at: now(), event: "planning_failed" }] })); throw error;
+  }
   output({ ok: true, planHash: run.planHash.slice(0, 12), ...(briefWarnings.length ? { briefWarnings } : {}), run: readRun(options.state, id) }, options.json); return 0;
 }
 // Snapshot of a dirty working tree: tracked changes plus untracked, non-ignored files, written through a temporary
