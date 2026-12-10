@@ -1,5 +1,20 @@
 # Sürüm Notları
 
+## v1.12.0 - 2026-12-10
+
+AgentChef 1.12.0 takım koşusunda işi alan uygulayıcı rollerine verir ve her
+işçiyi bir token ve tur bütçesi içinde tutar.
+
+### Değişenler
+
+- Takım koşusuna oyun, otomasyon, frontend ve backend uygulayıcı rolleri eklendi.
+- Her işçinin girdi token ve tur bütçesi var (varsayılan uyarı, istenirse
+  zorlama); `status` token ve önbellek isabet oranını, `collect --summary`
+  işçi başına tek satırı gösterir.
+- `brief-check` ve `plan`, komutsuz Done when'i ve olmayan dosyaya başvuran
+  brief'i reddeder; sır sınıflandırıcı etiketli test yer tutucularını kabul
+  eder, gerçek görünen anahtarları reddetmeyi sürdürür.
+
 ## v1.11.1 - 2026-12-09
 
 AgentChef 1.11.1 doğru skill, ajan ve MCP'nin kendiliğinden gelmesini sağlar;

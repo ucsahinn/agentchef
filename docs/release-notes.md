@@ -1,5 +1,20 @@
 # Release Notes
 
+## v1.12.0 - 2026-12-10
+
+AgentChef 1.12.0 lets team runs hand work to domain implementers and keeps
+each worker inside a token and turn budget.
+
+### What Changed
+
+- Team runs gain game, automation, frontend and backend implementer roles.
+- Each worker has an input-token and turn budget (warn by default, enforce
+  on request); `status` shows tokens and cache hit rate, `collect --summary`
+  prints one line per worker.
+- `brief-check` and `plan` refuse a Done when without a command and briefs that
+  reference missing files; the secret classifier accepts labeled test
+  placeholders while still rejecting real-looking keys.
+
 ## v1.11.1 - 2026-12-09
 
 AgentChef 1.11.1 makes the right skill, agent and MCP come up on its own and

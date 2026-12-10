@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.12.0 - Unreleased
+## 1.12.0 - 2026-12-10
 
 - Tests: team-run test cleanup retries `rmSync` (`maxRetries`) so Windows
   EPERM from a still-exiting supervisor no longer fails a passing test under
