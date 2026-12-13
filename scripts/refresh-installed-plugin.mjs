@@ -120,12 +120,12 @@ function defaultCodexRunner({ codexHome, platform }) {
     encoding: "utf8",
     env: {
       ...process.env,
-      CODEX_HOME: codexHome
+      CODEX_HOME: codexHome,
+      NoDefaultCurrentDirectoryInExePath: "1"
     },
     stdio: ["ignore", "pipe", "pipe"],
     timeout: 60000,
-    windowsHide: true,
-    env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" }
+    windowsHide: true
   };
   return (args) => {
     if (!override) return spawnHarnessCli("codex", args, spawnOptions, commandPlatform);

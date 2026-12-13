@@ -685,7 +685,9 @@ async function runManager() {
   };
   const server = http.createServer(async (request, response) => {
     lastRequestAt = Date.now();
-    const unauthorized = request.headers.authorization !== `Bearer ${token}`;
+    const expected = Buffer.from(`Bearer ${token}`);
+    const given = Buffer.from(String(request.headers.authorization || ""));
+    const unauthorized = given.length !== expected.length || !crypto.timingSafeEqual(given, expected);
     if (unauthorized) { response.writeHead(401).end(JSON.stringify({ error: "Unauthorized." })); return; }
     if (request.method === "GET" && request.url === "/health") { response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true, profile: MANAGER_PROFILE })); return; }
     if (request.method === "POST" && request.url === "/shutdown") {

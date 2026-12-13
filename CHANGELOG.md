@@ -11,6 +11,8 @@
 - Serena pool: token-file reads retry; request-body reads are guarded.
 - Process hygiene: a malformed JSON state file no longer crashes the run.
 - Verifier gate: block checks run in the documented order (new test).
+- Plugin refresh: the `codex` CLI runs with the requested `CODEX_HOME`.
+- Serena pool: bearer tokens are compared in constant time.
 
 ## 1.13.0 - 2026-12-10
 
