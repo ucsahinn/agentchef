@@ -14,10 +14,6 @@ if (!profile || codexArgs.length === 0 || !allowedProfiles.has(profile)) {
   console.error("Usage: node codex-profile.mjs <profile-name> <codex arguments...>");
   process.exit(2);
 }
-if (process.platform === "win32" && codexArgs.some((arg) => /[&|<>()^%"!\r\n]/.test(arg))) {
-  console.error("Unsafe Windows shell metacharacter in Codex argument. Invoke Codex directly for this command.");
-  process.exit(2);
-}
 
 const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
 const profilePath = path.join(codexHome, `${profile}.config.toml`);
@@ -72,10 +68,19 @@ const commandArgs = [...overrides, ...codexArgs];
 let result;
 if (process.platform === "win32") {
   const resolved = resolveWindowsCodex();
-  result = resolved && resolved.toLowerCase().endsWith(".exe")
+  const native = Boolean(resolved && resolved.toLowerCase().endsWith(".exe"));
+  // Only the cmd.exe shim path re-parses arguments, so only it needs the metacharacter guard.
+  if (!native && codexArgs.some((arg) => /[&|<>()^%"!\r\n]/.test(arg))) {
+    console.error("Unsafe Windows shell metacharacter in Codex argument. Invoke Codex directly for this command.");
+    process.exit(2);
+  }
+  const shell = process.env.ComSpec && path.isAbsolute(process.env.ComSpec)
+    ? process.env.ComSpec
+    : path.join(process.env.SystemRoot || "C:\\Windows", "System32", "cmd.exe");
+  result = native
     ? spawnSync(resolved, commandArgs, { stdio: "inherit", windowsHide: true })
-    // The npm shim goes through cmd.exe by name, as before.
-    : spawnSync("cmd.exe", ["/d", "/s", "/c", "codex.cmd", ...commandArgs], {
+    // The npm shim goes through cmd.exe, by absolute path so the cwd cannot supply one.
+    : spawnSync(shell,["/d", "/s", "/c", "codex.cmd", ...commandArgs], {
       stdio: "inherit",
       windowsHide: true,
       // Never resolve codex.cmd from the current directory (a cloned repo could plant one).

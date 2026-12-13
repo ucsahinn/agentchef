@@ -158,6 +158,27 @@ test("fake codex spawn captures JSONL, output message, usage, and crash failure"
   assert.match(fs.readFileSync(path.join(runDir, "stderr.log"), "utf8"), /simulated crash/);
 });
 
+test("redacted streamed and unterminated events remain valid JSONL", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "codex-redacted-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const child = new EventEmitter();
+  child.stdout = new EventEmitter();
+  child.stdin = new EventEmitter();
+  child.stdin.end = () => {};
+  const execution = spawnCodexExec({
+    prompt: "fixture", worktree: root, runDir: root, schema: path.join(root, "schema.json"),
+    output: path.join(root, "final.json"), runId: "R-redacted", taskId: "TASK-040",
+    role: "worker", boardState: "board", sandbox: "workspace-write", spawnImpl: () => child
+  });
+  const event = JSON.stringify({ type: "fixture", text: "password=" + "x".repeat(16) });
+  child.stdout.emit("data", event + "\n" + event);
+  child.emit("close", 0, null);
+  await execution;
+  const lines = fs.readFileSync(path.join(root, "events.jsonl"), "utf8").trim().split("\n");
+  assert.equal(lines.length, 2);
+  for (const line of lines) assert.deepEqual(JSON.parse(line), { type: "event.omitted", category: "labeled-secret" });
+});
+
 test("stdin EPIPE is handled and streamed JSONL is visible before child close", async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "codex-epipe-")); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const worktree = path.join(root, "worktree"), runDir = path.join(root, "run"), schema = path.join(root, "schema.json");

@@ -37,7 +37,9 @@ export function launchPlan(argv, platform = process.platform) {
   }
   if (platform === "win32") {
     return {
-      command: "cmd.exe",
+      command: process.env.ComSpec && path.win32.isAbsolute(process.env.ComSpec)
+        ? process.env.ComSpec
+        : path.win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "cmd.exe"),
       args: ["/d", "/s", "/c", "npx.cmd", "-y", pkg, ...serverArgs],
       env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" }
     };

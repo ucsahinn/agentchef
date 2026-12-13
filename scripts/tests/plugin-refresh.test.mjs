@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { windowsShell } from "../lib/platform-command.mjs";
 import {
   PLUGIN_ID,
   commandInvocation,
@@ -30,7 +31,7 @@ test("wraps Windows cmd shims through cmd.exe", () => {
   assert.deepEqual(
     commandInvocation("codex.cmd", ["plugin", "list", "--json"], "win32"),
     {
-      executable: "cmd.exe",
+      executable: windowsShell(),
       args: ["/d", "/s", "/c", "codex.cmd", "plugin", "list", "--json"]
     }
   );

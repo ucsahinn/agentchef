@@ -10,7 +10,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 
 test("the plugin MCP launcher runs npx.cmd through cmd.exe on Windows and npx elsewhere", () => {
   const windows = launchPlan(["@playwright/mcp@0.0.83", "--isolated"], "win32");
-  assert.equal(windows.command, "cmd.exe");
+  assert.ok(path.win32.isAbsolute(windows.command), windows.command);
+  assert.equal(path.win32.basename(windows.command).toLowerCase(), "cmd.exe");
   assert.deepEqual(windows.args, ["/d", "/s", "/c", "npx.cmd", "-y", "@playwright/mcp@0.0.83", "--isolated"]);
   assert.equal(windows.env.NoDefaultCurrentDirectoryInExePath, "1", "cmd.exe must not resolve npx from the project folder");
   const unix = launchPlan(["@upstash/context7-mcp@4.1.1"], "linux");

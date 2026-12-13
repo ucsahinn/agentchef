@@ -1007,7 +1007,8 @@ async function runSessionEndHook(delayMs, ownerChain) {
   // the wrapper could not read it: no sweep, rather than a guess.
   const owner = ownerChain !== null ? ownerFromChain(ownerChain) : resolveSessionOwner(process.ppid);
   if (!owner) return 0;
-  scheduleOwnedSweep({ schemaVersion: 2, owner }, delayMs);
+  // A state folder that is not private means no sweep (fail closed), never a hook error.
+  try { scheduleOwnedSweep({ schemaVersion: 2, owner }, delayMs); } catch { /* skipped */ }
   return 0;
 }
 
@@ -1066,7 +1067,15 @@ export async function runProcessHygieneCli(argv) {
   if (ownedSweepState) {
     if (!apply) throw new Error("--owned-sweep requires --apply.");
     if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
-    const snapshot = consumeOwnedSweepState(ownedSweepState);
+    let snapshot;
+    try { snapshot = consumeOwnedSweepState(ownedSweepState); } catch (error) {
+      recordOwnedSweepOutcome(null, [], error);
+      return 0;
+    }
+    if (!snapshot || typeof snapshot !== "object") {
+      recordOwnedSweepOutcome(null, [], new Error("SessionEnd state is empty."));
+      return 0;
+    }
     const collected = collectProcessSnapshot();
     if (!collected.ok) {
       recordOwnedSweepOutcome(snapshot, [], collected.error || new Error("Process snapshot unavailable."));

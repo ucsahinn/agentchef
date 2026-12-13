@@ -350,6 +350,11 @@ export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId
   let childRef = null;
   const execution = new Promise((resolve, reject) => {
     let pendingLine = "";
+    function appendEventLine(line) {
+      const category = secretLikeCategory(line);
+      const record = category ? JSON.stringify({ type: "event.omitted", category }) : line;
+      fs.appendFileSync(eventsPath, record + "\n");
+    }
     let stderr = "";
     let done = false;
     const child = spawnImpl(invocation.command, invocation.args, { cwd: worktree, env: workerEnv({ runId, taskId, worktree, role, boardState, resources }, env), stdio: ["pipe", "pipe", "pipe"], detached: platform !== "win32", windowsHide: true, windowsVerbatimArguments: invocation.options?.windowsVerbatimArguments });
@@ -360,8 +365,7 @@ export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId
       done = true;
       if (pendingLine.trim()) parseExecEvent(pendingLine, result);
       if (pendingLine.trim()) {
-        const category = secretLikeCategory(pendingLine);
-        fs.appendFileSync(eventsPath, category ? `[sensitive ${category} event omitted]\n` : `${pendingLine}\n`);
+        appendEventLine(pendingLine);
       }
       if (stderr) {
         const category = secretLikeCategory(stderr);
@@ -377,8 +381,7 @@ export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId
       const lines = (pendingLine + text).split(/\r?\n/);
       pendingLine = lines.pop() || "";
       for (const line of lines) if (line.trim()) {
-        const category = secretLikeCategory(line);
-        fs.appendFileSync(eventsPath, category ? `[sensitive ${category} event omitted]\n` : `${line}\n`);
+        appendEventLine(line);
         parseExecEvent(line, result);
         if (onEvent) { try { onEvent(JSON.parse(line)); } catch { /* a stuck-detector hook must not break the stream */ } }
         if (result.usage && /"turn.completed"/.test(line)) { try { onUsage(result.usage, result.turns || 0); } catch { /* a budget hook must not break the stream */ } }

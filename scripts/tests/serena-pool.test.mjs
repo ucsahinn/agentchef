@@ -215,6 +215,23 @@ async function freeLoopbackPort() {
   return port;
 }
 
+async function finishBridge(bridge) {
+  // The child may have exited before the assertion failed. Do not wait for a past event.
+  const exited = () => bridge.exitCode != null || bridge.signalCode != null;
+  if (exited()) return;
+  bridge.stdin.end();
+  await waitFor(exited);
+}
+
+test("bridge teardown handles early exit, signal exit and normal EOF", async () => {
+  for (const state of [{ exitCode: 1 }, { signalCode: "SIGTERM" }]) {
+    await finishBridge({ ...state, stdin: { end: () => assert.fail("already exited") } });
+  }
+  const bridge = { exitCode: null, signalCode: null, stdin: { end() { setImmediate(() => { bridge.exitCode = 0; }); } } };
+  await finishBridge(bridge);
+  assert.equal(bridge.exitCode, 0);
+});
+
 function startBridge(home, env = {}) {
   const bridge = spawn(process.execPath, [fileURLToPath(moduleUrl), "bridge"], {
     cwd: home,
@@ -445,11 +462,12 @@ test("a tool call is answered with the client's own request id", async () => {
     assert.equal(call.id, 7, "the reply carries the id the client sent");
     assert.equal(call.result.content[0].text, "called find_symbol");
   } finally {
-    const exited = new Promise((resolve) => bridge.once("exit", resolve));
-    bridge.stdin.end();
-    await exited;
-    await new Promise((resolve) => fakeManager.close(resolve));
-    fs.rmSync(home, { recursive: true, force: true });
+    try {
+      await finishBridge(bridge);
+    } finally {
+      await new Promise((resolve) => fakeManager.close(resolve));
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   }
 });
 

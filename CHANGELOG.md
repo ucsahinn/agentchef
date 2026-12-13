@@ -20,10 +20,13 @@
   manifest names exactly the requested package and version.
 - Process hygiene: on Unix the sweep-state directory must be private, owned
   by the user and not a symlink.
-- Codex profile: relative PATH entries are skipped when resolving `codex`.
-  The proof binds the port and runs before every authenticated request; npx
-  caret-range manifests match; the `codex.cmd` shim runs without relative
-  PATH entries.
+- Codex profile: relative PATH entries are skipped when resolving `codex`,
+  and the `codex.cmd` shim runs through `cmd.exe` by absolute path without
+  relative PATH entries.
+- Windows CLI resolution skips relative PATH entries; every `.cmd` shim runs
+  through `cmd.exe` by absolute path.
+- Serena bridge: the proof binds the port and runs before every authenticated
+  request; npx caret-range manifests match.
 
 ## 1.13.0 - 2026-12-10
 

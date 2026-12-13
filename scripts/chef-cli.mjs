@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
-import { spawnHarnessCli } from "./lib/platform-command.mjs";
+import { spawnHarnessCli, windowsShell } from "./lib/platform-command.mjs";
 import { resolveClaudeHomes } from "./lib/targets/claude.mjs";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
@@ -1299,8 +1299,9 @@ function redactSensitiveOutput(output) {
 
 function runLoggedCommand(action, command, commandArgs, extra = {}) {
   const logPath = makeLogPath(action);
-  const executable = process.platform === "win32" && command.endsWith(".cmd") ? "cmd.exe" : command;
-  const argsForSpawn = process.platform === "win32" && command.endsWith(".cmd")
+  const viaShim = process.platform === "win32" && command.toLowerCase().endsWith(".cmd");
+  const executable = viaShim ? windowsShell() : command;
+  const argsForSpawn = viaShim
     ? ["/d", "/s", "/c", command, ...commandArgs]
     : commandArgs;
   const startedAt = new Date().toISOString();

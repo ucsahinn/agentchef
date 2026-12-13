@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnHarnessCli } from "./lib/platform-command.mjs";
+import { spawnHarnessCli, windowsShell } from "./lib/platform-command.mjs";
 
 import { identity, retiredPluginNames } from "./lib/identity.mjs";
 
@@ -102,7 +102,7 @@ export function findLegacyPlugin(installed) {
 export function commandInvocation(command, args, platform = process.platform) {
   if (platform === "win32" && command.toLowerCase().endsWith(".cmd")) {
     return {
-      executable: "cmd.exe",
+      executable: windowsShell(),
       args: ["/d", "/s", "/c", command, ...args]
     };
   }
