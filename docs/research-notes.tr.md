@@ -7,6 +7,13 @@ supplemental research-reference validation icin 2026-06-15'te guncellendi.
 PowerShell execution policy, Git config, GitHub supply-chain, SLSA, npm
 provenance, npm trusted publishing ve Sigstore kaynak kapsami icin
 2026-06-16'da guncellendi.
+Supplemental kaynaklar 2026-12-13'te yeniden kontrol edildi: ECC repo'su
+artik `affaan-m/ECC` adresinde (release 2.2.3) ve README'si schema validation
+ile MCP drift check'ini acikca belirtmiyor; GStack artik Core-10 set'i ve
+opt-in paketlerle geliyor; `openai/skills` deprecated isaretli; Codex plugins
+ve Excalidraw schema URL'leri kalici redirect donuyor; mattpocock/skills artik
+refactor-planlama skill'i listelemiyor. Asagida yalniz degisen iddialar
+guncellendi.
 
 Aşağıdaki bilgiler resmi dokümanlardan, standartlardan, olgun public
 repolardan, araştırma makalelerinden ve practitioner issue sinyallerinden
@@ -19,26 +26,26 @@ otoritesi resmi dokümanların yerini almaz.
 | --- | --- | --- | --- | --- | --- |
 | Codex Manual | https://developers.openai.com/codex/codex-manual.md | Resmi OpenAI docs | High | surfaces, config, AGENTS.md, skills, plugins, MCP, hooks, rules, approvals, sandboxing, auth, Windows, noninteractive use, subagents | Medium |
 | Codex Config Reference | https://developers.openai.com/codex/config-reference#configtoml | Resmi OpenAI docs | High | `agents.<name>.description`, `agents.<name>.config_file`, agent thread/depth/runtime default'lari ve config guvenlik sinirlari | Medium |
-| Enterprise Context Core (ECC) | https://github.com/affaan-m/ecc | Public starter/toolkit repo | Medium/High | genis cross-harness operating-system yuzeyi, manifest-driven install planning, target adapter'lari, install-state preview, schema validation, MCP drift check'leri ve security-scan pattern sinyali | High |
-| GStack | https://github.com/garrytan/gstack | Public agent-workflow repo | Medium/High | adlandirilmis workflow/skill taksonomisi, product/design/eng/QA/release rolleri, browser workflow'lari, `/diagram`, `/make-pdf`, safety guardrail ve deploy automation pattern sinyali | High |
+| Enterprise Context Core (ECC) | https://github.com/affaan-m/ecc | Public starter/toolkit repo | Medium/High | genis cross-harness operating-system yuzeyi, manifest-driven install planning, target adapter'lari, install-state preview ve security-scan (AgentShield) pattern sinyali; README (2026-12-13 kontrolu) bir `schemas/` dizini listeler ama acik bir schema-validation veya MCP drift-check iddiasi yoktur, bu ikisi ECC'ye dayanan degil yerel AgentChef kararidir | High |
+| GStack | https://github.com/garrytan/gstack | Public agent-workflow repo | Medium/High | adlandirilmis workflow/skill taksonomisi, product/design/eng/QA/release rolleri, browser workflow'lari, safety guardrail ve deploy automation pattern sinyali; 2026-12-13 itibariyla README varsayilan olarak Core-10 skill set'i ve opt-in paketleri (`design`, `release`, `ops`, `dev-tools`, `browser`), varsayilan acik destructive-command PreToolUse guard'i ve opt-in `/land-and-deploy` sunar; `/diagram` ve `/make-pdf` yalniz klasor adi olarak gecer, aciklanmaz | High |
 | Agent Skills - Codex | https://developers.openai.com/codex/skills | Resmi OpenAI docs | High | skill discovery, progressive disclosure, skill lokasyonları, plugin dağıtımı | Medium |
 | Agent Skills Specification | https://agentskills.io/specification | Açık specification | High | `SKILL.md` alanları, opsiyonel dizinler, metadata, validation | Medium |
-| openai/skills | https://github.com/openai/skills | Resmi public repo | High | curated skill örnekleri ve install beklentileri | Medium |
-| Plugins - Codex | https://developers.openai.com/codex/plugins | Resmi OpenAI docs | High | skills, apps ve MCP metadata için plugin dağıtımı | Medium |
+| openai/skills | https://github.com/openai/skills | Resmi public repo | High | curated skill örnekleri ve install beklentileri; repo artik deprecated isaretli ve guncel ornekler icin OpenAI Plugins repo'suna yonlendiriyor (2026-12-13 kontrolu), bu yuzden tarihsel kaynak sayilir | Medium |
+| Plugins - Codex | https://developers.openai.com/codex/plugins | Resmi OpenAI docs | High | skills, apps ve MCP metadata için plugin dağıtımı; URL `https://learn.chatgpt.com/docs/plugins` adresine 308 redirect doner (2026-12-13 kontrolu); sayfa plugin'lerin skills, MCP server'lari, browser extension'lari ve hooks'u marketplace'ler ve Codex CLI'da `/plugins` ile paketledigini anlatir | Medium |
 | Mermaid Flowcharts | https://mermaid.js.org/syntax/flowchart.html | Resmi proje dokumani | High | offline diagram source uretimi icin stabil flowchart syntax, node formlari ve edge label'lari | Medium |
-| Excalidraw JSON schema | https://docs.excalidraw.com/docs/codebase/json-schema | Resmi proje dokumani | High | editable `.excalidraw` scene sekli, top-level alanlar, elements, appState ve files | Medium |
+| Excalidraw JSON schema | https://docs.excalidraw.com/docs/codebase/json-schema | Resmi proje dokumani | High | editable `.excalidraw` scene sekli, top-level alanlar, elements, appState ve files; URL ayni alanlarla `https://plus.excalidraw.com/docs/sdk/codebase/json-schema` adresine 308 redirect doner (2026-12-13 kontrolu) | Medium |
 | Google SEO Starter Guide | https://developers.google.com/search/docs/fundamentals/seo-starter-guide | Resmi Google docs | High | crawlability, indexing, useful content, linkler, image SEO ve gercekci SEO beklentileri | Medium |
 | Google Search structured data intro | https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data | Resmi Google docs | High | structured data eligibility ve validation sinirlari | Medium |
 | Lighthouse docs | https://developer.chrome.com/docs/lighthouse/overview | Resmi Chrome docs | High | performance, accessibility, best-practices, SEO ve web quality audit kategorileri | Medium |
 | addyosmani/web-quality-skills | https://github.com/addyosmani/web-quality-skills | Olgun public skill repo | Medium/High | web-quality, SEO, accessibility ve performance odakli skill ornekleri | Medium/High |
 | anthropics/skills | https://github.com/anthropics/skills | Olgun public skill repo | Medium/High | webapp testing ve MCP builder skill ornekleri; yuksek community sinyali, fakat license repo-specific | Medium/High |
 | obra/superpowers | https://github.com/obra/superpowers | Olgun public skill repo | Medium/High | test-driven development ve odakli workflow ornekleri | Medium/High |
-| mattpocock/skills | https://github.com/mattpocock/skills | Olgun public skill repo | Medium/High | yuksek community sinyalli kucuk-adimli refactor planlama ornekleri | Medium/High |
+| mattpocock/skills | https://github.com/mattpocock/skills | Olgun public skill repo | Medium/High | yuksek community sinyalli kucuk-adimli planlama ve engineering skill ornekleri; repo artik bu adla refactor-planlama skill'i listelemiyor (2026-12-13 kontrolu), en yakinlari `improve-codebase-architecture`, `to-spec`, `to-tickets` ve `tdd` | Medium/High |
 | addyosmani/agent-skills | https://github.com/addyosmani/agent-skills | Olgun public skill repo | Medium/High | documentation, ADR, review ve engineering workflow ornekleri | Medium/High |
 | ucsahinn/ai-project-starter | https://github.com/ucsahinn/ai-project-starter | First-party public skill repo | High | proje context temeli, starter docs, agent instruction files, enterprise starter docs ve vibe-coding guardrail'leri | Medium |
 | ucsahinn/prompt-architect | https://github.com/ucsahinn/prompt-architect | First-party public skill repo | High | plan-first, approval-gated, security-aware Codex prompt paketleri, prompt audit'leri ve paketlenmis Prompt Lab KB workflow'lari | Medium |
 | ucsahinn/ai-skill-create | https://github.com/ucsahinn/ai-skill-create | First-party public skill/plugin repo | High | Codex skill/plugin olusturma, iyilestirme, validation, forward-testing ve paketleme | Medium |
-| Skills CLI public index aramalari | `npx skills find token`, `npx skills find context`, `npx skills find prompt-engineering`, `npx skills find memory` | Skills CLI uzerinden public paket/arama index'i | Medium | context, prompt, memory ve token baglantili aday kesfi; token sonuclarinin LLM context butcesinden cok auth/deployment/crypto tarafina kaydigini gosterir | High |
+| Skills CLI public index aramalari | `npx skills find token`, `npx skills find context`, `npx skills find prompt-engineering`, `npx skills find memory` | Skills CLI uzerinden public paket/arama index'i | Medium | context, prompt, memory ve token baglantili aday kesfi; token sonuclarinin LLM context butcesinden cok auth/deployment/crypto tarafina kaydigini gosterir; 2026-12-13'te ayni sonucla yeniden calistirildi, ayrica `affaan-m/ecc@token-budget-advisor` ve `addyosmani/agent-skills@context-engineering` LLM-context sonuclari olarak gorunuyor ve manuel aday kalir | High |
 | Ajv JSON Schema Validator | https://ajv.js.org/ | Resmi proje dokümanı | Medium/High | JSON Schema validation tradeoff'ları ve bu starter'ın install-plan check'lerini npm install öncesi dependency-free tutması | Medium |
 | MCP Security Best Practices | https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices | Resmi MCP guidance | High | consent, token/audience validation, SSRF, connector riski | Medium |
 | GitHub Secret Scanning | https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning | Resmi GitHub docs | High | current-tree ve history secret scanning | Low/Medium |
@@ -58,7 +65,7 @@ otoritesi resmi dokümanların yerini almaz.
 | Reflexion | https://arxiv.org/abs/2303.11366 | Araştırma makalesi | Medium/High | feedback, retry ve reflection loop'ları | Medium |
 | Lost in the Middle | https://arxiv.org/abs/2307.03172 | Araştırma makalesi | Medium/High | progressive disclosure ve context placement disiplini | Medium |
 | SWE-agent | https://arxiv.org/abs/2405.15793 | Araştırma makalesi | Medium/High | agent odaklı repo navigation, edit ve test interface'leri | Medium |
-| openai/codex issues | https://github.com/openai/codex/issues | Practitioner issue tracker | Medium | Windows sandbox, PowerShell, MCP config ve AGENTS.md failure pattern'leri | High |
+| openai/codex issues | https://github.com/openai/codex/issues | Practitioner issue tracker | Medium | Windows sandbox, PowerShell, MCP config ve AGENTS.md failure pattern'leri; 2026-12-13'te en ustteki acik issue'lar hala Windows desktop/sandbox davranisi, MCP startup discovery gecikmeleri, browser entegrasyonu ve safety-check false positive'lerinde toplanir | High |
 
 ## Kaynaklı Kararlar
 
