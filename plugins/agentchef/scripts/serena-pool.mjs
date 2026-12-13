@@ -290,16 +290,17 @@ function loadOrCreateToken() {
 // token: on a shared host another user could bind the loopback port before the
 // manager does, and must never receive the token.
 const HELLO_LABEL = "agentchef-serena-pool-hello:";
-const provenPorts = new Set();
-
-function helloProof(token, nonce) {
-  return crypto.createHmac("sha256", token).update(HELLO_LABEL + nonce).digest("hex");
+// The proof binds the port, so a listener on another port cannot relay the
+// real manager's answer; it is checked before every authenticated request,
+// because the manager can exit and another process take its port.
+function helloProof(token, port, nonce) {
+  return crypto.createHmac("sha256", token).update(`${HELLO_LABEL}${port}:${nonce}`).digest("hex");
 }
 
 async function proveManager(port, token, timeoutMs) {
   const nonce = crypto.randomBytes(16).toString("hex");
   const reply = await rawRequestJson({ port, pathName: `/hello?nonce=${nonce}`, timeoutMs });
-  const expected = Buffer.from(helloProof(token, nonce));
+  const expected = Buffer.from(helloProof(token, port, nonce));
   const given = Buffer.from(String(reply?.proof || ""));
   if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
     throw new Error("The listener on the pool port did not prove it is this pool's manager.");
@@ -309,10 +310,8 @@ async function proveManager(port, token, timeoutMs) {
 async function requestJson(options) {
   if (options.token) {
     const port = options.port ?? managerPort();
-    if (!provenPorts.has(port)) {
-      await proveManager(port, options.token, options.timeoutMs ?? 1500);
-      provenPorts.add(port);
-    }
+    await proveManager(port, options.token, options.timeoutMs ?? 1500);
+    return rawRequestJson({ ...options, port });
   }
   return rawRequestJson(options);
 }
@@ -717,7 +716,7 @@ async function runManager() {
   const server = http.createServer(async (request, response) => {
     lastRequestAt = Date.now();
     const hello = request.method === "GET" && /^\/hello\?nonce=([0-9a-f]{32})$/.exec(String(request.url || ""));
-    if (hello) { response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ proof: helloProof(token, hello[1]) })); return; }
+    if (hello) { response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ proof: helloProof(token, request.socket.localPort, hello[1]) })); return; }
     const expected = Buffer.from(`Bearer ${token}`);
     const given = Buffer.from(String(request.headers.authorization || ""));
     const unauthorized = given.length !== expected.length || !crypto.timingSafeEqual(given, expected);

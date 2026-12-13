@@ -43,6 +43,13 @@ if (overrides.length === 0) {
 // A native install ships codex.exe with no codex.cmd shim, so the first PATH
 // entry that holds either wins, the way a shell resolves it. This file is
 // installed on its own and cannot import the repository's helpers.
+function pathWithoutRelativeEntries() {
+  const key = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") || "PATH";
+  const kept = String(process.env[key] || "").split(path.delimiter)
+    .filter((entry) => entry && path.isAbsolute(entry.replace(/^"|"$/g, "")));
+  return { [key]: kept.join(path.delimiter) };
+}
+
 function resolveWindowsCodex() {
   const extensions = [".exe", ".cmd"];
   for (const entry of String(process.env.PATH || "").split(path.delimiter).filter(Boolean)) {
@@ -72,7 +79,12 @@ if (process.platform === "win32") {
       stdio: "inherit",
       windowsHide: true,
       // Never resolve codex.cmd from the current directory (a cloned repo could plant one).
-      env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" }
+      // cmd.exe searches PATH again, so relative entries are dropped as well.
+      env: {
+        ...process.env,
+        NoDefaultCurrentDirectoryInExePath: "1",
+        ...pathWithoutRelativeEntries()
+      }
     });
 } else {
   result = spawnSync("codex", commandArgs, { stdio: "inherit" });

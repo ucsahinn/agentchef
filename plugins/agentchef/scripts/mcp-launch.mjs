@@ -70,11 +70,12 @@ export function cachedEntryPoint(pkg, { cacheRoot = npxCacheRoot() } = {}) {
   for (const entry of entries) {
     // npx records what it was asked for in the folder's own package.json; only a
     // folder made for exactly this pin counts, not one where the package is a
-    // dependency of something else.
+    // dependency of something else. npx records the pin as given or as a caret
+    // range; the installed version is checked exactly below.
     try {
       const top = JSON.parse(fs.readFileSync(path.join(cacheRoot, entry.name, "package.json"), "utf8"));
       const deps = top && top.dependencies;
-      if (!deps || Object.keys(deps).length !== 1 || deps[name] !== version) continue;
+      if (!deps || Object.keys(deps).length !== 1 || (deps[name] !== version && deps[name] !== `^${version}`)) continue;
     } catch {
       continue;
     }

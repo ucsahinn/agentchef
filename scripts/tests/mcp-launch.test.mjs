@@ -54,7 +54,7 @@ test("an npx-cached server runs in the launcher's own process only for the exact
     const install = (hash, name, version, bin, files = {}) => {
       const packageRoot = path.join(cacheRoot, hash, "node_modules", ...name.split("/"));
       fs.mkdirSync(packageRoot, { recursive: true });
-      fs.writeFileSync(path.join(cacheRoot, hash, "package.json"), JSON.stringify({ dependencies: { [name]: version } }));
+      fs.writeFileSync(path.join(cacheRoot, hash, "package.json"), JSON.stringify({ dependencies: { [name]: `^${version}` } }));
       fs.writeFileSync(path.join(packageRoot, "package.json"), JSON.stringify({ name, version, bin }));
       for (const [file, text] of Object.entries(files)) {
         fs.mkdirSync(path.dirname(path.join(packageRoot, file)), { recursive: true });

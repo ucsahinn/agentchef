@@ -410,7 +410,7 @@ test("a tool call is answered with the client's own request id", async () => {
     if (request.url.startsWith("/hello?nonce=")) {
       const nonce = new URL(request.url, "http://127.0.0.1").searchParams.get("nonce");
       response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ proof: crypto.createHmac("sha256", token).update(`${constant("HELLO_LABEL")}${nonce}`).digest("hex") }));
+      response.end(JSON.stringify({ proof: crypto.createHmac("sha256", token).update(`${constant("HELLO_LABEL")}${port}:${nonce}`).digest("hex") }));
       return;
     }
     let body = "";
