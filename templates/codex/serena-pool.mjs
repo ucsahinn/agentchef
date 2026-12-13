@@ -7,7 +7,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
 
 // Windows looks for a bare command such as `uvx` in the working directory
@@ -256,12 +256,23 @@ function clearPortRecord() {
   } catch { /* another manager's record, or none */ }
 }
 
+// A concurrent starter may still be writing the file: wait briefly for a
+// non-empty token instead of authenticating with an empty bearer.
+function readTokenFile(tokenPath) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const token = fs.readFileSync(tokenPath, "utf8").trim();
+    if (token) return token;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+  }
+  throw new Error("Serena pool token file is empty.");
+}
+
 function loadOrCreateToken() {
   const directory = stateDirectory();
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const tokenPath = path.join(directory, "token");
   try {
-    return fs.readFileSync(tokenPath, "utf8").trim();
+    return readTokenFile(tokenPath);
   } catch (error) {
     if (error?.code !== "ENOENT") throw error;
   }
@@ -270,12 +281,43 @@ function loadOrCreateToken() {
     fs.writeFileSync(tokenPath, `${token}\n`, { encoding: "utf8", mode: 0o600, flag: "wx" });
     return token;
   } catch (error) {
-    if (error?.code === "EEXIST") return fs.readFileSync(tokenPath, "utf8").trim();
+    if (error?.code === "EEXIST") return readTokenFile(tokenPath);
     throw error;
   }
 }
 
-function requestJson({ pathName, method = "GET", body, token, timeoutMs = 1500, port = null }) {
+// The bearer token goes only to a listener that first proves it knows the
+// token: on a shared host another user could bind the loopback port before the
+// manager does, and must never receive the token.
+const HELLO_LABEL = "agentchef-serena-pool-hello:";
+const provenPorts = new Set();
+
+function helloProof(token, nonce) {
+  return crypto.createHmac("sha256", token).update(HELLO_LABEL + nonce).digest("hex");
+}
+
+async function proveManager(port, token, timeoutMs) {
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const reply = await rawRequestJson({ port, pathName: `/hello?nonce=${nonce}`, timeoutMs });
+  const expected = Buffer.from(helloProof(token, nonce));
+  const given = Buffer.from(String(reply?.proof || ""));
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    throw new Error("The listener on the pool port did not prove it is this pool's manager.");
+  }
+}
+
+async function requestJson(options) {
+  if (options.token) {
+    const port = options.port ?? managerPort();
+    if (!provenPorts.has(port)) {
+      await proveManager(port, options.token, options.timeoutMs ?? 1500);
+      provenPorts.add(port);
+    }
+  }
+  return rawRequestJson(options);
+}
+
+function rawRequestJson({ pathName, method = "GET", body, token, timeoutMs = 1500, port = null }) {
   const serialized = body === undefined ? null : JSON.stringify(body);
   return new Promise((resolve, reject) => {
     const request = http.request({
@@ -674,7 +716,11 @@ async function runManager() {
   };
   const server = http.createServer(async (request, response) => {
     lastRequestAt = Date.now();
-    const unauthorized = request.headers.authorization !== `Bearer ${token}`;
+    const hello = request.method === "GET" && /^\/hello\?nonce=([0-9a-f]{32})$/.exec(String(request.url || ""));
+    if (hello) { response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ proof: helloProof(token, hello[1]) })); return; }
+    const expected = Buffer.from(`Bearer ${token}`);
+    const given = Buffer.from(String(request.headers.authorization || ""));
+    const unauthorized = given.length !== expected.length || !crypto.timingSafeEqual(given, expected);
     if (unauthorized) { response.writeHead(401).end(JSON.stringify({ error: "Unauthorized." })); return; }
     if (request.method === "GET" && request.url === "/health") { response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true, profile: MANAGER_PROFILE })); return; }
     if (request.method === "POST" && request.url === "/shutdown") {
@@ -684,7 +730,7 @@ async function runManager() {
     }
     if (request.method === "POST" && request.url === "/release-client") {
       const chunks = [];
-      for await (const chunk of request) chunks.push(chunk);
+      try { for await (const chunk of request) chunks.push(chunk); } catch { response.destroy(); return; }
       let clientId = null;
       try { clientId = JSON.parse(Buffer.concat(chunks).toString("utf8")).clientId; } catch { /* rejected below */ }
       if (typeof clientId !== "string") { response.writeHead(400).end(JSON.stringify({ error: "Invalid release request." })); return; }
@@ -696,7 +742,7 @@ async function runManager() {
     }
     if (request.method !== "POST" || request.url !== "/call-tool") { response.writeHead(404).end(JSON.stringify({ error: "Not found." })); return; }
     const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
+    try { for await (const chunk of request) chunks.push(chunk); } catch { response.destroy(); return; }
     try {
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       if (!TOOL_NAMES.includes(body.toolName) || typeof body.clientId !== "string" || typeof body.projectRoot !== "string") throw new Error("Invalid Serena pool request.");
@@ -744,7 +790,7 @@ async function runManager() {
   process.once("SIGINT", () => void shutdown(server));
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]).toLowerCase() === fs.realpathSync(fileURLToPath(import.meta.url)).toLowerCase(); } catch { return false; } })()) {
   const mode = process.argv[2];
   if (mode === "manager") void runManager();
   else if (mode === "bridge") void runBridge().catch((error) => { process.stderr.write(`${error.message}\n`); process.exitCode = 1; });

@@ -402,7 +402,17 @@ test("a tool call is answered with the client's own request id", async () => {
   };
   const crypto = await import("node:crypto");
   const profile = `${constant("SERENA_SOURCE")}:${constant("READ_ONLY_MODE_VERSION")}:${crypto.createHash("sha256").update(fs.readFileSync(fileURLToPath(moduleUrl))).digest("hex").slice(0, 16)}`;
+  const token = crypto.randomBytes(32).toString("hex");
+  fs.mkdirSync(path.join(home, "serena-pool"), { recursive: true });
+  fs.writeFileSync(path.join(home, "serena-pool", "token"), `${token}
+`);
   const fakeManager = http.createServer((request, response) => {
+    if (request.url.startsWith("/hello?nonce=")) {
+      const nonce = new URL(request.url, "http://127.0.0.1").searchParams.get("nonce");
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ proof: crypto.createHmac("sha256", token).update(`${constant("HELLO_LABEL")}${nonce}`).digest("hex") }));
+      return;
+    }
     let body = "";
     request.on("data", (chunk) => { body += chunk; });
     request.on("end", () => {

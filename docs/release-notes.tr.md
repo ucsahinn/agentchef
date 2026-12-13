@@ -5,7 +5,11 @@
 AgentChef 1.13.1 bir düzeltme sürümüdür: betik giriş noktaları gerçek yolları
 karşılaştırır, başlatılan süreçler çalıştırılabilir aramasında geçerli dizini
 atlar, Serena havuzu ve süreç hijyeni bozuk girdide çökmez, doğrulayıcı kapısı
-blokları belgelenen sırayla denetler.
+blokları belgelenen sırayla denetler. Yerel güven sınırları da sıkılaştı:
+Serena köprüsü belirteci göndermeden önce yöneticinin havuz belirtecine sahip
+olduğunu kanıtlatır, önbellekteki `npx` giriş noktaları istenen paketle
+eşleşmelidir, Unix tarama durumu dizini özel olmalıdır ve eklenti yenileme
+`CODEX_HOME` değerini korur.
 
 ## v1.13.0 - 2026-12-10
 

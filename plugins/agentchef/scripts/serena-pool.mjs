@@ -286,7 +286,38 @@ function loadOrCreateToken() {
   }
 }
 
-function requestJson({ pathName, method = "GET", body, token, timeoutMs = 1500, port = null }) {
+// The bearer token goes only to a listener that first proves it knows the
+// token: on a shared host another user could bind the loopback port before the
+// manager does, and must never receive the token.
+const HELLO_LABEL = "agentchef-serena-pool-hello:";
+const provenPorts = new Set();
+
+function helloProof(token, nonce) {
+  return crypto.createHmac("sha256", token).update(HELLO_LABEL + nonce).digest("hex");
+}
+
+async function proveManager(port, token, timeoutMs) {
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const reply = await rawRequestJson({ port, pathName: `/hello?nonce=${nonce}`, timeoutMs });
+  const expected = Buffer.from(helloProof(token, nonce));
+  const given = Buffer.from(String(reply?.proof || ""));
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    throw new Error("The listener on the pool port did not prove it is this pool's manager.");
+  }
+}
+
+async function requestJson(options) {
+  if (options.token) {
+    const port = options.port ?? managerPort();
+    if (!provenPorts.has(port)) {
+      await proveManager(port, options.token, options.timeoutMs ?? 1500);
+      provenPorts.add(port);
+    }
+  }
+  return rawRequestJson(options);
+}
+
+function rawRequestJson({ pathName, method = "GET", body, token, timeoutMs = 1500, port = null }) {
   const serialized = body === undefined ? null : JSON.stringify(body);
   return new Promise((resolve, reject) => {
     const request = http.request({
@@ -685,6 +716,8 @@ async function runManager() {
   };
   const server = http.createServer(async (request, response) => {
     lastRequestAt = Date.now();
+    const hello = request.method === "GET" && /^\/hello\?nonce=([0-9a-f]{32})$/.exec(String(request.url || ""));
+    if (hello) { response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ proof: helloProof(token, hello[1]) })); return; }
     const expected = Buffer.from(`Bearer ${token}`);
     const given = Buffer.from(String(request.headers.authorization || ""));
     const unauthorized = given.length !== expected.length || !crypto.timingSafeEqual(given, expected);

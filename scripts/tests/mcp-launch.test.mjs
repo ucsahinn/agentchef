@@ -54,6 +54,7 @@ test("an npx-cached server runs in the launcher's own process only for the exact
     const install = (hash, name, version, bin, files = {}) => {
       const packageRoot = path.join(cacheRoot, hash, "node_modules", ...name.split("/"));
       fs.mkdirSync(packageRoot, { recursive: true });
+      fs.writeFileSync(path.join(cacheRoot, hash, "package.json"), JSON.stringify({ dependencies: { [name]: version } }));
       fs.writeFileSync(path.join(packageRoot, "package.json"), JSON.stringify({ name, version, bin }));
       for (const [file, text] of Object.entries(files)) {
         fs.mkdirSync(path.dirname(path.join(packageRoot, file)), { recursive: true });
@@ -65,6 +66,13 @@ test("an npx-cached server runs in the launcher's own process only for the exact
     install("b2", "@scope/server", "1.2.2", { server: "cli.js" }, { "cli.js": "" });
     install("c3", "escaper", "1.0.0", "../../../evil.js");
     install("d4", "missing-bin", "1.0.0", "cli.js");
+    const nested = install("e5", "host", "1.0.0", "cli.js", { "cli.js": "" });
+    const squat = path.join(cacheRoot, "e5", "node_modules", "squatted");
+    fs.mkdirSync(squat, { recursive: true });
+    fs.writeFileSync(path.join(squat, "package.json"), JSON.stringify({ name: "squatted", version: "9.9.9", bin: "cli.js" }));
+    fs.writeFileSync(path.join(squat, "cli.js"), "");
+    assert.ok(nested);
+    assert.equal(cachedEntryPoint("squatted@9.9.9", { cacheRoot }), null, "a package that is only a dependency of another npx run is refused");
     assert.equal(cachedEntryPoint("@scope/server@1.2.3", { cacheRoot }), path.join(current, "cli.js"));
     assert.equal(cachedEntryPoint("@scope/server@1.2.4", { cacheRoot }), null, "another version falls back to npx");
     assert.equal(cachedEntryPoint("escaper@1.0.0", { cacheRoot }), null, "a bin outside the package is refused");

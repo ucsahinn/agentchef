@@ -929,8 +929,19 @@ function readStdin() {
   });
 }
 
+// On a shared host another user could create the temp folder first; refuse a
+// folder that is not ours, is a link, or is open to group or others.
+function assertPrivateStateRoot() {
+  if (typeof process.getuid !== "function") return;
+  const stat = fs.lstatSync(SESSION_STATE_ROOT);
+  if (!stat.isDirectory() || stat.isSymbolicLink() || stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0) {
+    throw new Error("SessionEnd state folder is not private to this user.");
+  }
+}
+
 function createOwnedSweepState(snapshot) {
   fs.mkdirSync(SESSION_STATE_ROOT, { recursive: true, mode: 0o700 });
+  assertPrivateStateRoot();
   const statePath = path.join(SESSION_STATE_ROOT, `${crypto.randomUUID()}.json`);
   fs.writeFileSync(statePath, JSON.stringify(snapshot), { encoding: "utf8", mode: 0o600, flag: "wx" });
   return statePath;
@@ -942,6 +953,7 @@ function consumeOwnedSweepState(statePath) {
   if (path.dirname(resolvedState) !== resolvedRoot || !/^[0-9a-f-]{36}\.json$/i.test(path.basename(resolvedState))) {
     throw new Error("SessionEnd state path is invalid.");
   }
+  assertPrivateStateRoot();
   const stat = fs.lstatSync(resolvedState);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1_000_000) throw new Error("SessionEnd state is invalid.");
   const content = fs.readFileSync(resolvedState, "utf8");

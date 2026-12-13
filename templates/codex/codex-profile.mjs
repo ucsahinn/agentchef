@@ -45,9 +45,12 @@ if (overrides.length === 0) {
 // installed on its own and cannot import the repository's helpers.
 function resolveWindowsCodex() {
   const extensions = [".exe", ".cmd"];
-  for (const directory of String(process.env.PATH || "").split(path.delimiter).filter(Boolean)) {
+  for (const entry of String(process.env.PATH || "").split(path.delimiter).filter(Boolean)) {
+    const directory = entry.replace(/^"|"$/g, "");
+    // A relative entry resolves against the current directory, which a cloned repo controls.
+    if (!path.isAbsolute(directory)) continue;
     for (const extension of extensions) {
-      const candidate = path.join(directory.replace(/^"|"$/g, ""), `codex${extension}`);
+      const candidate = path.join(directory, `codex${extension}`);
       try {
         if (fs.statSync(candidate).isFile()) return candidate;
       } catch {
