@@ -988,7 +988,8 @@ function scheduleOwnedSweep(snapshot, delayMs) {
 
 async function runSessionEndHook(delayMs, ownerChain) {
   const rawInput = await readStdin();
-  const input = JSON.parse(rawInput || "{}");
+  let input;
+  try { input = JSON.parse(rawInput || "{}"); } catch { return 0; }
   if (input.hook_event_name !== "SessionEnd") return 0;
   // An owner chain that was passed but names no Codex or Claude process means
   // the wrapper could not read it: no sweep, rather than a guess.
@@ -1079,7 +1080,7 @@ export async function runProcessHygieneCli(argv) {
   return cleanupStale && apply ? staleCleanupExitCode(report.cleanupCandidates, cleanupResults) : 0;
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(scriptPath);
+const isMain = process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]).toLowerCase() === fs.realpathSync(scriptPath).toLowerCase(); } catch { return false; } })();
 if (isMain) {
   try {
     process.exitCode = await runProcessHygieneCli(process.argv.slice(2));

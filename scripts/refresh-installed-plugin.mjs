@@ -124,7 +124,8 @@ function defaultCodexRunner({ codexHome, platform }) {
     },
     stdio: ["ignore", "pipe", "pipe"],
     timeout: 60000,
-    windowsHide: true
+    windowsHide: true,
+    env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" }
   };
   return (args) => {
     if (!override) return spawnHarnessCli("codex", args, spawnOptions, commandPlatform);
@@ -365,7 +366,7 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(scriptPath)) {
+if (process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]).toLowerCase() === fs.realpathSync(scriptPath).toLowerCase(); } catch { return false; } })()) {
   try {
     main(process.argv.slice(2));
   } catch (error) {

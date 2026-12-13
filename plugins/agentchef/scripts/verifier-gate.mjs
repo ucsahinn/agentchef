@@ -76,14 +76,16 @@ export function decide(lines, profiles) {
       const text = promptText(record.message);
       if (isRealPrompt(text)) prompts.push(text);
     } else if (record.type === "assistant" && Array.isArray(record.message?.content)) {
-      for (const part of record.message.content) {
-        if (part?.type !== "tool_use") continue;
-        if (EDIT_TOOLS.has(part.name)) lastEdit = index;
+      record.message.content.forEach((part, partIndex) => {
+        if (part?.type !== "tool_use") return;
+        // Order by block position too: one record can hold an edit and a verifier call.
+        const position = index * 10000 + partIndex;
+        if (EDIT_TOOLS.has(part.name)) lastEdit = position;
         else if (AGENT_TOOLS.has(part.name)) {
           const role = verifierRole(part.input?.subagent_type);
-          if (role) verifierCalls.push({ index, role });
+          if (role) verifierCalls.push({ index: position, role });
         }
-      }
+      });
     }
   });
   if (lastEdit < 0 || !prompts.length) return null;

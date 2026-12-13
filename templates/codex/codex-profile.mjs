@@ -14,7 +14,7 @@ if (!profile || codexArgs.length === 0 || !allowedProfiles.has(profile)) {
   console.error("Usage: node codex-profile.mjs <profile-name> <codex arguments...>");
   process.exit(2);
 }
-if (process.platform === "win32" && codexArgs.some((arg) => /[&|<>()^%]/.test(arg))) {
+if (process.platform === "win32" && codexArgs.some((arg) => /[&|<>()^%"!\r\n]/.test(arg))) {
   console.error("Unsafe Windows shell metacharacter in Codex argument. Invoke Codex directly for this command.");
   process.exit(2);
 }
@@ -65,7 +65,12 @@ if (process.platform === "win32") {
   result = resolved && resolved.toLowerCase().endsWith(".exe")
     ? spawnSync(resolved, commandArgs, { stdio: "inherit", windowsHide: true })
     // The npm shim goes through cmd.exe by name, as before.
-    : spawnSync("cmd.exe", ["/d", "/s", "/c", "codex.cmd", ...commandArgs], { stdio: "inherit", windowsHide: true });
+    : spawnSync("cmd.exe", ["/d", "/s", "/c", "codex.cmd", ...commandArgs], {
+      stdio: "inherit",
+      windowsHide: true,
+      // Never resolve codex.cmd from the current directory (a cloned repo could plant one).
+      env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" }
+    });
 } else {
   result = spawnSync("codex", commandArgs, { stdio: "inherit" });
 }

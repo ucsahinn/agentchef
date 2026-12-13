@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.13.1 - 2026-12-13
+
+- Scripts: entry-point guards compare real paths, so `mcp-launch`,
+  `serena-pool`, `codex-process-hygiene`, `refresh-installed-plugin`,
+  `install-claude-target` and `remove-install` run when invoked through a
+  symlink or a differently cased path.
+- Codex profile: the shell-metacharacter check is stricter; spawned processes
+  get `NoDefaultCurrentDirectoryInExePath=1`.
+- Serena pool: token-file reads retry; request-body reads are guarded.
+- Process hygiene: a malformed JSON state file no longer crashes the run.
+- Verifier gate: block checks run in the documented order (new test).
+
 ## 1.13.0 - 2026-12-10
 
 - Team runs: each worker takes a model tier (`cheap`/`standard` on

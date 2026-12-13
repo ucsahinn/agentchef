@@ -48,6 +48,12 @@ test("a verifier call before the last edit does not count", () => {
   assert.equal(run([frontendPrompt, verifier("agentchef:frontend-verifier"), edit()]).status, 2);
 });
 
+test("one record: block order decides (edit then verifier passes, verifier then edit blocks)", () => {
+  const both = (first, second) => ({ type: "assistant", message: { role: "assistant", content: [first.message.content[0], second.message.content[0]] } });
+  assert.equal(run([frontendPrompt, both(edit(), verifier("agentchef:frontend-verifier"))]).status, 0);
+  assert.equal(run([frontendPrompt, both(verifier("agentchef:frontend-verifier"), edit())]).status, 2);
+});
+
 test("stop_hook_active -> exit 0 (no loop)", () => {
   assert.equal(run([frontendPrompt, edit()], { stop_hook_active: true }).status, 0);
 });
