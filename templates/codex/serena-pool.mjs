@@ -7,7 +7,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
 
 // Windows looks for a bare command such as `uvx` in the working directory
@@ -166,6 +166,7 @@ export function createSerenaPool({
       const session = entry.backend?.sessions?.get(clientId);
       if (!session) continue;
       entry.backend.sessions.delete(clientId);
+      if (!session.sessionId) continue;
       if (session.sessionId) released.push({ endpoint: entry.backend.endpoint, sessionId: session.sessionId });
     }
     return released;
@@ -256,12 +257,23 @@ function clearPortRecord() {
   } catch { /* another manager's record, or none */ }
 }
 
+// A concurrent starter may still be writing the file: wait briefly for a
+// non-empty token instead of authenticating with an empty bearer.
+function readTokenFile(tokenPath) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const token = fs.readFileSync(tokenPath, "utf8").trim();
+    if (token) return token;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+  }
+  throw new Error("Serena pool token file is empty.");
+}
+
 function loadOrCreateToken() {
   const directory = stateDirectory();
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const tokenPath = path.join(directory, "token");
   try {
-    return fs.readFileSync(tokenPath, "utf8").trim();
+    return readTokenFile(tokenPath);
   } catch (error) {
     if (error?.code !== "ENOENT") throw error;
   }
@@ -270,12 +282,42 @@ function loadOrCreateToken() {
     fs.writeFileSync(tokenPath, `${token}\n`, { encoding: "utf8", mode: 0o600, flag: "wx" });
     return token;
   } catch (error) {
-    if (error?.code === "EEXIST") return fs.readFileSync(tokenPath, "utf8").trim();
+    if (error?.code === "EEXIST") return readTokenFile(tokenPath);
     throw error;
   }
 }
 
-function requestJson({ pathName, method = "GET", body, token, timeoutMs = 1500, port = null }) {
+// The bearer token goes only to a listener that first proves it knows the
+// token: on a shared host another user could bind the loopback port before the
+// manager does, and must never receive the token.
+const HELLO_LABEL = "agentchef-serena-pool-hello:";
+// The proof binds the port, so a listener on another port cannot relay the
+// real manager's answer; it is checked before every authenticated request,
+// because the manager can exit and another process take its port.
+function helloProof(token, port, nonce) {
+  return crypto.createHmac("sha256", token).update(`${HELLO_LABEL}${port}:${nonce}`).digest("hex");
+}
+
+async function proveManager(port, token, timeoutMs) {
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const reply = await rawRequestJson({ port, pathName: `/hello?nonce=${nonce}`, timeoutMs });
+  const expected = Buffer.from(helloProof(token, port, nonce));
+  const given = Buffer.from(String(reply?.proof || ""));
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    throw new Error("The listener on the pool port did not prove it is this pool's manager.");
+  }
+}
+
+async function requestJson(options) {
+  if (options.token) {
+    const port = options.port ?? managerPort();
+    await proveManager(port, options.token, options.timeoutMs ?? 1500);
+    return rawRequestJson({ ...options, port });
+  }
+  return rawRequestJson(options);
+}
+
+function rawRequestJson({ pathName, method = "GET", body, token, timeoutMs = 1500, port = null }) {
   const serialized = body === undefined ? null : JSON.stringify(body);
   return new Promise((resolve, reject) => {
     const request = http.request({
@@ -441,13 +483,24 @@ async function handleBridgeMessage(line, { token, clientId }) {
     return;
   }
   try {
-    const result = await requestJson({
+    // Worst case is a 180 s first startup followed by a 175 s tool call.
+    const call = () => requestJson({
       pathName: "/call-tool",
       method: "POST",
       token,
-      timeoutMs: 185000,
+      timeoutMs: BRIDGE_CALL_TIMEOUT_MS,
       body: { clientId, projectRoot: bridgeProjectRoot(), toolName, arguments: message.params?.arguments || {} }
     });
+    let result;
+    try {
+      result = await call();
+    } catch (error) {
+      // No HTTP status means no manager answered: it shut down after idling
+      // or was replaced. Start or find one again and retry once.
+      if (error?.statusCode) throw error;
+      await ensureManager(token);
+      result = await call();
+    }
     // The client's id goes last: the backend's response carries the id of the
     // pool's own request to Serena, and spreading it after the client's id
     // answered every call with that id, so a client waited out the timeout
@@ -489,9 +542,16 @@ async function launchSerena(root) {
 async function stopSerena(backend) {
   if (!backend?.child || backend.child.exitCode !== null || !backend.pid) return;
   if (process.platform === "win32") {
-    spawnSync("taskkill.exe", ["/PID", String(backend.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    spawnSync("taskkill.exe", ["/PID", String(backend.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true, timeout: 10000 });
   } else {
-    try { process.kill(-backend.pid, "SIGTERM"); } catch { /* already gone */ }
+    try { process.kill(-backend.pid, "SIGTERM"); } catch { return; /* already gone */ }
+    const deadline = Date.now() + 3000;
+    while (Date.now() < deadline && backend.child.exitCode === null && backend.child.signalCode === null) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (backend.child.exitCode === null && backend.child.signalCode === null) {
+      try { process.kill(-backend.pid, "SIGKILL"); } catch { /* already gone */ }
+    }
   }
 }
 
@@ -508,6 +568,8 @@ export function parseMcpResponse(response, text) {
 }
 
 const TOOL_CALL_TIMEOUT_MS = 175_000;
+const HANDSHAKE_TIMEOUT_MS = 10_000;
+const BRIDGE_CALL_TIMEOUT_MS = 180_000 + TOOL_CALL_TIMEOUT_MS + 10_000;
 
 export function postMcp(endpoint, payload, sessionId, { timeoutMs = 0 } = {}) {
   const target = new URL(endpoint);
@@ -566,11 +628,12 @@ export async function waitForSession(backend, clientId) {
         throw new Error("Pinned Serena exited before it became ready.");
       }
       try {
-        const initialized = await postMcp(backend.endpoint, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "agentchef-serena-pool", version: "0.1.0" } } });
+        const initialized = await postMcp(backend.endpoint, { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "agentchef-serena-pool", version: "0.1.0" } } }, undefined, { timeoutMs: HANDSHAKE_TIMEOUT_MS });
         const sessionId = initialized.sessionId;
         if (!sessionId) throw new Error("Serena did not return an MCP session id.");
-        await postMcp(backend.endpoint, { jsonrpc: "2.0", method: "notifications/initialized", params: {} }, sessionId);
-        backend.sessions.set(clientId, { sessionId });
+        await postMcp(backend.endpoint, { jsonrpc: "2.0", method: "notifications/initialized", params: {} }, sessionId, { timeoutMs: HANDSHAKE_TIMEOUT_MS });
+        // A client released during the handshake is not re-added.
+        if (backend.sessions.get(clientId)?.pending === pending) backend.sessions.set(clientId, { sessionId });
         return sessionId;
       } catch (error) {
         lastError = error;
@@ -673,9 +736,13 @@ async function runManager() {
     process.exit(0);
   };
   const server = http.createServer(async (request, response) => {
-    lastRequestAt = Date.now();
-    const unauthorized = request.headers.authorization !== `Bearer ${token}`;
+    const hello = request.method === "GET" && /^\/hello\?nonce=([0-9a-f]{32})$/.exec(String(request.url || ""));
+    if (hello) { response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ proof: helloProof(token, request.socket.localPort, hello[1]) })); return; }
+    const expected = Buffer.from(`Bearer ${token}`);
+    const given = Buffer.from(String(request.headers.authorization || ""));
+    const unauthorized = given.length !== expected.length || !crypto.timingSafeEqual(given, expected);
     if (unauthorized) { response.writeHead(401).end(JSON.stringify({ error: "Unauthorized." })); return; }
+    lastRequestAt = Date.now();
     if (request.method === "GET" && request.url === "/health") { response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true, profile: MANAGER_PROFILE })); return; }
     if (request.method === "POST" && request.url === "/shutdown") {
       // The reply is flushed before the sockets are closed.
@@ -684,7 +751,7 @@ async function runManager() {
     }
     if (request.method === "POST" && request.url === "/release-client") {
       const chunks = [];
-      for await (const chunk of request) chunks.push(chunk);
+      try { for await (const chunk of request) chunks.push(chunk); } catch { response.destroy(); return; }
       let clientId = null;
       try { clientId = JSON.parse(Buffer.concat(chunks).toString("utf8")).clientId; } catch { /* rejected below */ }
       if (typeof clientId !== "string") { response.writeHead(400).end(JSON.stringify({ error: "Invalid release request." })); return; }
@@ -696,7 +763,7 @@ async function runManager() {
     }
     if (request.method !== "POST" || request.url !== "/call-tool") { response.writeHead(404).end(JSON.stringify({ error: "Not found." })); return; }
     const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
+    try { for await (const chunk of request) chunks.push(chunk); } catch { response.destroy(); return; }
     try {
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       if (!TOOL_NAMES.includes(body.toolName) || typeof body.clientId !== "string" || typeof body.projectRoot !== "string") throw new Error("Invalid Serena pool request.");
@@ -719,7 +786,8 @@ async function runManager() {
   const timer = setInterval(() => {
     void pool.reclaimIdle().then(() => {
       if (pool.snapshot().length === 0 && Date.now() - lastRequestAt >= 60_000) void shutdown(server);
-    });
+    }).catch((error) => process.stderr.write(`Serena pool idle reclaim failed: ${error.message}
+`));
   }, 60_000);
   timer.unref();
   let port;
@@ -744,7 +812,7 @@ async function runManager() {
   process.once("SIGINT", () => void shutdown(server));
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]).toLowerCase() === fs.realpathSync(fileURLToPath(import.meta.url)).toLowerCase(); } catch { return false; } })()) {
   const mode = process.argv[2];
   if (mode === "manager") void runManager();
   else if (mode === "bridge") void runBridge().catch((error) => { process.stderr.write(`${error.message}\n`); process.exitCode = 1; });

@@ -18,9 +18,19 @@ export function platformCommand(name, platform = process.platform) {
   return windowsCommands[name] || name;
 }
 
+// cmd.exe by absolute path: a bare name would let the current directory supply one.
+export function windowsShell(env = process.env) {
+  if (env.ComSpec && path.win32.isAbsolute(env.ComSpec)) return env.ComSpec;
+  return path.win32.join(env.SystemRoot || "C:\\Windows", "System32", "cmd.exe");
+}
+
 function pathEntries(env, platform) {
   const key = Object.keys(env).find((candidate) => candidate.toLowerCase() === "path");
-  return String((key && env[key]) || "").split(isWindowsPlatform(platform) ? ";" : path.delimiter).filter(Boolean);
+  const windows = isWindowsPlatform(platform);
+  const pathApi = windows ? path.win32 : path;
+  // Relative entries resolve against the cwd (a cloned repo could plant a shim there).
+  return String((key && env[key]) || "").split(windows ? ";" : path.delimiter)
+    .filter((entry) => entry && pathApi.isAbsolute(entry));
 }
 
 // The first PATH directory holding name.exe or name.cmd wins, as in a shell.
@@ -58,7 +68,7 @@ export function cmdShimInvocation(shimPath, args) {
     return text === "" || /[\s&|<>^(),;=]/.test(text) ? `"${text}"` : text;
   };
   const line = [shimPath, ...args].map(quote).join(" ");
-  return { command: process.env.ComSpec || "cmd.exe", args: ["/d", "/s", "/c", `"${line}"`], options: { windowsVerbatimArguments: true } };
+  return { command: windowsShell(), args: ["/d", "/s", "/c", `"${line}"`], options: { windowsVerbatimArguments: true } };
 }
 
 export function spawnHarnessCli(name, args, spawnOptions = {}, platform = process.platform) {

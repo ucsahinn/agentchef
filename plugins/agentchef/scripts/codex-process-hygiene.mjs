@@ -929,8 +929,19 @@ function readStdin() {
   });
 }
 
+// On a shared host another user could create the temp folder first; refuse a
+// folder that is not ours, is a link, or is open to group or others.
+function assertPrivateStateRoot() {
+  if (typeof process.getuid !== "function") return;
+  const stat = fs.lstatSync(SESSION_STATE_ROOT);
+  if (!stat.isDirectory() || stat.isSymbolicLink() || stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0) {
+    throw new Error("SessionEnd state folder is not private to this user.");
+  }
+}
+
 function createOwnedSweepState(snapshot) {
   fs.mkdirSync(SESSION_STATE_ROOT, { recursive: true, mode: 0o700 });
+  assertPrivateStateRoot();
   const statePath = path.join(SESSION_STATE_ROOT, `${crypto.randomUUID()}.json`);
   fs.writeFileSync(statePath, JSON.stringify(snapshot), { encoding: "utf8", mode: 0o600, flag: "wx" });
   return statePath;
@@ -942,6 +953,7 @@ function consumeOwnedSweepState(statePath) {
   if (path.dirname(resolvedState) !== resolvedRoot || !/^[0-9a-f-]{36}\.json$/i.test(path.basename(resolvedState))) {
     throw new Error("SessionEnd state path is invalid.");
   }
+  assertPrivateStateRoot();
   const stat = fs.lstatSync(resolvedState);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1_000_000) throw new Error("SessionEnd state is invalid.");
   const content = fs.readFileSync(resolvedState, "utf8");
@@ -988,13 +1000,15 @@ function scheduleOwnedSweep(snapshot, delayMs) {
 
 async function runSessionEndHook(delayMs, ownerChain) {
   const rawInput = await readStdin();
-  const input = JSON.parse(rawInput || "{}");
+  let input;
+  try { input = JSON.parse(rawInput || "{}"); } catch { return 0; }
   if (input.hook_event_name !== "SessionEnd") return 0;
   // An owner chain that was passed but names no Codex or Claude process means
   // the wrapper could not read it: no sweep, rather than a guess.
   const owner = ownerChain !== null ? ownerFromChain(ownerChain) : resolveSessionOwner(process.ppid);
   if (!owner) return 0;
-  scheduleOwnedSweep({ schemaVersion: 2, owner }, delayMs);
+  // A state folder that is not private means no sweep (fail closed), never a hook error.
+  try { scheduleOwnedSweep({ schemaVersion: 2, owner }, delayMs); } catch { /* skipped */ }
   return 0;
 }
 
@@ -1053,7 +1067,15 @@ export async function runProcessHygieneCli(argv) {
   if (ownedSweepState) {
     if (!apply) throw new Error("--owned-sweep requires --apply.");
     if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
-    const snapshot = consumeOwnedSweepState(ownedSweepState);
+    let snapshot;
+    try { snapshot = consumeOwnedSweepState(ownedSweepState); } catch (error) {
+      recordOwnedSweepOutcome(null, [], error);
+      return 0;
+    }
+    if (!snapshot || typeof snapshot !== "object") {
+      recordOwnedSweepOutcome(null, [], new Error("SessionEnd state is empty."));
+      return 0;
+    }
     const collected = collectProcessSnapshot();
     if (!collected.ok) {
       recordOwnedSweepOutcome(snapshot, [], collected.error || new Error("Process snapshot unavailable."));
@@ -1079,7 +1101,7 @@ export async function runProcessHygieneCli(argv) {
   return cleanupStale && apply ? staleCleanupExitCode(report.cleanupCandidates, cleanupResults) : 0;
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(scriptPath);
+const isMain = process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]).toLowerCase() === fs.realpathSync(scriptPath).toLowerCase(); } catch { return false; } })();
 if (isMain) {
   try {
     process.exitCode = await runProcessHygieneCli(process.argv.slice(2));

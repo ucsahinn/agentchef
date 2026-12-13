@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.13.1 - 2026-12-13
+
+- Scripts: entry-point guards compare real paths, so `mcp-launch`,
+  `serena-pool`, `codex-process-hygiene`, `refresh-installed-plugin`,
+  `install-claude-target` and `remove-install` run when invoked through a
+  symlink or a differently cased path.
+- Codex profile: the shell-metacharacter check is stricter; spawned processes
+  get `NoDefaultCurrentDirectoryInExePath=1`.
+- Serena pool: token-file reads retry; request-body reads are guarded.
+- Process hygiene: a malformed JSON state file no longer crashes the run.
+- Verifier gate: block checks run in the documented order (new test).
+- Plugin refresh: the `codex` CLI runs with the requested `CODEX_HOME`.
+- Serena pool: bearer tokens are compared in constant time.
+- Serena pool: the bridge proves the manager holds the pool token (HMAC
+  challenge on `/hello`) before sending it, so a process squatting the port
+  cannot collect the token.
+- MCP launch: a cached `npx` entry point is used only when its cache
+  manifest names exactly the requested package and version.
+- Process hygiene: on Unix the sweep-state directory must be private, owned
+  by the user and not a symlink.
+- Codex profile: relative PATH entries are skipped when resolving `codex`,
+  and the `codex.cmd` shim runs through `cmd.exe` by absolute path without
+  relative PATH entries.
+- Windows CLI resolution skips relative PATH entries; every `.cmd` shim runs
+  through `cmd.exe` by absolute path.
+- Serena bridge: the proof binds the port and runs before every authenticated
+  request; npx caret-range manifests match.
+
 ## 1.13.0 - 2026-12-10
 
 - Team runs: each worker takes a model tier (`cheap`/`standard` on

@@ -11,6 +11,12 @@ High-risk supplemental sources were refreshed on 2026-07-20: ECC and GStack
 repository activity, the four documented Skills CLI public-index searches, and
 openai/codex issue signals. The refresh did not change their supplemental-only
 status, authority boundaries, or adopted runtime guardrails.
+Supplemental sources were re-fetched on 2026-12-13: the ECC repo now lives at
+`affaan-m/ECC` (release 2.2.3) and its README no longer states schema
+validation or MCP drift checks explicitly; GStack now installs a Core-10 set
+with opt-in packs; `openai/skills` is marked deprecated; the Codex plugins and
+Excalidraw schema URLs return permanent redirects; mattpocock/skills no longer
+lists a refactor-planning skill. Only claims that changed are updated below.
 
 Facts below come from official docs, standards, mature public repos, research
 papers, and practitioner issue signals. Practitioner feedback is used only as a
@@ -22,26 +28,26 @@ risk pattern, not as the source of truth.
 | --- | --- | --- | --- | --- | --- |
 | Codex Manual | https://developers.openai.com/codex/codex-manual.md | Official OpenAI docs | High | surfaces, config, AGENTS.md, skills, plugins, MCP, hooks, rules, approvals, sandboxing, auth, Windows, noninteractive use, subagents | Medium |
 | Codex Config Reference | https://developers.openai.com/codex/config-reference#configtoml | Official OpenAI docs | High | `agents.<name>.description`, `agents.<name>.config_file`, agent thread/depth/runtime defaults, and config safety boundaries | Medium |
-| Enterprise Context Core (ECC) | https://github.com/affaan-m/ecc | Public starter/toolkit repo | Medium/High | broad cross-harness operating-system surface, manifest-driven install planning, target adapters, install-state preview, schema validation, MCP drift checks, security-scan pattern signal | High |
-| GStack | https://github.com/garrytan/gstack | Public agent-workflow repo | Medium/High | named workflow/skill taxonomy, product/design/eng/QA/release roles, browser workflows, `/diagram`, `/make-pdf`, safety guardrail, and deploy automation pattern signal | High |
+| Enterprise Context Core (ECC) | https://github.com/affaan-m/ecc | Public starter/toolkit repo | Medium/High | broad cross-harness operating-system surface, manifest-driven install planning, target adapters, install-state preview, security-scan (AgentShield) pattern signal; the README (checked 2026-12-13) lists a `schemas/` directory but states no explicit schema-validation or MCP drift-check claim, so those two remain local AgentChef decisions, not ECC-backed claims | High |
+| GStack | https://github.com/garrytan/gstack | Public agent-workflow repo | Medium/High | named workflow/skill taxonomy, product/design/eng/QA/release roles, browser workflows, safety guardrail, and deploy automation pattern signal; as of 2026-12-13 the README installs a Core-10 skill set by default with opt-in packs (`design`, `release`, `ops`, `dev-tools`, `browser`), a default-on destructive-command PreToolUse guard, and opt-in `/land-and-deploy`; `/diagram` and `/make-pdf` appear only as folder names, not described | High |
 | Agent Skills - Codex | https://developers.openai.com/codex/skills | Official OpenAI docs | High | skill discovery, progressive disclosure, skill locations, plugin distribution | Medium |
 | Agent Skills Specification | https://agentskills.io/specification | Open specification | High | `SKILL.md` fields, optional directories, metadata, validation | Medium |
-| openai/skills | https://github.com/openai/skills | Official public repo | High | curated skill examples and installation expectations | Medium |
-| Plugins - Codex | https://developers.openai.com/codex/plugins | Official OpenAI docs | High | plugin distribution for skills, apps, and MCP metadata | Medium |
+| openai/skills | https://github.com/openai/skills | Official public repo | High | curated skill examples and installation expectations; the repo is now marked deprecated and points to the OpenAI Plugins repository for current examples (checked 2026-12-13), so treat it as historical | Medium |
+| Plugins - Codex | https://developers.openai.com/codex/plugins | Official OpenAI docs | High | plugin distribution for skills, apps, and MCP metadata; the URL returns a 308 redirect to `https://learn.chatgpt.com/docs/plugins` (checked 2026-12-13), which describes plugins bundling skills, MCP servers, browser extensions, and hooks through marketplaces and `/plugins` in Codex CLI | Medium |
 | Mermaid Flowcharts | https://mermaid.js.org/syntax/flowchart.html | Official project docs | High | stable flowchart syntax, node forms, and edge labels for offline diagram source authoring | Medium |
-| Excalidraw JSON schema | https://docs.excalidraw.com/docs/codebase/json-schema | Official project docs | High | editable `.excalidraw` scene shape, top-level fields, elements, appState, and files | Medium |
+| Excalidraw JSON schema | https://docs.excalidraw.com/docs/codebase/json-schema | Official project docs | High | editable `.excalidraw` scene shape, top-level fields, elements, appState, and files; the URL returns a 308 redirect to `https://plus.excalidraw.com/docs/sdk/codebase/json-schema` with the same fields (checked 2026-12-13) | Medium |
 | Google SEO Starter Guide | https://developers.google.com/search/docs/fundamentals/seo-starter-guide | Official Google docs | High | crawlability, indexing, useful content, links, images, and realistic SEO expectations | Medium |
 | Google Search structured data intro | https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data | Official Google docs | High | structured data eligibility and validation boundaries | Medium |
 | Lighthouse docs | https://developer.chrome.com/docs/lighthouse/overview | Official Chrome docs | High | performance, accessibility, best-practices, SEO, and web quality audit categories | Medium |
 | addyosmani/web-quality-skills | https://github.com/addyosmani/web-quality-skills | Mature public skill repo | Medium/High | web-quality, SEO, accessibility, performance-oriented skill examples | Medium/High |
 | anthropics/skills | https://github.com/anthropics/skills | Mature public skill repo | Medium/High | webapp testing and MCP builder skill examples; high community signal but repo license is source-specific | Medium/High |
 | obra/superpowers | https://github.com/obra/superpowers | Mature public skill repo | Medium/High | test-driven development and focused workflow examples | Medium/High |
-| mattpocock/skills | https://github.com/mattpocock/skills | Mature public skill repo | Medium/High | small-step refactor planning examples with high community signal | Medium/High |
+| mattpocock/skills | https://github.com/mattpocock/skills | Mature public skill repo | Medium/High | small-step planning and engineering skill examples with high community signal; the repo no longer lists a refactor-planning skill by that name (checked 2026-12-13), the closest are `improve-codebase-architecture`, `to-spec`, `to-tickets`, and `tdd` | Medium/High |
 | addyosmani/agent-skills | https://github.com/addyosmani/agent-skills | Mature public skill repo | Medium/High | documentation, ADR, review, and engineering workflow examples | Medium/High |
 | ucsahinn/ai-project-starter | https://github.com/ucsahinn/ai-project-starter | First-party public skill repo | High | project context foundations, starter docs, agent instruction files, enterprise starter docs, and vibe-coding guardrails | Medium |
 | ucsahinn/prompt-architect | https://github.com/ucsahinn/prompt-architect | First-party public skill repo | High | plan-first, approval-gated, security-aware Codex prompt packages, prompt audits, and packaged Prompt Lab KB workflows | Medium |
 | ucsahinn/ai-skill-create | https://github.com/ucsahinn/ai-skill-create | First-party public skill/plugin repo | High | creating, improving, validating, forward-testing, and packaging Codex skills and plugins | Medium |
-| Skills CLI public index searches | `npx skills find token`, `npx skills find context`, `npx skills find prompt-engineering`, `npx skills find memory` | Public package/search index via Skills CLI | Medium | context, prompt, memory, and token-related candidate discovery; confirms token hits skew toward auth/deployment/crypto rather than LLM context budgeting | High |
+| Skills CLI public index searches | `npx skills find token`, `npx skills find context`, `npx skills find prompt-engineering`, `npx skills find memory` | Public package/search index via Skills CLI | Medium | context, prompt, memory, and token-related candidate discovery; confirms token hits skew toward auth/deployment/crypto rather than LLM context budgeting; re-run 2026-12-13 with the same outcome, plus `affaan-m/ecc@token-budget-advisor` and `addyosmani/agent-skills@context-engineering` now appear as LLM-context hits that remain manual candidates | High |
 | Ajv JSON Schema Validator | https://ajv.js.org/ | Official project docs | Medium/High | JSON Schema validation tradeoffs and why this starter keeps install-plan checks dependency-free before npm install | Medium |
 | MCP Security Best Practices | https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices | Official MCP guidance | High | user consent, token/audience validation, SSRF, connector risk | Medium |
 | GitHub Secret Scanning | https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning | Official GitHub docs | High | current-tree and history secret scanning | Low/Medium |
@@ -61,7 +67,7 @@ risk pattern, not as the source of truth.
 | Reflexion | https://arxiv.org/abs/2303.11366 | Research paper | Medium/High | feedback, retry, and reflection loops | Medium |
 | Lost in the Middle | https://arxiv.org/abs/2307.03172 | Research paper | Medium/High | progressive disclosure and context placement discipline | Medium |
 | SWE-agent | https://arxiv.org/abs/2405.15793 | Research paper | Medium/High | agent-oriented repository navigation, edit, and test interfaces | Medium |
-| openai/codex issues | https://github.com/openai/codex/issues | Practitioner issue tracker | Medium | Windows sandbox, PowerShell, MCP config, and AGENTS.md failure patterns | High |
+| openai/codex issues | https://github.com/openai/codex/issues | Practitioner issue tracker | Medium | Windows sandbox, PowerShell, MCP config, and AGENTS.md failure patterns; 2026-12-13 top open issues still center on Windows desktop/sandbox behavior, MCP startup discovery delays, browser integration, and safety-check false positives | High |
 
 ## Source-Backed Decisions
 

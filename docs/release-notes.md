@@ -1,5 +1,15 @@
 # Release Notes
 
+## v1.13.1 - 2026-12-13
+
+AgentChef 1.13.1 is a fix release: script entry points compare real paths,
+spawned processes skip the current directory on executable lookup, the Serena
+pool and process hygiene survive bad input, and the verifier gate checks
+blocks in the documented order. It also hardens local trust boundaries: the
+Serena bridge proves the manager holds the pool token before sending it,
+cached `npx` entry points must match the requested package, the Unix sweep
+state directory must be private, and the plugin refresh keeps `CODEX_HOME`.
+
 ## v1.13.0 - 2026-12-10
 
 AgentChef 1.13.0 picks the right model for each team-run worker, measures

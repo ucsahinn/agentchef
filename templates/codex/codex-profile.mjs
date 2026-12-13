@@ -14,10 +14,6 @@ if (!profile || codexArgs.length === 0 || !allowedProfiles.has(profile)) {
   console.error("Usage: node codex-profile.mjs <profile-name> <codex arguments...>");
   process.exit(2);
 }
-if (process.platform === "win32" && codexArgs.some((arg) => /[&|<>()^%]/.test(arg))) {
-  console.error("Unsafe Windows shell metacharacter in Codex argument. Invoke Codex directly for this command.");
-  process.exit(2);
-}
 
 const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
 const profilePath = path.join(codexHome, `${profile}.config.toml`);
@@ -43,11 +39,21 @@ if (overrides.length === 0) {
 // A native install ships codex.exe with no codex.cmd shim, so the first PATH
 // entry that holds either wins, the way a shell resolves it. This file is
 // installed on its own and cannot import the repository's helpers.
+function pathWithoutRelativeEntries() {
+  const key = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") || "PATH";
+  const kept = String(process.env[key] || "").split(path.delimiter)
+    .filter((entry) => entry && path.isAbsolute(entry.replace(/^"|"$/g, "")));
+  return { [key]: kept.join(path.delimiter) };
+}
+
 function resolveWindowsCodex() {
   const extensions = [".exe", ".cmd"];
-  for (const directory of String(process.env.PATH || "").split(path.delimiter).filter(Boolean)) {
+  for (const entry of String(process.env.PATH || "").split(path.delimiter).filter(Boolean)) {
+    const directory = entry.replace(/^"|"$/g, "");
+    // A relative entry resolves against the current directory, which a cloned repo controls.
+    if (!path.isAbsolute(directory)) continue;
     for (const extension of extensions) {
-      const candidate = path.join(directory.replace(/^"|"$/g, ""), `codex${extension}`);
+      const candidate = path.join(directory, `codex${extension}`);
       try {
         if (fs.statSync(candidate).isFile()) return candidate;
       } catch {
@@ -62,10 +68,29 @@ const commandArgs = [...overrides, ...codexArgs];
 let result;
 if (process.platform === "win32") {
   const resolved = resolveWindowsCodex();
-  result = resolved && resolved.toLowerCase().endsWith(".exe")
+  const native = Boolean(resolved && resolved.toLowerCase().endsWith(".exe"));
+  // Only the cmd.exe shim path re-parses arguments, so only it needs the metacharacter guard.
+  if (!native && codexArgs.some((arg) => /[&|<>()^%"!\r\n]/.test(arg))) {
+    console.error("Unsafe Windows shell metacharacter in Codex argument. Invoke Codex directly for this command.");
+    process.exit(2);
+  }
+  const shell = process.env.ComSpec && path.isAbsolute(process.env.ComSpec)
+    ? process.env.ComSpec
+    : path.join(process.env.SystemRoot || "C:\\Windows", "System32", "cmd.exe");
+  result = native
     ? spawnSync(resolved, commandArgs, { stdio: "inherit", windowsHide: true })
-    // The npm shim goes through cmd.exe by name, as before.
-    : spawnSync("cmd.exe", ["/d", "/s", "/c", "codex.cmd", ...commandArgs], { stdio: "inherit", windowsHide: true });
+    // The npm shim goes through cmd.exe, by absolute path so the cwd cannot supply one.
+    : spawnSync(shell,["/d", "/s", "/c", "codex.cmd", ...commandArgs], {
+      stdio: "inherit",
+      windowsHide: true,
+      // Never resolve codex.cmd from the current directory (a cloned repo could plant one).
+      // cmd.exe searches PATH again, so relative entries are dropped as well.
+      env: {
+        ...process.env,
+        NoDefaultCurrentDirectoryInExePath: "1",
+        ...pathWithoutRelativeEntries()
+      }
+    });
 } else {
   result = spawnSync("codex", commandArgs, { stdio: "inherit" });
 }

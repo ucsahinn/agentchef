@@ -17,7 +17,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 // Only an exact, pinned version is accepted: a range or tag would let the
 // plugin start whatever the registry serves today.
@@ -37,7 +37,9 @@ export function launchPlan(argv, platform = process.platform) {
   }
   if (platform === "win32") {
     return {
-      command: "cmd.exe",
+      command: process.env.ComSpec && path.win32.isAbsolute(process.env.ComSpec)
+        ? process.env.ComSpec
+        : path.win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "cmd.exe"),
       args: ["/d", "/s", "/c", "npx.cmd", "-y", pkg, ...serverArgs],
       env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" }
     };
@@ -68,6 +70,17 @@ export function cachedEntryPoint(pkg, { cacheRoot = npxCacheRoot() } = {}) {
     return null;
   }
   for (const entry of entries) {
+    // npx records what it was asked for in the folder's own package.json; only a
+    // folder made for exactly this pin counts, not one where the package is a
+    // dependency of something else. npx records the pin as given or as a caret
+    // range; the installed version is checked exactly below.
+    try {
+      const top = JSON.parse(fs.readFileSync(path.join(cacheRoot, entry.name, "package.json"), "utf8"));
+      const deps = top && top.dependencies;
+      if (!deps || Object.keys(deps).length !== 1 || (deps[name] !== version && deps[name] !== `^${version}`)) continue;
+    } catch {
+      continue;
+    }
     const packageRoot = path.join(cacheRoot, entry.name, "node_modules", ...name.split("/"));
     let manifest;
     try {
@@ -118,6 +131,6 @@ function main() {
   child.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]).toLowerCase() === fs.realpathSync(fileURLToPath(import.meta.url)).toLowerCase(); } catch { return false; } })()) {
   main();
 }

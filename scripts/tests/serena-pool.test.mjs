@@ -215,6 +215,23 @@ async function freeLoopbackPort() {
   return port;
 }
 
+async function finishBridge(bridge) {
+  // The child may have exited before the assertion failed. Do not wait for a past event.
+  const exited = () => bridge.exitCode != null || bridge.signalCode != null;
+  if (exited()) return;
+  bridge.stdin.end();
+  await waitFor(exited);
+}
+
+test("bridge teardown handles early exit, signal exit and normal EOF", async () => {
+  for (const state of [{ exitCode: 1 }, { signalCode: "SIGTERM" }]) {
+    await finishBridge({ ...state, stdin: { end: () => assert.fail("already exited") } });
+  }
+  const bridge = { exitCode: null, signalCode: null, stdin: { end() { setImmediate(() => { bridge.exitCode = 0; }); } } };
+  await finishBridge(bridge);
+  assert.equal(bridge.exitCode, 0);
+});
+
 function startBridge(home, env = {}) {
   const bridge = spawn(process.execPath, [fileURLToPath(moduleUrl), "bridge"], {
     cwd: home,
@@ -402,7 +419,17 @@ test("a tool call is answered with the client's own request id", async () => {
   };
   const crypto = await import("node:crypto");
   const profile = `${constant("SERENA_SOURCE")}:${constant("READ_ONLY_MODE_VERSION")}:${crypto.createHash("sha256").update(fs.readFileSync(fileURLToPath(moduleUrl))).digest("hex").slice(0, 16)}`;
+  const token = crypto.randomBytes(32).toString("hex");
+  fs.mkdirSync(path.join(home, "serena-pool"), { recursive: true });
+  fs.writeFileSync(path.join(home, "serena-pool", "token"), `${token}
+`);
   const fakeManager = http.createServer((request, response) => {
+    if (request.url.startsWith("/hello?nonce=")) {
+      const nonce = new URL(request.url, "http://127.0.0.1").searchParams.get("nonce");
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ proof: crypto.createHmac("sha256", token).update(`${constant("HELLO_LABEL")}${port}:${nonce}`).digest("hex") }));
+      return;
+    }
     let body = "";
     request.on("data", (chunk) => { body += chunk; });
     request.on("end", () => {
@@ -435,11 +462,12 @@ test("a tool call is answered with the client's own request id", async () => {
     assert.equal(call.id, 7, "the reply carries the id the client sent");
     assert.equal(call.result.content[0].text, "called find_symbol");
   } finally {
-    const exited = new Promise((resolve) => bridge.once("exit", resolve));
-    bridge.stdin.end();
-    await exited;
-    await new Promise((resolve) => fakeManager.close(resolve));
-    fs.rmSync(home, { recursive: true, force: true });
+    try {
+      await finishBridge(bridge);
+    } finally {
+      await new Promise((resolve) => fakeManager.close(resolve));
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   }
 });
 

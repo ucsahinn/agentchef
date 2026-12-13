@@ -4,7 +4,7 @@ Publishing is the point where local confidence becomes a public claim. Keep it d
 
 Release candidate baseline: **v1.3.5**.
 
-Development version **v1.13.0** gives each team-run worker a model tier, records pilot metrics, adds a verifier gate and makes four sensitive skills explicit-only, on top of the 1.12.0 domain roles and budgets.
+Development version **v1.13.1** hardens script entry points, spawn environments and the verifier gate; v1.13.0 gave each team-run worker a model tier, records pilot metrics, adds a verifier gate and makes four sensitive skills explicit-only, on top of the 1.12.0 domain roles and budgets.
 
 ## Before Commit Or Push
 

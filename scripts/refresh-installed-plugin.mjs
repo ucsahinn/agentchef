@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnHarnessCli } from "./lib/platform-command.mjs";
+import { spawnHarnessCli, windowsShell } from "./lib/platform-command.mjs";
 
 import { identity, retiredPluginNames } from "./lib/identity.mjs";
 
@@ -102,7 +102,7 @@ export function findLegacyPlugin(installed) {
 export function commandInvocation(command, args, platform = process.platform) {
   if (platform === "win32" && command.toLowerCase().endsWith(".cmd")) {
     return {
-      executable: "cmd.exe",
+      executable: windowsShell(),
       args: ["/d", "/s", "/c", command, ...args]
     };
   }
@@ -120,7 +120,8 @@ function defaultCodexRunner({ codexHome, platform }) {
     encoding: "utf8",
     env: {
       ...process.env,
-      CODEX_HOME: codexHome
+      CODEX_HOME: codexHome,
+      NoDefaultCurrentDirectoryInExePath: "1"
     },
     stdio: ["ignore", "pipe", "pipe"],
     timeout: 60000,
@@ -365,7 +366,7 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(scriptPath)) {
+if (process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]).toLowerCase() === fs.realpathSync(scriptPath).toLowerCase(); } catch { return false; } })()) {
   try {
     main(process.argv.slice(2));
   } catch (error) {
