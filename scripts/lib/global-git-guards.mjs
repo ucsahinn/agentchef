@@ -16,7 +16,9 @@ export const KNOWN_LEGACY_FILE_SHA256 = Object.freeze({
     "d7d0af11c07cd01baa29b7fe00f10ceb1af4d20bfeee63fbe66001948f349731",
     // 1.1.0 hook: on Windows it could run a `git.exe` or `gitleaks.exe`
     // committed to the repository being committed to.
-    "7c59892ebdce4191742ad062899f273621160b80080ac955d293952a23018105"
+    "7c59892ebdce4191742ad062899f273621160b80080ac955d293952a23018105",
+    // 1.13.1 hook: allowed the commit unscanned when gitleaks was missing.
+    "19bcc15d7759a5d621e59ccd31747a3991a1eb71def5c33d79a0ba1f863c73bc"
   ])
 });
 export const RECEIPT_VERSION = 2;

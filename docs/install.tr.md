@@ -26,7 +26,8 @@ bilerek o profili hedeflemesini istediğinde yönlendir.
 - Git.
 - Doğrulama ve isteğe bağlı skill kurulumu için Node.js 22.12 veya üzeri.
 - Varsayilan stdio MCP sunuculari ve skill kurulumu icin `npx`.
-- İsteğe bağlı: daha güçlü secret taraması için Gitleaks.
+- Global Git korumalarını kuruyorsan Gitleaks: pre-commit hook Gitleaks yoksa
+  commit'i engeller (kaçış: `AGENTCHEF_ALLOW_NO_GITLEAKS=1`).
 - Windows için isteğe bağlı: en iyi native sandbox deneyimi için `winget` ve
   güncel Windows 11.
 - Pinli Serena backend'i için `uvx`. Kurulan köprünün kendisi Node tabanlıdır ve

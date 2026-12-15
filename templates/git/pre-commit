@@ -42,8 +42,14 @@ if (blockedPaths.length > 0) {
 
 const gitleaksVersion = run("gitleaks", ["version"]);
 if (gitleaksVersion.status !== 0) {
-  console.log("gitleaks not found; skipping secret scan.");
-  process.exit(0);
+  // Fail closed: a commit that was never scanned must not look like a clean one.
+  if (process.env.AGENTCHEF_ALLOW_NO_GITLEAKS === "1") {
+    console.error("gitleaks not found; AGENTCHEF_ALLOW_NO_GITLEAKS=1 is set, so this commit is NOT scanned for secrets.");
+    process.exit(0);
+  }
+  console.error("gitleaks not found; commit blocked because staged changes cannot be scanned for secrets.");
+  console.error("Install gitleaks (for example: winget install Gitleaks.Gitleaks), or for this one commit set AGENTCHEF_ALLOW_NO_GITLEAKS=1.");
+  process.exit(1);
 }
 
 // Scan only what is being committed. `gitleaks detect` without --staged scans

@@ -681,7 +681,9 @@ command; this receipt is deliberately separate from `agentchef.backup.v1`.
 When installed, they:
 
 - keep obvious local secret and build-output paths ignored
-- run Gitleaks when available
+- run Gitleaks on the staged changes; when Gitleaks is missing the commit is
+  blocked (fail closed) unless `AGENTCHEF_ALLOW_NO_GITLEAKS=1` is set for that
+  commit, which prints that the commit was not scanned
 - block staged secret-like files such as `.env`, `.pem`, `.key`, `.pfx`
 
 The repository `.gitleaks.toml` extends the default Gitleaks rules and only
