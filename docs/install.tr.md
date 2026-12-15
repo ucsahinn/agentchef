@@ -117,6 +117,19 @@ Codex home altında yalıtılmış bir UV önbelleği kullanır; proje kaynağı
 config'e asla yazmaz. `uvx` yoksa yalnızca o ilk semantic çağrı başarısız olur;
 `uvx` kur veya Serena'yı kapat.
 
+### MCP kapatma listesi
+
+Bir sunucu yalnızca evrensel (hesap, proje kurulumu veya yerel durum
+gerektirmeyen) ve CLI ya da skill alternatifinden daha iyiyse varsayılan açık
+olur; katalog her sunucunun `defaultPolicy` alanında iki yanıtı da tutar.
+Varsayılan açık sunucular `openaiDeveloperDocs` ve `serena`'dır. Kurulumdan
+sonra birini kapatmak için Codex `config.toml` içinde ilgili
+`[mcp_servers.<ad>]` tablosuna `enabled = false` yazın; değişikliği
+`npm run chef -- --preview` ile önizleyin, `npm run codex:doctor` ile yeniden
+denetleyin. Claude Code plugin'i tek bir plugin sunucusunu kapatamaz (yalnızca
+`--strict-mcp-config` hepsini kapatır); Claude Code'da plugin'i kaldırın veya
+kullanmayın.
+
 Ön izleme doğruysa kur:
 
 ```powershell

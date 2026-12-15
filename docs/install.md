@@ -117,6 +117,18 @@ remain isolated. The bridge uses an owner-only local token and an isolated UV
 cache under the Codex home, never in project source or config. If `uvx` is
 missing, only that first semantic call fails; install `uvx` or disable Serena.
 
+### MCP disable list
+
+A server is enabled by default only if it is universal (no account, project
+setup, or local state) and better than its CLI or skill alternative; the
+catalog records both answers in each server's `defaultPolicy`. The default-on
+servers are `openaiDeveloperDocs` and `serena`. To turn one off after
+install, set `enabled = false` under its `[mcp_servers.<name>]` table in the
+Codex `config.toml`; preview the change with `npm run chef -- --preview` and
+re-check with `npm run codex:doctor`. The Claude Code plugin cannot switch off a
+single plugin server (only `--strict-mcp-config` disables every server), so on
+Claude Code remove or avoid the plugin instead.
+
 Install after the preview is correct:
 
 ```powershell
