@@ -288,13 +288,21 @@ export function writeState(statePath, state) {
 // process that died before releasing it.
 const STALE_LOCK_MS = 30_000;
 
-export function acquireCoordinationStateLock(statePath, { attempts = 40, waitMs = 50, now = () => Date.now() } = {}) {
+// A live owner keeps its lock however long it holds it; only a dead owner (or
+// one that recorded no pid) lets the age rule reclaim. EPERM from kill(pid, 0)
+// means the process exists but belongs to someone else, so it counts as alive.
+export function isProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; }
+}
+
+export function acquireCoordinationStateLock(statePath, { attempts = 40, waitMs = 50, now = () => Date.now(), mkdir = fs.mkdirSync, isAlive = isProcessAlive } = {}) {
   const lockPath = `${path.resolve(statePath)}.coordination.lock`;
   const ownerFile = path.join(lockPath, "owner.json");
   const token = crypto.randomUUID();
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      fs.mkdirSync(lockPath);
+      mkdir(lockPath);
       fs.writeFileSync(ownerFile, JSON.stringify({ token, pid: process.pid, at: new Date(now()).toISOString() }));
       return {
         // Only the holder removes its own lock. An unreadable owner file may
@@ -308,18 +316,26 @@ export function acquireCoordinationStateLock(statePath, { attempts = 40, waitMs 
         }
       };
     } catch (error) {
+      // Windows reports EPERM/EBUSY while a just-removed lock directory is still
+      // pending delete; that is a transient hold, so wait and retry.
+      if (error?.code === "EPERM" || error?.code === "EBUSY") {
+        if (attempt < attempts - 1) pause(waitMs);
+        continue;
+      }
       if (error?.code !== "EEXIST") throw error;
       let since = null;
       let staleToken = null;
+      let ownerPid = null;
       try {
         const holder = JSON.parse(fs.readFileSync(ownerFile, "utf8"));
         since = Date.parse(holder.at);
         staleToken = holder.token ?? null;
+        ownerPid = Number.isInteger(holder.pid) ? holder.pid : null;
       } catch { since = null; }
       if (!Number.isFinite(since)) {
         try { since = fs.statSync(lockPath).mtimeMs; } catch { continue; }
       }
-      if (now() - since > STALE_LOCK_MS) {
+      if (now() - since > STALE_LOCK_MS && !(ownerPid !== null && isAlive(ownerPid))) {
         // Take a stale lock over by renaming it aside, which only one process
         // can do. If what was renamed is not the lock judged stale (another
         // process replaced it meanwhile), put it back.
