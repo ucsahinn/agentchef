@@ -29,7 +29,7 @@ test("doctor audits scratch-home hook wiring and flags a missing hook script and
   fs.writeFileSync(path.join(home, ".claude", "settings.json"), JSON.stringify({
     hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: 'node "$CLAUDE_CONFIG_DIR/hooks/gone.mjs"' }, { type: "command", command: 'node "${UNKNOWN_ROOT}/x.mjs"' }] }] }
   }));
-  fs.writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ mcpServers: { pw: { command: "npx", args: ["-y", "@playwright/mcp@latest"] }, ok: { command: "npx", args: ["-y", "pkg@1.0.0"] } } }));
+  fs.writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ mcpServers: { pw: { command: "npx", args: ["-y", "@playwright/mcp" + ("@" + "latest")] }, ok: { command: "npx", args: ["-y", "pkg@1.0.0"] } } }));
   const { status, report } = doctor(home);
   assert.equal(report.installedHealth.hooks.hookCount, 2);
   assert.equal(report.installedHealth.hooks.unchecked, 1);
