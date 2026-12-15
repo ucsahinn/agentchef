@@ -135,6 +135,23 @@ Planlanan Claude Code hedefi güncel resmi Claude Code yönlendirmesini izler:
 - Plugin'ler yalnız `claude plugin` komutlarıyla kurulur; kit Claude Code'un
   plugin cache'ini elle yazmaz.
 
+## Adaptör Uyum Matrisi
+
+Her destek iddiası `catalog/harness-adapters.json` içinde durur ve dört
+kademeden biriyle derecelendirilir:
+
+| Kademe | Anlamı |
+| --- | --- |
+| `native` | Harness dosyayı veya ayarı doğrudan okur; çeviri yoktur. |
+| `adapter-backed` | AgentChef içeriği harness biçimine dönüştürür, birleştirir veya bağlar. |
+| `instruction-backed` | Harness yalnızca yazılı talimatları izler; hiçbir şey zorlamaz. |
+| `reference-only` | Karşılaştırma için belgelenmiştir; kurulum hedefi yoktur. |
+
+Kurulum yolu, doğrulama komutu, sahibi veya `last_verified_at` tarihi olmayan
+her iddia `npm run validate:harness-adapters` komutunda başarısız olur. 180 gün
+içinde yeniden doğrulanmayan iddia uyarı üretir. Kontrol doğrulama komutlarını
+çalıştırmaz; `last_verified_at` değerini yenilemek için onları çalıştırın.
+
 Kaynaklar:
 
 - ECC deposu: https://github.com/affaan-m/ECC

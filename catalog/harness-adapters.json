@@ -1,0 +1,142 @@
+{
+  "version": "1.0.0",
+  "description": "Support claims per harness surface. Each claim needs an install path, a verification command, an owner, and a last_verified_at date; scripts/validate-harness-adapters.mjs fails any claim missing one.",
+  "tiers": [
+    "native",
+    "adapter-backed",
+    "instruction-backed",
+    "reference-only"
+  ],
+  "entries": [
+    {
+      "id": "codex.agents",
+      "harness": "codex",
+      "surface": "custom agents",
+      "tier": "native",
+      "installPath": "${CODEX_HOME}/agents/*.toml",
+      "verifyCommand": "npm run validate:agents",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "codex.mcp",
+      "harness": "codex",
+      "surface": "MCP servers",
+      "tier": "native",
+      "installPath": "${CODEX_HOME}/config.toml [mcp_servers.*]",
+      "verifyCommand": "npm run validate:mcp",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "codex.config",
+      "harness": "codex",
+      "surface": "config.toml merge",
+      "tier": "adapter-backed",
+      "installPath": "${CODEX_HOME}/config.toml",
+      "verifyCommand": "npm run validate:config-compat",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "codex.working-agreement",
+      "harness": "codex",
+      "surface": "working agreement",
+      "tier": "native",
+      "installPath": "${CODEX_HOME}/AGENTS.md",
+      "verifyCommand": "npm run validate:installer",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "codex.approval-rules",
+      "harness": "codex",
+      "surface": "approval rules",
+      "tier": "native",
+      "installPath": "${CODEX_HOME}/rules/default.rules",
+      "verifyCommand": "npm run validate:approval-harmony",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "codex.skills",
+      "harness": "codex",
+      "surface": "skills",
+      "tier": "adapter-backed",
+      "installPath": "${AGENTS_HOME}/skills/*",
+      "verifyCommand": "npm run validate:plugin-skills",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "codex.runtime",
+      "harness": "codex",
+      "surface": "installed runtime",
+      "tier": "native",
+      "installPath": "${CODEX_HOME}",
+      "verifyCommand": "npm run verify:install:runtime",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "claude-code.agents",
+      "harness": "claude-code",
+      "surface": "subagents",
+      "tier": "adapter-backed",
+      "installPath": "${CLAUDE_CONFIG_DIR}/plugins (plugin agents/*.md)",
+      "verifyCommand": "npm run validate:agents",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "claude-code.skills",
+      "harness": "claude-code",
+      "surface": "skills",
+      "tier": "native",
+      "installPath": "${CLAUDE_CONFIG_DIR}/skills/* (links to plugin skills)",
+      "verifyCommand": "npm run validate:plugin-skills",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "claude-code.mcp",
+      "harness": "claude-code",
+      "surface": "MCP servers",
+      "tier": "adapter-backed",
+      "installPath": "plugins/agentchef/mcp/claude.mcp.json",
+      "verifyCommand": "npm run validate:mcp",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "claude-code.working-agreement",
+      "harness": "claude-code",
+      "surface": "working agreement",
+      "tier": "instruction-backed",
+      "installPath": "${CLAUDE_CONFIG_DIR}/rules/agentchef-working-agreement.md",
+      "verifyCommand": "npm run validate:doctor",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "claude-code.permissions",
+      "harness": "claude-code",
+      "surface": "permission rules",
+      "tier": "adapter-backed",
+      "installPath": "${CLAUDE_CONFIG_DIR}/settings.json (merged fragment)",
+      "verifyCommand": "npm run validate:approval-harmony",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    },
+    {
+      "id": "other-harnesses.cursor-opencode-gemini",
+      "harness": "other harnesses",
+      "surface": "all surfaces",
+      "tier": "reference-only",
+      "installPath": "n/a (reference only, no installer target)",
+      "verifyCommand": "npm run validate:installer",
+      "owner": "agentchef",
+      "last_verified_at": "2026-12-15"
+    }
+  ]
+}
