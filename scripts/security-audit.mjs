@@ -271,8 +271,9 @@ for (const file of files) {
     const hookInjectionPatterns = [
       { pattern: /\b(?:SessionStart|PreCompact|SessionEnd)\b/, allowed: ["plugins/agentchef/hooks/process-hygiene.json", "plugins/agentchef/scripts/codex-process-hygiene.mjs"], manifest: true },
       { pattern: /\bUserPromptSubmit\b/, allowed: ["plugins/agentchef/hooks/routing-hint.json", "plugins/agentchef/scripts/routing-hint.mjs"], manifest: true },
-      { pattern: /\bPreToolUse\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs", "plugins/agentchef/scripts/git-bypass-guard.mjs", "plugins/agentchef/hooks/git-bypass-guard.json"], manifest: true },
-      { pattern: /\bhookSpecificOutput\b/, allowed: [], manifest: false },
+      { pattern: /\bPreToolUse\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs", "plugins/agentchef/scripts/git-bypass-guard.mjs", "plugins/agentchef/hooks/git-bypass-guard.json", "plugins/agentchef/scripts/config-protection.mjs"], manifest: true },
+      { pattern: /\bPostToolUse\b/, allowed: ["plugins/agentchef/scripts/skill-usage.mjs"], manifest: true },
+      { pattern: /\bhookSpecificOutput\b/, allowed: ["plugins/agentchef/scripts/config-protection.mjs"], manifest: false },
       { pattern: /\badditionalContext\b/, allowed: [], manifest: false },
       { pattern: /\bECC_SESSION_START_CONTEXT\b/, allowed: [], manifest: false },
       { pattern: /(?:^|[\\/])instincts[\\/]/i, allowed: [], manifest: false },
@@ -311,7 +312,7 @@ for (const file of files) {
   // The guard may read stdin only: no process, network, or file writes.
   if (rel === "plugins/agentchef/scripts/git-bypass-guard.mjs") {
     for (const match of text.matchAll(/^import .* from "([^"]+)";$/gm)) {
-      if (!["node:fs", "node:url"].includes(match[1])) failures.push(`Git bypass guard imports an unreviewed module: ${match[1]}`);
+      if (!["./hook-flags.mjs", "node:fs", "node:url"].includes(match[1])) failures.push(`Git bypass guard imports an unreviewed module: ${match[1]}`);
     }
     for (const forbidden of ["child_process", "node:http", "node:https", "node:net", "writeFileSync", "fetch(", "import("]) {
       if (text.includes(forbidden)) failures.push(`Git bypass guard must not contain ${forbidden}.`);
@@ -321,7 +322,7 @@ for (const file of files) {
   // The hook script may import only inert modules and must never be able to
   // block a prompt, write to stderr, or reach a process or the network.
   if (rel === "plugins/agentchef/scripts/routing-hint.mjs") {
-    const allowedImports = new Set(["./routing-recommendation.mjs", "node:crypto", "node:fs", "node:os", "node:path", "node:url"]);
+    const allowedImports = new Set(["./hook-flags.mjs", "./routing-recommendation.mjs", "node:crypto", "node:fs", "node:os", "node:path", "node:url"]);
     for (const match of text.matchAll(/^import .* from "([^"]+)";$/gm)) {
       if (!allowedImports.has(match[1])) failures.push(`Routing hint hook imports an unreviewed module: ${match[1]}`);
     }

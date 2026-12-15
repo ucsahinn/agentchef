@@ -104,6 +104,7 @@ test("a missing or corrupt index, or a throwing decision, still ends with exit 0
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-hint-copy-"));
   fs.copyFileSync(script, path.join(copy, "routing-hint.mjs"));
   fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", "routing-recommendation.mjs"), path.join(copy, "routing-recommendation.mjs"));
+  fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", "hook-flags.mjs"), path.join(copy, "hook-flags.mjs"));
   const input = JSON.stringify(prompt("yayına al: sürüm çıkar, etiket oluştur ve GitHub release yap"));
   const runCopy = () => spawnSync(process.execPath, [path.join(copy, "routing-hint.mjs")], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: copy } });
   assert.deepEqual([runCopy().status, runCopy().stdout, runCopy().stderr], [0, "", ""], "missing index");
@@ -120,7 +121,7 @@ test("a missing or corrupt index, or a throwing decision, still ends with exit 0
 
 test("the hook source stays inert: fixed imports, no process or network access, no blocking exit", () => {
   const imports = [...source.matchAll(/^import .* from "([^"]+)";$/gm)].map((match) => match[1]).sort();
-  assert.deepEqual(imports, ["./routing-recommendation.mjs", "node:crypto", "node:fs", "node:os", "node:path", "node:url"]);
+  assert.deepEqual(imports, ["./hook-flags.mjs", "./routing-recommendation.mjs", "node:crypto", "node:fs", "node:os", "node:path", "node:url"]);
   for (const forbidden of ["child_process", "node:http", "node:https", "node:net", "node:dns", "node:tls", "worker_threads", "fetch(", "exitCode = 2", "exit(2)", "transcript_path", "console.error", "process.stderr", "import("]) {
     assert.ok(!source.includes(forbidden), `hook source contains ${forbidden}`);
   }
@@ -171,7 +172,7 @@ test("the spawn guard reads its specialist list from the plugin's own routing in
   assert.doesNotMatch(guardSource, /"catalog"|agents.json|repositoryRoot/, "the guard must not read the repository catalog");
   // A scratch copy with only the plugin's scripts directory (as in the installed cache) still nudges.
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-copy-"));
-  for (const name of ["agent-spawn-guard.mjs", "routing-recommendation.mjs", "routing-index.json"]) fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", name), path.join(copy, name));
+  for (const name of ["agent-spawn-guard.mjs", "hook-flags.mjs", "routing-recommendation.mjs", "routing-index.json"]) fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", name), path.join(copy, name));
   const call = (text, type = "general-purpose") => spawnSync(process.execPath, [path.join(copy, "agent-spawn-guard.mjs")], { input: JSON.stringify({ tool_name: "Agent", tool_input: { subagent_type: type, prompt: text } }), encoding: "utf8" });
   const godot = call("Godot projesinde gdscript hatasını düzelt");
   assert.equal(godot.status, 2);
@@ -200,7 +201,7 @@ test("the spawn guard fails open, logs each distinct cause once, and falls back 
   assert.ok(!log.includes("do it"));
   // Installed copy without routing-index.json and without CLAUDE_PLUGIN_DATA: exit 0, one stderr line, OS temp log.
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-noindex-"));
-  for (const name of ["agent-spawn-guard.mjs", "routing-recommendation.mjs"]) fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", name), path.join(copy, name));
+  for (const name of ["agent-spawn-guard.mjs", "hook-flags.mjs", "routing-recommendation.mjs"]) fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", name), path.join(copy, name));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-tmp-"));
   const env = { ...process.env, TEMP: tmp, TMP: tmp, TMPDIR: tmp }; delete env.CLAUDE_PLUGIN_DATA; delete env.PLUGIN_DATA;
   const run = spawnSync(process.execPath, [path.join(copy, "agent-spawn-guard.mjs")], { input: JSON.stringify(input), encoding: "utf8", env });

@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { recommendProfiles } from "./routing-recommendation.mjs";
+import { hookEnabled } from "./hook-flags.mjs";
 
 const PLUGIN = "agentchef";
 const agentsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "agents");
@@ -132,6 +133,7 @@ export function briefWarning(input) {
 }
 
 function main() {
+  if (!hookEnabled("agent-spawn-guard")) return;
   let raw = "";
   try {
     raw = fs.readFileSync(0, "utf8");

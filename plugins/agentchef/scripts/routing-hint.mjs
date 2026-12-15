@@ -15,6 +15,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { formatRoutingHint, isCompanionIdentifier, recommendProfiles, tokens } from "./routing-recommendation.mjs";
+import { hookEnabled } from "./hook-flags.mjs";
 
 const IDENTIFIER = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
 const SESSION_HASH = /^[0-9a-f]{64}$/;
@@ -224,6 +225,7 @@ export function decide(input, index, state, { target = "claude" } = {}) {
 async function main() {
   process.exitCode = 0;
   if (String(process.env.AGENTCHEF_ROUTING_HINT || "").toLowerCase() === "off") return;
+  if (!hookEnabled("routing-hint")) return;
   const raw = await readStdin();
   if (raw === null) return;
   let input;

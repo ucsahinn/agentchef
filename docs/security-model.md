@@ -575,6 +575,21 @@ the reason on a match, and lets unreadable input through.
 `AGENTCHEF_GIT_BYPASS_GUARD=off` disables it for a process. It guards agent
 tool calls, not your own terminal.
 
+**Config protection, skill usage, and the hook switch (unreleased, after
+1.13.1).** In Claude Code, a `PreToolUse` hook on the edit tools
+(`config-protection.mjs`) asks before an existing lint, format, or TypeScript
+config (`.eslintrc*`, `eslint.config.*`, `.prettierrc*`, `tsconfig*.json`,
+`biome.json`, `ruff.toml`, and similar) is edited; creating one is allowed. It
+also denies writes into AgentChef's own hook state directory
+(`agentchef-routing`). A `PostToolUse` hook on the `Skill` tool
+(`skill-usage.mjs`) appends the skill id, time, and success flag to a local
+file in the plugin data directory (last 2000 lines); no prompt, argument, or
+output is stored and nothing is sent. `node scripts/skill-usage-report.mjs`
+reads it and reports a skill with no data as "not measured". One switch covers
+every plugin hook: `AGENTCHEF_HOOK_PROFILE=minimal|standard|strict` (minimal
+keeps only the spawn and git guards; strict turns the config prompt into a
+block) and `AGENTCHEF_HOOKS_DISABLED=<id,...>`.
+
 **Session-end process sweep.** Codex reads it from `hooks/process-hygiene.json`
 through its own manifest. Claude Code gets it inline (exec form,
 `node ${CLAUDE_PLUGIN_ROOT}/scripts/codex-process-hygiene.mjs --session-end --runtime claude`,

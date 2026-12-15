@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { hookEnabled } from "./hook-flags.mjs";
 
 export const MAX_LINES = 30;
 export const MAX_BYTES = 2048;
@@ -36,6 +37,7 @@ export function buildIntentIndex(index) {
 
 function main() {
   if (String(process.env.AGENTCHEF_INTENT_INDEX || "").toLowerCase() === "off") return;
+  if (!hookEnabled("intent-index")) return;
   const here = path.dirname(fileURLToPath(import.meta.url));
   const index = JSON.parse(fs.readFileSync(path.join(here, "routing-index.json"), "utf8"));
   const text = buildIntentIndex(index);

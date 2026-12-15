@@ -10,6 +10,7 @@
 // AGENTCHEF_GIT_BYPASS_GUARD=off disables it for a process.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { hookEnabled } from "./hook-flags.mjs";
 
 const SHELL_TOOLS = new Set(["bash", "powershell", "shell", "local_shell", "exec_command"]);
 // Git verbs that run client-side hooks a `--no-verify` would skip.
@@ -57,6 +58,7 @@ function commitShortNoVerify(text) {
 }
 
 export function decide(input, env = process.env) {
+  if (!hookEnabled("git-bypass-guard", env)) return null;
   if (env.AGENTCHEF_GIT_BYPASS_GUARD === "off") return null;
   if (!input || typeof input !== "object") return null;
   // Codex names its shell tool differently across releases; any tool input that

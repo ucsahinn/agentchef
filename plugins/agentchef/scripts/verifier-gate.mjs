@@ -18,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { recommendProfiles } from "./routing-recommendation.mjs";
+import { hookEnabled } from "./hook-flags.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
@@ -138,6 +139,7 @@ function readStdin() {
 }
 
 function main() {
+  if (!hookEnabled("verifier-gate")) return;
   if (process.env.AGENTCHEF_VERIFIER_GATE === "off") return;
   const raw = readStdin();
   if (!raw) return;

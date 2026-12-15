@@ -107,6 +107,34 @@ export const claudePluginHooks = Object.freeze({
           timeout: 10
         }
       ]
+    },
+    // Editing an existing lint/format/tsconfig file asks first, and AgentChef's
+    // own hook state is not writable (plugins/agentchef/scripts/config-protection.mjs).
+    {
+      matcher: "Edit|Write|MultiEdit|NotebookEdit",
+      hooks: [
+        {
+          type: "command",
+          command: "node",
+          args: ["${CLAUDE_PLUGIN_ROOT}/scripts/config-protection.mjs"],
+          timeout: 10
+        }
+      ]
+    }
+  ],
+  // Local skill-use counts: skill id, time, and outcome only
+  // (plugins/agentchef/scripts/skill-usage.mjs).
+  PostToolUse: [
+    {
+      matcher: "Skill",
+      hooks: [
+        {
+          type: "command",
+          command: "node",
+          args: ["${CLAUDE_PLUGIN_ROOT}/scripts/skill-usage.mjs"],
+          timeout: 10
+        }
+      ]
     }
   ],
   SessionEnd: [

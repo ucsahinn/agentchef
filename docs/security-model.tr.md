@@ -567,6 +567,22 @@ nedeni yazıp exit 2 ile çıkar, okunamayan girdiyi geçirir.
 `AGENTCHEF_GIT_BYPASS_GUARD=off` onu bir süreç için kapatır. Ajan araç
 çağrılarını korur, kendi terminalini değil.
 
+**Config koruması, skill kullanımı ve hook anahtarı (yayımlanmadı, 1.13.1
+sonrası).** Claude Code'da düzenleme araçlarındaki bir `PreToolUse` hook'u
+(`config-protection.mjs`) mevcut bir lint, format ya da TypeScript config
+dosyası (`.eslintrc*`, `eslint.config.*`, `.prettierrc*`, `tsconfig*.json`,
+`biome.json`, `ruff.toml` ve benzerleri) düzenlenmeden önce sorar; yeni dosya
+oluşturmak serbesttir. AgentChef'in kendi hook durum dizinine
+(`agentchef-routing`) yazmayı da reddeder. `Skill` aracındaki bir
+`PostToolUse` hook'u (`skill-usage.mjs`) plugin veri dizinindeki yerel bir
+dosyaya skill kimliğini, zamanı ve başarı bilgisini ekler (son 2000 satır);
+prompt, argüman ya da çıktı saklanmaz, hiçbir şey gönderilmez.
+`node scripts/skill-usage-report.mjs` bu dosyayı okur ve verisi olmayan skill'i
+"ölçülmedi" diye raporlar. Tek anahtar bütün plugin hook'larını kapsar:
+`AGENTCHEF_HOOK_PROFILE=minimal|standard|strict` (minimal yalnız spawn ve git
+korumalarını tutar; strict config sorusunu engellemeye çevirir) ve
+`AGENTCHEF_HOOKS_DISABLED=<id,...>`.
+
 **Oturum sonu süreç taraması.** Codex onu kendi manifesti üzerinden
 `hooks/process-hygiene.json` dosyasından okur. Claude Code onu satır içi alır
 (exec biçimi,
