@@ -31,3 +31,5 @@ ordered dependencies for overlapping groups; otherwise planning refuses them.
 ## Output Contract
 
 Return selected and skipped surfaces, summarized evidence, commands run, and blockers. Do not paste raw agent transcripts or large logs.
+
+Size classification (highest signal wins): [size-classes.md](references/size-classes.md).

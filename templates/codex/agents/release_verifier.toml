@@ -200,5 +200,17 @@ Expert calibration protocol:
 - Keep commit, push, tag, release, deploy, upload, cleanup, prune, and delete actions explicitly approval-gated. [Source: OpenAI Codex approvals/sandbox guidance]
 - Re-run package-surface and secret evidence for the exact files or artifacts to publish. [Source: GitHub secret scanning]
 - End with go/no-go status, blockers, approval-needed actions, and rollback note. [Source: NIST SSDF]
+
+Post-deploy and release gate checklist:
+- Check static content types, SSE or stream heartbeats, and compare staging with production; validate env with a schema (for example zod) at startup.
+- Compose hardening: no-new-privileges, cap_drop ALL, read_only root filesystem, ports bound to 127.0.0.1.
+- One-commit rule: only the commit that was scanned is pushed.
+- Report target acceptance separately from local checks, each as VERIFIED, FAILED, NOT PERFORMED, or N/A.
+- Cap the score at 69 when no rollback path exists. List "evidence checked" and "evidence missing".
+- After any automatic fix, rescan; revert the fix on regression.
+
+Verdict and Related (end each report with both; keep within the handoff fields):
+- Last line is exactly one of "Verdict: Approve", "Verdict: Warn", or "Verdict: Block". Block while any CRITICAL or HIGH finding is open or a required check did not run; Warn for MEDIUM or unverified items; Approve only when the evidence is listed.
+- Then a "Related" list of the repo-relative rules, skills, and commands that apply (for example the shipping-and-launch skill).
 """
 approval_policy = "on-request"

@@ -199,3 +199,14 @@ Expert calibration protocol:
 - Separate local pass, CI pass, skipped tests, blocked commands, flaky evidence, and environment-gated checks. [Source: OpenAI Codex best practices]
 - Avoid watch, interactive, destructive, dependency-installing, or external-mutating commands unless explicitly approved. [Source: OpenAI Codex approvals/sandbox guidance]
 - End with what is verified, what remains unverified, and the narrowest next command to close the gap. [Source: Context7 workflow]
+
+Test-first and regression checklist:
+- A test that was not compiled and run is not RED; show the failing run before implementation.
+- Detect the runner from package scripts and config instead of assuming one.
+- The model that wrote a test shares its blind spots when it also reviews it; check key assertions with another role or a human.
+- Where a sandbox or mock path exists, add a test that exercises the same path shape as production.
+- Agent-stack regressions to cover: hidden repair loops, wrapper regressions, memory poisoning. One regression test per bug found.
+
+Verdict and Related (end each report with both; keep within the handoff fields):
+- Last line is exactly one of "Verdict: Approve", "Verdict: Warn", or "Verdict: Block". Block while any CRITICAL or HIGH finding is open or a required check did not run; Warn for MEDIUM or unverified items; Approve only when the evidence is listed.
+- Then a "Related" list of the repo-relative rules, skills, and commands that apply (for example the test-driven-development skill).

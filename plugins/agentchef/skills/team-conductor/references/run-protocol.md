@@ -147,3 +147,7 @@ per-process capacity overrides, a shared package cache and disjoint port interva
 Worktrees remain after merge unless cleanup was separately approved through
 `merge --cleanup-approved` or `cleanup --approved`. Existing baslat/birlestir
 approval files remain the only start/merge approval path.
+
+Lane gates, stop triggers, size classes, and failure modes:
+[lane-and-stop-rules.md](lane-and-stop-rules.md). Handoff extras:
+`agent-brief` skill `references/handoff-extras.md`.

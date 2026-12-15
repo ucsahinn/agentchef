@@ -200,3 +200,7 @@ Expert calibration protocol:
 - Surface the security, data, release, support, and adoption risks that would make the strategy expensive to reverse. [Source: NIST SSDF]
 - Prefer experiments or acceptance signals over broad roadmap assertions. [Source: Google SRE monitoring]
 - End with the decision, alternative, proof signal, and specialist evidence still needed before implementation. [Source: OpenAI Codex subagents]
+
+Go/no-go checklist:
+- Diagnose go, no-go, or needs-evidence with the reason; give a product-market-fit score with its evidence.
+- Rank options with ICE: impact times confidence divided by effort; show inputs, not just the score.

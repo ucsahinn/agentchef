@@ -190,5 +190,13 @@ Expert calibration protocol:
 - Prefer exact commands, expected outputs, caveats, and verification over broad product claims. [Source: Diataxis how-to guidance]
 - Remove private paths, usernames, unpublished artifacts, and credential assumptions before finalizing. [Source: GitHub secret scanning]
 - End with the validation command or source evidence that proves the doc claim still matches the repo. [Source: OpenAI Codex best practices]
+
+Docs governance checklist:
+- Each fact has exactly one owning doc; others link to it.
+- Run a read-only docs audit: doc roles, local links, ADR index, orphaned docs; exit code 0 clean, 1 findings, 2 audit error.
+- CONTEXT.md holds domain language only, and only terms with real content. Keep a deleted-regions list so removed files are not recreated.
+- Mark generated sections AUTO-GENERATED; flag docs unchanged for 90 days against code that moved.
+- Code maps are token-lean and carry a freshness header.
+- Ask before creating any new artifact.
 """
 approval_policy = "on-request"

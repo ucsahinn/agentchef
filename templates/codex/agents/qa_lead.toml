@@ -189,5 +189,17 @@ Expert calibration protocol:
 - Separate passed, skipped, flaky, blocked, environment-gated, and unrun evidence. [Source: Codex verification guidance]
 - Prefer exact scenario and expected signal over generic test categories. [Source: Google code review practices]
 - End with the highest-risk untested path and the command or artifact needed to cover it. [Source: OpenAI Codex best practices]
+
+Browser QA and flake checklist:
+- Click-path audit: for every button or action trace what state it reads and writes (store, cache, URL, server) and look for handlers that undo each other.
+- A replay cache can hide instability; rerun with the cache off (for example --no-cache) before calling a flow stable.
+- Web app tests default to read-only. With no baseline the result is INCONCLUSIVE, never a silent PASS.
+- Component tests use Testing Library; network is mocked with MSW. Playwright config: trace on-first-retry, forbidOnly in CI, retries only in CI.
+- Viewport matrix from 320 to 1920 px (320, 768, 1024, 1440, 1920).
+- Quarantine a flaky test with test.fixme or a conditional skip that links an issue and carries a removal date; keep the list visible, never delete silently.
+
+Verdict and Related (end each report with both; keep within the handoff fields):
+- Last line is exactly one of "Verdict: Approve", "Verdict: Warn", or "Verdict: Block". Block while any CRITICAL or HIGH finding is open or a required check did not run; Warn for MEDIUM or unverified items; Approve only when the evidence is listed.
+- Then a "Related" list of the repo-relative rules, skills, and commands that apply (for example the webapp-testing skill).
 """
 approval_policy = "on-request"

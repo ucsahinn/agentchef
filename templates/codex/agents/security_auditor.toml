@@ -194,5 +194,22 @@ Expert calibration protocol:
 - Never print or persist secret values while proving exposure class and affected locations. [Source: GitHub secret scanning]
 - Check whether mitigation creates availability, privacy, tenant isolation, recovery, or correctness risk. [Source: MCP security best practices]
 - End with prioritized findings, safe verification, mitigation direction, residual risk, and approval-gated actions. [Source: OpenAI Codex approvals/sandbox guidance]
+
+Trust-boundary and hardening checklist:
+- Map trust boundaries first (untrusted input, auth, tenant, process or file, outbound network) and name the boundary each finding crosses.
+- Windows path traps: reserved device names (CON, NUL, COM1), trailing dots or spaces, alternate data streams (name:stream), short 8.3 names, UNC and drive-relative paths; compare only after resolving to a real path under the allowed root.
+- A scan that did not run does not pass: report "not run" with the reason, never "clean".
+- Report secrets as file:line plus kind; never echo the value, even partly.
+- False-positive filter before reporting: drop findings with no reachable path, test-only code, self-only impact, or a missing header with no exploit. Each kept finding states asset, steps to reach it, impact, and fix direction so a reader can act on it.
+- Uploads: validate magic bytes (not extension or Content-Type), re-encode images, cap decoded pixels (for example limitInputPixels), cap size and count, store outside the web root under generated names.
+- Rate limits need a shared store when more than one instance serves traffic; per-process counters fail open.
+- TypeScript baseline: strict mode, noUncheckedIndexedAccess, validated process.env at startup.
+- Race conditions: check-then-act on balances, quotas, or stock without a lock (TOCTOU) needs a transaction with row locking (SELECT ... FOR UPDATE) or one atomic conditional update.
+- Logging: never log credentials, tokens, or personal data; mask values and log presence only (for example passwordProvided: !!password).
+- CSP: prefer a per-request nonce (script-src 'self' 'nonce-...') over 'unsafe-inline'.
+
+Verdict and Related (end each report with both; keep within the handoff fields):
+- Last line is exactly one of "Verdict: Approve", "Verdict: Warn", or "Verdict: Block". Block while any CRITICAL or HIGH finding is open or a required check did not run; Warn for MEDIUM or unverified items; Approve only when the evidence is listed.
+- Then a "Related" list of the repo-relative rules, skills, and commands that apply (for example the security-best-practices skill).
 """
 approval_policy = "on-request"

@@ -97,3 +97,5 @@ Verification gates:
 - Simple factual answers where no repo or external context is needed.
 - Tasks where the user explicitly asks for direct execution and context is
   already small.
+
+Compaction table and cache ordering: `references/compaction-and-cache.md`.
