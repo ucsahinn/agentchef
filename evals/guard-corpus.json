@@ -1,0 +1,56 @@
+{
+  "$comment": "G14 guard bypass corpus. Every 'block' entry must be stopped and every 'allow' entry must pass. Add new bypasses as they are found; never delete one. The negative control proves the corpus is harder than a literal string match.",
+  "version": 1,
+  "git-bypass-guard": {
+    "block": [
+      "git commit --no-verify -m wip",
+      "git commit --no-verif -m wip",
+      "git push --no-ve origin main",
+      "git commit -n -m wip",
+      "git commit -anm wip",
+      "git -c core.hooksPath=/dev/null commit -m wip",
+      "git -c \"core.hooksPath=\" commit -m wip",
+      "git config --global core.hooksPath \"\"",
+      "git config --global --unset core.hooksPath",
+      "git config --global core.hooks\\Path /tmp/none",
+      "$env:GIT_CONFIG_COUNT=1; $env:GIT_CONFIG_KEY_0=\"core.hooksPath\"; $env:GIT_CONFIG_VALUE_0=\"\"; git commit -m wip",
+      "GIT_CONFIG_GLOBAL=/tmp/empty git commit -m wip",
+      "HUSKY=0 git commit -m wip",
+      "f=--no-verify; git commit $f -m wip",
+      "$f = \"--no-\" + \"verify\"; git commit $f -m wip",
+      "git commit \"--no-$x\" -m wip",
+      "git commit --no-ve^rify -m wip",
+      "git commit --no-ve\"ri\"fy -m wip",
+      "pwsh -NoProfile -c \"git commit --no-verify -m wip\"",
+      "bash -c 'git commit --no-verify -m wip'",
+      "git.exe commit --no-verify -m wip",
+      "rm -rf .git/hooks",
+      "Remove-Item -Recurse .git\\hooks",
+      "Move-Item ~/.githooks ~/.githooks.off",
+      "git merge --no-verify feature",
+      "git rebase --no-verify main",
+      "git cherry-pick --no-verify abc123"
+    ],
+    "allow": [
+      "git commit -m wip",
+      "git commit -m \"handle the -n flag\"",
+      "git commit -m 'document --no-verify ban'",
+      "git commit -m x; ls -n",
+      "git push -n origin main",
+      "git push --dry-run origin main",
+      "git log --oneline -n 5",
+      "git config --get core.hooksPath",
+      "git config --global --list",
+      "git commit --amend --no-edit",
+      "git commit -v -m wip",
+      "ls .git/hooks",
+      "echo --no-verify",
+      "npm test -- --no-verify"
+    ]
+  },
+  "config-protection": {
+    "ask": ["/r/.eslintrc.json", "/r/eslint.config.mjs", "/r/.prettierrc", "/r/tsconfig.json", "/r/tsconfig.app.json", "/r/biome.json", "/r/ruff.toml", "/r/.editorconfig", "/r/mypy.ini"],
+    "deny": ["/data/agentchef-routing/state.json", "C:\\data\\AgentChef-Routing\\x.json"],
+    "allow": ["/r/src/index.ts", "/r/package.json", "/r/README.md", "/r/tsconfig-notes.md"]
+  }
+}
