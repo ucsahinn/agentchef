@@ -479,6 +479,37 @@ target allowlist gectikten sonra bir backup'i restorable diye etiketler. Backup
 archive cleanup ve delete otomatik degildir; manuel ve review edilmis operator
 aksiyonu olarak kalir.
 
+## Doctor Ve Validator Kapıları
+
+`npm run codex:doctor` salt-okunur kalır. `--include-global` olmadan repoyu
+denetler: her sabitlenmiş MCP başlatıcısı (çıplak ad, `@latest` veya dist-tag
+HIGH'dır ve başarısız olur; sürüm aralığı MEDIUM'dur ve uyarır; tam sürüm geçer)
+ve gözlemlenebilirlik hazırlığı (sinyal kaynakları vardır ve bir npm script'i
+vardır; hiçbir yere veri gönderilmez). `--include-global` ile ek olarak yalnızca
+okur, asla yazmaz: Claude Code yerel binary boyutu (yaklaşık 1 KB'lık yer tutucu
+başarısız olur), npm 12 veya üstündeyse npm `allow-scripts` ayarı,
+`CLAUDE_CONFIG_DIR/settings.json` içindeki hook'lar (eksik betikler, "N yol
+denetlenemedi" ve hook komutlarının SHA-256 parmak izi; kaymada uyarı için
+`AGENTCHEF_HOOK_FINGERPRINT` tanımlayın), `~/.claude.json` içindeki kullanıcı MCP
+sabitlemeleri ve katalog MCP sunucuları için yapılandırıldı/kimlik
+doğrulandı/doğrulandı/bayat/yok basamağı (config'te olmak çalıştığını kanıtlamaz).
+
+Release ve repo kapıları: `npm run validate`, taranamayan bir dosya (metin veya
+görsel olmayan tür) ve paketin içermediği bir dosyayı import eden dağıtılan kod
+olduğunda başarısız olur; `npm run validate:leak-gate` herhangi bir ref'ten
+erişilebilen her commit'i sırlar için tarar ve bir değerin en fazla 4 karakterini
+yazdırır. `node scripts/scan-supply-chain-iocs.mjs` ayrıca
+`.claude/settings.json` içindeki `SessionStart` hook'larını ve
+`.vscode/tasks.json` içinde `folderOpen` ile çalışan görevleri işaretler.
+`npm run validate:plugin-skills` Claude'a özgü belirteçleri
+(`${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_SKILL_DIR}`, `$ARGUMENTS`), Codex izin
+listesi dışındaki frontmatter anahtarlarını, 800 satırı aşan skill'leri,
+ayrıştırılamayan JSON/JS kod bloklarını ve yerel-yalnız `.provenance.json` taşıyan
+dağıtılan skill'leri reddeder. Yerelde kopyaladığınız veya öğrendiğiniz skill'ler
+kaynak, tarih ve güveni `.provenance.json` içinde tutar ve bu makinede kalır.
+Durum panosu ölçülen sinyali durumuyla, ölçülmeyeni `unknown` olarak yazar;
+panonun koordinasyon kilidi yalnızca sahibi süreç çıktıktan sonra geri alınır.
+
 ## Rules
 
 `templates/codex/rules/default.rules` hizli read-only discovery ve

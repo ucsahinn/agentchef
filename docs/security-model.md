@@ -486,6 +486,36 @@ restorable only after those checks and the target allowlist pass. Backup archive
 cleanup and deletion are not automated; they remain manual, reviewed operator
 actions.
 
+## Doctor And Validator Gates
+
+`npm run codex:doctor` stays read-only. Without `--include-global` it audits the
+repository: every pinned MCP launcher (a bare name, `@latest`, or a dist-tag
+is HIGH and fails; a version range is MEDIUM and warns; an exact version
+passes) and observability readiness (signal sources exist and have an npm
+script; nothing is sent anywhere). With `--include-global` it also reads, never
+writes: the Claude Code native binary size (a placeholder of about 1 KB fails),
+the npm `allow-scripts` setting when npm is 12 or newer, the hooks in
+`CLAUDE_CONFIG_DIR/settings.json` (missing scripts, "N path(s) could not be
+checked", and a SHA-256 fingerprint of the hook commands; set
+`AGENTCHEF_HOOK_FINGERPRINT` to be warned on drift), user MCP pins from
+`~/.claude.json`, and a configured/authenticated/verified/stale/missing ladder
+for catalog MCP servers (being present in config is not proof it works).
+
+Release and repository gates: `npm run validate` fails when a file cannot be
+scanned (neither a text type nor an image), when shipped code imports a file the
+package does not ship, and `npm run validate:leak-gate` scans every commit
+reachable from any ref for secrets, printing at most 4 characters of a value.
+`node scripts/scan-supply-chain-iocs.mjs` also flags `SessionStart` hooks in
+`.claude/settings.json` and `.vscode/tasks.json` tasks that run on
+`folderOpen`. `npm run validate:plugin-skills` rejects Claude-only tokens
+(`${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_SKILL_DIR}`, `$ARGUMENTS`), frontmatter keys
+outside the Codex allowlist, skills over 800 lines, unparseable JSON/JS code
+fences, and shipped skills carrying local-only `.provenance.json`. Skills you
+copy or learn locally record source, date, and trust in `.provenance.json` and
+stay on this machine. The status board prints a measured signal as its state
+and an unmeasured one as `unknown`; the coordination lock of the board is
+reclaimed only after its owner process has exited.
+
 ## Rules
 
 `templates/codex/rules/default.rules` allows fast read-only discovery and
