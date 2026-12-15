@@ -1,0 +1,7 @@
+interface:
+  display_name: "Benchmark Optimization Loop"
+  short_description: "Frozen-metric optimization with ledger and noise stop."
+  default_prompt: "Use $benchmark-optimization-loop to tune the named metric with a frozen evaluator, one hypothesis per variant, and a ledger that stops at the noise level."
+
+policy:
+  allow_implicit_invocation: false

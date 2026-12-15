@@ -1,0 +1,7 @@
+interface:
+  display_name: "PRD Workflow"
+  short_description: "Problem-first PRD with gated phases and MoSCoW."
+  default_prompt: "Use $prp-prd to draft a problem-first PRD for this feature through gated question phases and a phased plan."
+
+policy:
+  allow_implicit_invocation: false

@@ -58,7 +58,7 @@ explicit `-InstallGitGuards` or `--install-git-guards` flag.
   `workerModels` (Codex `gpt-6-luna`, Claude Code `sonnet`); the session the
   user opens keeps its own model, and reasoning effort stays inherited. See
   `docs/agents.md` ("Model Tiers").
-- 11 bundled skills in the `agentchef` plugin (`$agentchef:<skill>` in Codex,
+- 31 bundled skills in the `agentchef` plugin (`$agentchef:<skill>` in Codex,
   `/agentchef:<skill>` in Claude Code):
   - `adaptive-agent-routing`
   - `agent-brief`
@@ -71,6 +71,26 @@ explicit `-InstallGitGuards` or `--install-git-guards` flag.
   - `gptpro-handoff`
   - `offline-diagram-triplet`
   - `seo`
+  - `team-conductor`
+  - `benchmark-optimization-loop`
+  - `competitive-analysis`
+  - `content-engine`
+  - `contract-first`
+  - `council`
+  - `cross-model-review-loop`
+  - `database-migrations`
+  - `fastapi-patterns`
+  - `frontend-slides-ui-demo`
+  - `godot-patterns`
+  - `inherit-legacy-style`
+  - `loop-design-check`
+  - `motion-foundations`
+  - `prp-prd`
+  - `react-next-patterns`
+  - `reverse-engineering-safe`
+  - `santa-method`
+  - `vite-patterns`
+  - `web-perimeter-owasp`
 - 18 reviewed pinned skills in `catalog/skills.json` and
   `catalog/skills-lock.json`, written into the same plugin source by the
   full install.

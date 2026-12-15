@@ -1,0 +1,7 @@
+interface:
+  display_name: "Cross-Model Review Loop"
+  short_description: "Bounded second-model diff review with verified fixes."
+  default_prompt: "Use $cross-model-review-loop to review the current diff with a read-only second model, verify every finding before fixing, and stop after three rounds."
+
+policy:
+  allow_implicit_invocation: false

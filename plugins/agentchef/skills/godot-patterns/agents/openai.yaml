@@ -1,0 +1,7 @@
+interface:
+  display_name: "Godot Patterns"
+  short_description: "Godot 4 GDScript review and headless test ladder."
+  default_prompt: "Use $godot-patterns to review the named GDScript or scenes for typing, signal direction, shared resources, and await-after-free, and pick the lightest headless test rung."
+
+policy:
+  allow_implicit_invocation: false

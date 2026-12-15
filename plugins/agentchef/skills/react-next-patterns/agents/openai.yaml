@@ -1,0 +1,7 @@
+interface:
+  display_name: "React and Next Patterns"
+  short_description: "React and Next.js review: perf, state, security, tests."
+  default_prompt: "Use $react-next-patterns to review the React or Next.js code for waterfalls, state placement, Server Action authorization, env prefix exposure, and test setup."
+
+policy:
+  allow_implicit_invocation: false

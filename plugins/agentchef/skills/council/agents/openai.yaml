@@ -1,0 +1,7 @@
+interface:
+  display_name: "Council"
+  short_description: "Three independent voices plus the strongest objection."
+  default_prompt: "Use $council on this decision: state the options, produce three independent voices and the strongest objection, and end with the independence label."
+
+policy:
+  allow_implicit_invocation: false

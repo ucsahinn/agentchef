@@ -1,0 +1,7 @@
+interface:
+  display_name: "Santa Method"
+  short_description: "Two independent reviewers, both must pass."
+  default_prompt: "Use $santa-method to review the draft with two independent reviewers on the same rubric before the user publishes."
+
+policy:
+  allow_implicit_invocation: false

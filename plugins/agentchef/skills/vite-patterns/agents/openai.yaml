@@ -1,0 +1,7 @@
+interface:
+  display_name: "Vite Patterns"
+  short_description: "Vite env, type-check, and stale-chunk pitfalls."
+  default_prompt: "Use $vite-patterns to review the Vite config and build for env exposure, missing type-checks, stale chunks after deploy, and barrel imports."
+
+policy:
+  allow_implicit_invocation: false

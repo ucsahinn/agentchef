@@ -1,0 +1,7 @@
+interface:
+  display_name: "Reverse Engineering (Safe)"
+  short_description: "Static, evidence-labeled analysis of an authorized artifact."
+  default_prompt: "Use $reverse-engineering-safe to analyze the named, authorized artifact on an isolated copy with static tools first, labeling every claim observed, inferred, or unknown."
+
+policy:
+  allow_implicit_invocation: false
