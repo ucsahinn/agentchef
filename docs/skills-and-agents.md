@@ -249,6 +249,11 @@ and `cancelled`. The allowed moves:
   same (`root-cause-debugger` is `root_cause_debugger`). `show` lists the
   verifier and time under `verification`. The names are typed by the caller,
   so this stops slips, not impersonation.
+- Unreleased (after 1.13.1): `create --verifier-command <cmd> --artifact <path>`
+  makes a contract task. Its `done` also needs `--receipt-outcome pass`,
+  `--receipt-summary <text>`, and `--receipt-artifact-sha256 <hex>`, which must
+  equal the digest the board computes from the artifact on disk; `show` lists
+  the stored receipt. A contract task cannot be closed by hand.
 - `done` and `cancelled` tasks accept no further change, and their lease is
   cleared.
 - `renew-lease --task <id> --minutes <1-1440> [--by <agent>]` refuses a `--by`

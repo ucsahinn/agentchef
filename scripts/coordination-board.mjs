@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import crypto from "node:crypto";
 import process from "node:process";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,12 +25,19 @@ import {
 
 // Each command accepts only its own options, so a typo such as --owner-agnet
 // fails instead of silently creating a task without an owner.
+// R12: the board computes the artifact digest itself; a receipt only matches it.
+function artifactDigest(state, taskId) {
+  const artifact = state.tasks.find((task) => task.id === taskId)?.contract?.artifact;
+  if (!artifact) return undefined;
+  try { return crypto.createHash("sha256").update(fs.readFileSync(path.resolve(process.cwd(), artifact))).digest("hex"); } catch { return undefined; }
+}
+
 const COMMANDS = {
   init: [],
-  create: ["id", "title", "owner-coordinator", "owner-agent", "owner-session", "write-repo", "write-paths", "strict-scope"],
+  create: ["id", "title", "owner-coordinator", "owner-agent", "owner-session", "write-repo", "write-paths", "strict-scope", "verifier-command", "artifact"],
   assign: ["task", "owner-agent", "owner-session", "owner-coordinator", "by"],
   claim: ["task", "owner-agent", "owner-session", "owner-coordinator", "by"],
-  transition: ["task", "status", "verified-by", "reason", "by"],
+  transition: ["task", "status", "verified-by", "reason", "by", "receipt-summary", "receipt-outcome", "receipt-artifact-sha256"],
   handoff: ["task", "source-coordinator", "target-coordinator", "question", "evidence", "conflict", "decision-needed", "verification-need"],
   "resolve-handoff": ["task", "handoff", "answer"],
   "attach-report": ["task", "report-id", "report-path"],
@@ -119,7 +127,7 @@ try {
         {
           let conflicts;
           task = mutate(options.state, (current) => {
-            const created = createTask(current, { id: options.id, title: options.title, ownerCoordinator: options["owner-coordinator"], ownerAgent: options["owner-agent"], ownerSession: options["owner-session"], writeRepo: options["write-repo"], writePaths: options["write-paths"] });
+            const created = createTask(current, { id: options.id, title: options.title, ownerCoordinator: options["owner-coordinator"], ownerAgent: options["owner-agent"], ownerSession: options["owner-session"], writeRepo: options["write-repo"], writePaths: options["write-paths"], verifierCommand: options["verifier-command"], artifact: options.artifact });
             conflicts = scopeConflicts(current, created, Date.now());
             if (!options.allowoverlap && conflicts.length) throw new Error(`Write scope conflicts with active cards: ${conflicts.map((entry) => entry.taskId).join(", ")}.`);
             return created;
@@ -138,7 +146,7 @@ try {
         output({ ok: true, task });
         break;
       case "transition":
-        task = mutate(options.state, (current) => transitionTask(current, { taskId: options.task, status: options.status, verifiedBy: options["verified-by"], reason: options.reason, by: options.by }));
+        task = mutate(options.state, (current) => transitionTask(current, { taskId: options.task, status: options.status, verifiedBy: options["verified-by"], reason: options.reason, by: options.by, receipt: { summary: options["receipt-summary"], outcome: options["receipt-outcome"], artifactSha256: options["receipt-artifact-sha256"] }, actualArtifactSha256: artifactDigest(current, options.task) }));
         output({ ok: true, task });
         break;
       case "handoff":

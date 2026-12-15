@@ -93,6 +93,8 @@ function migrateTask(task) {
     owner: null,
     writeScope: null,
     leaseUntil: null,
+    contract: null,
+    receipt: null,
     brief: null,
     verification: null,
     blockedFrom: null,
@@ -356,6 +358,12 @@ export function createTask(state, input) {
       ? { repo: safeId(input.writeRepo, "Write scope repo"), paths: String(input.writePaths || "").split(",").map((entry) => entry.trim()).filter(Boolean).map(relativePath) }
       : null,
     leaseUntil: null,
+    // R12: a contract task names the command that verifies it and the artifact
+    // it produces; done then needs a receipt bound to that artifact's digest.
+    contract: input.verifierCommand || input.artifact
+      ? { verifierCommand: guardedText(required(input.verifierCommand, "Verifier command"), "Verifier command", 300), artifact: relativePath(required(input.artifact, "Artifact")) }
+      : null,
+    receipt: null,
     brief: null,
     evidence: [],
     verification: null,
@@ -402,6 +410,19 @@ function verifierFor(task, input) {
   return verifier;
 }
 
+const SHA256 = /^[a-f0-9]{64}$/;
+// A contract task cannot be closed by hand: the receipt must carry the
+// verifier's summary, a pass outcome, and the artifact digest the board itself
+// computed (actualArtifactSha256), so a stale or edited artifact cannot pass.
+function contractReceipt(task, input) {
+  const receipt = input.receipt || {};
+  if (receipt.outcome !== "pass") fail(`${task.id} is a contract task: done needs --receipt-outcome pass from "${task.contract.verifierCommand}".`);
+  const summary = guardedText(required(receipt.summary, "Receipt summary"), "Receipt summary", 500);
+  if (!SHA256.test(String(input.actualArtifactSha256 || ""))) fail(`${task.id}: artifact ${task.contract.artifact} is missing or unreadable; a receipt needs the artifact on disk.`);
+  if (receipt.artifactSha256 !== input.actualArtifactSha256) fail(`${task.id}: the receipt's artifact digest does not match ${task.contract.artifact} on disk; rerun the verifier.`);
+  return { summary, artifact: task.contract.artifact, artifactSha256: input.actualArtifactSha256, outcome: "pass", verifierCommand: task.contract.verifierCommand };
+}
+
 export function transitionTask(state, input) {
   const task = taskById(state, input.taskId);
   const target = required(input.status, "Status");
@@ -442,6 +463,7 @@ export function transitionTask(state, input) {
     const open = task.handoffs.filter((handoff) => handoff.decisionNeeded && !handoff.resolution);
     if (open.length) fail(`Resolve the open decision first: ${open.map((handoff) => handoff.id ?? "handoff").join(", ")} (coordination-board resolve-handoff).`);
     verification = { by: verifierFor(task, input), at: new Date(now).toISOString() };
+    if (task.contract) task.receipt = contractReceipt(task, input);
   }
 
   const from = task.status;
