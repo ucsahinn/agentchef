@@ -10,10 +10,10 @@ test("extractHookPaths reads quoted Windows paths with spaces", () => {
 });
 
 test("CLAUDE_CONFIG_DIR and home references are expanded and existence-checked", () => {
-  const present = new Set(["/cfg/hooks/a.mjs", "/home/u/b.mjs"]);
+  const present = new Set(["/cfg/hooks/a.mjs", "/home/user/b.mjs"]);
   const result = auditHookWiring(
     { hooks: { ...settings('node "$CLAUDE_CONFIG_DIR/hooks/a.mjs"').hooks, SessionStart: settings("node ~/b.mjs").hooks.PreToolUse, Stop: settings("node /gone/c.mjs").hooks.PreToolUse } },
-    { configDir: "/cfg", home: "/home/u", exists: (p) => present.has(p.replaceAll("\\", "/")) }
+    { configDir: "/cfg", home: "/home/user", exists: (p) => present.has(p.replaceAll("\\", "/")) }
   );
   assert.equal(result.hookCount, 3);
   assert.deepEqual(result.missing, ["/gone/c.mjs"]);
@@ -21,7 +21,7 @@ test("CLAUDE_CONFIG_DIR and home references are expanded and existence-checked",
 });
 
 test("unresolvable variables are reported as paths that could not be checked", () => {
-  const result = auditHookWiring(settings('node "${SOME_UNKNOWN}/x.mjs"'), { configDir: "/cfg", home: "/h", exists: () => true });
+  const result = auditHookWiring(settings('node "${SOME_UNKNOWN}/x.mjs"'), { configDir: "/cfg", home: "/home/user", exists: () => true });
   assert.equal(result.unchecked, 1);
   assert.match(result.warnings.join("\n"), /1 path\(s\) could not be checked/);
 });

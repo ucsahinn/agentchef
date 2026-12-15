@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import { countUnscannable } from "./lib/leak-gate.mjs";
 
 const root = path.resolve(process.cwd());
 const failures = [];
@@ -222,7 +223,9 @@ const ignoredDirs = new Set([
 // per-user permission grants (.claude/settings.json stays checked).
 const ignoredRelativeFiles = new Set(["docs/.agent-notifications", ".claude/settings.local.json"]);
 const textExtensions = new Set([
+  ".cjs",
   ".css",
+  ".csv",
   ".gitignore",
   ".js",
   ".json",
@@ -246,8 +249,11 @@ function isTextFile(filePath, rel) {
   if (rel === "templates/git/pre-commit") return true;
   const base = path.basename(filePath);
   const ext = path.extname(filePath).toLowerCase();
-  return textExtensions.has(ext) || base.startsWith(".");
+  return textExtensions.has(ext) || base.startsWith(".") || base === "LICENSE" || base === "CODEOWNERS";
 }
+
+// Image formats the text scanners cannot read; anything else unreadable is a blind spot.
+const allowedBinaryExtensions = new Set([".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp"]);
 
 function validatePng(relativePath, expectedWidth, expectedHeight, maxBytes) {
   const full = path.join(root, relativePath);
@@ -336,6 +342,14 @@ if (fs.existsSync(docsDir)) {
   }
 } else {
   failures.push("Missing docs directory.");
+}
+
+const unscannable = countUnscannable(files.map((file) => toPosix(path.relative(root, file))), {
+  isText: (rel) => isTextFile(path.join(root, rel), rel),
+  allowedBinary: allowedBinaryExtensions
+});
+if (unscannable.count > 0) {
+  failures.push(`${unscannable.count} file(s) cannot be scanned for secrets or personal paths (not a known text or image type): ${unscannable.files.slice(0, 10).join(", ")}`);
 }
 
 for (const file of files) {
