@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { claudePluginHooks, codexRoutingHintHook } from "./render-target-artifacts.mjs";
+import { claudePluginHooks, codexGitBypassGuardHook, codexRoutingHintHook } from "./render-target-artifacts.mjs";
 
 const root = path.resolve(process.cwd());
 const failures = [];
@@ -122,6 +122,7 @@ function isHookSurfacePath(rel) {
   if (rel === "templates/git/pre-commit") return false;
   if (rel === "plugins/agentchef/hooks/process-hygiene.json") return false;
   if (rel === "plugins/agentchef/hooks/routing-hint.json") return false;
+  if (rel === "plugins/agentchef/hooks/git-bypass-guard.json") return false;
   return /(?:^|\/)hooks(?:\/|$)/i.test(rel)
     || /(?:^|\/)hooks\.json$/i.test(rel)
     || /^scripts\/hooks\//i.test(rel)
@@ -206,8 +207,8 @@ const forbiddenStatePatterns = [
 {
   const hooksDirectory = path.join(root, "plugins", "agentchef", "hooks");
   const names = fs.existsSync(hooksDirectory) ? fs.readdirSync(hooksDirectory).sort() : [];
-  if (JSON.stringify(names) !== JSON.stringify(["process-hygiene.json", "routing-hint.json"])) {
-    failures.push(`plugins/agentchef/hooks must hold exactly process-hygiene.json and routing-hint.json; found ${names.join(", ") || "nothing"}`);
+  if (JSON.stringify(names) !== JSON.stringify(["git-bypass-guard.json", "process-hygiene.json", "routing-hint.json"])) {
+    failures.push(`plugins/agentchef/hooks must hold exactly git-bypass-guard.json, process-hygiene.json, and routing-hint.json; found ${names.join(", ") || "nothing"}`);
   }
 }
 
@@ -247,7 +248,7 @@ for (const file of files) {
           if (
             rel === "plugins/agentchef/.codex-plugin/plugin.json"
             && forbiddenKey === "hooks"
-            && JSON.stringify(plugin.hooks) === JSON.stringify(["./hooks/process-hygiene.json", "./hooks/routing-hint.json"])
+            && JSON.stringify(plugin.hooks) === JSON.stringify(["./hooks/process-hygiene.json", "./hooks/routing-hint.json", "./hooks/git-bypass-guard.json"])
           ) {
             continue;
           }
@@ -270,7 +271,7 @@ for (const file of files) {
     const hookInjectionPatterns = [
       { pattern: /\b(?:SessionStart|PreCompact|SessionEnd)\b/, allowed: ["plugins/agentchef/hooks/process-hygiene.json", "plugins/agentchef/scripts/codex-process-hygiene.mjs"], manifest: true },
       { pattern: /\bUserPromptSubmit\b/, allowed: ["plugins/agentchef/hooks/routing-hint.json", "plugins/agentchef/scripts/routing-hint.mjs"], manifest: true },
-      { pattern: /\bPreToolUse\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs"], manifest: true },
+      { pattern: /\bPreToolUse\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs", "plugins/agentchef/scripts/git-bypass-guard.mjs", "plugins/agentchef/hooks/git-bypass-guard.json"], manifest: true },
       { pattern: /\bhookSpecificOutput\b/, allowed: [], manifest: false },
       { pattern: /\badditionalContext\b/, allowed: [], manifest: false },
       { pattern: /\bECC_SESSION_START_CONTEXT\b/, allowed: [], manifest: false },
@@ -293,6 +294,27 @@ for (const file of files) {
       }
     } catch (error) {
       failures.push(`Routing hint hook must be parseable JSON: ${error.message}`);
+    }
+  }
+
+  // The Git bypass guard hook file must also equal its reviewed definition.
+  if (rel === "plugins/agentchef/hooks/git-bypass-guard.json") {
+    try {
+      if (JSON.stringify(JSON.parse(text)) !== JSON.stringify(codexGitBypassGuardHook)) {
+        failures.push("Git bypass guard hook file must equal the renderer's reviewed definition exactly.");
+      }
+    } catch (error) {
+      failures.push(`Git bypass guard hook must be parseable JSON: ${error.message}`);
+    }
+  }
+
+  // The guard may read stdin only: no process, network, or file writes.
+  if (rel === "plugins/agentchef/scripts/git-bypass-guard.mjs") {
+    for (const match of text.matchAll(/^import .* from "([^"]+)";$/gm)) {
+      if (!["node:fs", "node:url"].includes(match[1])) failures.push(`Git bypass guard imports an unreviewed module: ${match[1]}`);
+    }
+    for (const forbidden of ["child_process", "node:http", "node:https", "node:net", "writeFileSync", "fetch(", "import("]) {
+      if (text.includes(forbidden)) failures.push(`Git bypass guard must not contain ${forbidden}.`);
     }
   }
 

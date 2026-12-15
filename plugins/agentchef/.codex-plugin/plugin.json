@@ -5,6 +5,7 @@
   "skills": "./skills/",
   "hooks": [
     "./hooks/process-hygiene.json",
-    "./hooks/routing-hint.json"
+    "./hooks/routing-hint.json",
+    "./hooks/git-bypass-guard.json"
   ]
 }

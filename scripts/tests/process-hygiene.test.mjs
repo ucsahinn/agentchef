@@ -83,7 +83,7 @@ test("plugin registers the reviewed SessionEnd process-hygiene hook first, next 
     path.join(pluginRoot, ".codex-plugin", "plugin.json"),
     "utf8"
   ));
-  assert.deepEqual(manifest.hooks, ["./hooks/process-hygiene.json", "./hooks/routing-hint.json"]);
+  assert.deepEqual(manifest.hooks, ["./hooks/process-hygiene.json", "./hooks/routing-hint.json", "./hooks/git-bypass-guard.json"]);
   const hookPath = manifest.hooks[0];
 
   const hookConfig = JSON.parse(fs.readFileSync(

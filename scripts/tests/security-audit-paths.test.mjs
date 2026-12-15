@@ -39,11 +39,12 @@ test("home-path patterns catch non-ASCII user names and leave placeholders alone
 test("every hook event name is allowlisted per file and the hook files are compared exactly", () => {
   for (const allowed of [
     '{ pattern: /\\bUserPromptSubmit\\b/, allowed: ["plugins/agentchef/hooks/routing-hint.json", "plugins/agentchef/scripts/routing-hint.mjs"], manifest: true }',
-    '{ pattern: /\\bPreToolUse\\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs"], manifest: true }',
+    '{ pattern: /\\bPreToolUse\\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs", "plugins/agentchef/scripts/git-bypass-guard.mjs", "plugins/agentchef/hooks/git-bypass-guard.json"], manifest: true }',
+    'JSON.stringify(JSON.parse(text)) !== JSON.stringify(codexGitBypassGuardHook)',
     '{ pattern: /\\bhookSpecificOutput\\b/, allowed: [], manifest: false }',
     '{ pattern: /\\badditionalContext\\b/, allowed: [], manifest: false }',
     'JSON.stringify(JSON.parse(text)) !== JSON.stringify(codexRoutingHintHook)',
-    '["process-hygiene.json", "routing-hint.json"]'
+    '["git-bypass-guard.json", "process-hygiene.json", "routing-hint.json"]'
   ]) {
     assert.ok(source.includes(allowed), `audit source keeps: ${allowed.slice(0, 60)}`);
   }

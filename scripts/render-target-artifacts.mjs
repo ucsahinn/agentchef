@@ -38,6 +38,7 @@ export const routingReferencePath = `${pluginDirectory}/skills/adaptive-agent-ro
 export const pluginRoutingEnginePath = `${pluginDirectory}/scripts/routing-recommendation.mjs`;
 export const pluginRoutingIndexPath = `${pluginDirectory}/scripts/routing-index.json`;
 export const codexRoutingHintHookPath = `${pluginDirectory}/hooks/routing-hint.json`;
+export const codexGitBypassGuardHookPath = `${pluginDirectory}/hooks/git-bypass-guard.json`;
 const routingReferenceStart = "<!-- agentchef:routing-profiles:start -->";
 const routingReferenceEnd = "<!-- agentchef:routing-profiles:end -->";
 const projectUrl = "https://github.com/ucsahinn/agentchef";
@@ -89,6 +90,19 @@ export const claudePluginHooks = Object.freeze({
           type: "command",
           command: "node",
           args: ["${CLAUDE_PLUGIN_ROOT}/scripts/agent-spawn-guard.mjs"],
+          timeout: 10
+        }
+      ]
+    },
+    // Shell commands that would switch off Git hooks (--no-verify, commit -n,
+    // core.hooksPath) are blocked (plugins/agentchef/scripts/git-bypass-guard.mjs).
+    {
+      matcher: "Bash|PowerShell",
+      hooks: [
+        {
+          type: "command",
+          command: "node",
+          args: ["${CLAUDE_PLUGIN_ROOT}/scripts/git-bypass-guard.mjs"],
           timeout: 10
         }
       ]
@@ -164,6 +178,27 @@ export const codexRoutingHintHook = Object.freeze({
             type: "command",
             command: "node \"$PLUGIN_ROOT/scripts/routing-hint.mjs\" --target codex",
             commandWindows: "powershell.exe -NoProfile -NonInteractive -Command \"& node (Join-Path $env:PLUGIN_ROOT 'scripts/routing-hint.mjs') --target codex\"",
+            timeout: 10
+          }
+        ]
+      }
+    ]
+  }
+});
+
+// The Git bypass guard for Codex, as its own hook file. The script ignores
+// tool calls without a command, so the matcher stays broad.
+export const codexGitBypassGuardHook = Object.freeze({
+  description: "Before a shell command runs, block commands that switch off Git hooks and the pre-commit secret scan (--no-verify, git commit -n, core.hooksPath changes); it reads only the tool input, stores nothing, and lets unreadable input through.",
+  hooks: {
+    PreToolUse: [
+      {
+        matcher: "*",
+        hooks: [
+          {
+            type: "command",
+            command: "node \"$PLUGIN_ROOT/scripts/git-bypass-guard.mjs\"",
+            commandWindows: "powershell.exe -NoProfile -NonInteractive -Command \"& node (Join-Path $env:PLUGIN_ROOT 'scripts/git-bypass-guard.mjs')\"",
             timeout: 10
           }
         ]
@@ -286,6 +321,7 @@ export function renderAllTargetArtifacts(repoRoot = root) {
   outputs.set(pluginRoutingEnginePath, normalize(fs.readFileSync(path.join(repoRoot, "scripts", "lib", "routing-recommendation.mjs"), "utf8")));
   outputs.set(pluginRoutingIndexPath, `${JSON.stringify(renderRoutingIndex(repoRoot), null, 2)}\n`);
   outputs.set(codexRoutingHintHookPath, `${JSON.stringify(codexRoutingHintHook, null, 2)}\n`);
+  outputs.set(codexGitBypassGuardHookPath, `${JSON.stringify(codexGitBypassGuardHook, null, 2)}\n`);
   const rules = fs.readFileSync(path.join(repoRoot, "templates", "codex", "rules", "default.rules"), "utf8");
   const permissions = emitClaudePermissions(rules);
   const mcpPermissions = emitClaudeMcpPermissions(readJson(repoRoot, "catalog/mcp-servers.json"));

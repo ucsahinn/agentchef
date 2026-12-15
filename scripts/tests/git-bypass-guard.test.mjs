@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { decide } from "../../plugins/agentchef/scripts/git-bypass-guard.mjs";
+
+const hook = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "plugins", "agentchef", "scripts", "git-bypass-guard.mjs");
+const bash = (command) => ({ tool_name: "Bash", tool_input: { command } });
+const encoded = (text) => Buffer.from(text, "utf16le").toString("base64");
+
+const BLOCKED = [
+  ["long flag", "git commit --no-verify -m wip"],
+  ["push hooks", "git push --no-verify origin main"],
+  ["merge hooks", "git merge --no-verify feature"],
+  ["short flag", "git commit -n -m wip"],
+  ["short flag cluster", "git commit -anm wip"],
+  ["one-shot hooksPath", "git -c core.hooksPath=/dev/null commit -m wip"],
+  ["one-shot hooksPath, quoted", 'git -c "core.hooksPath=" commit -m wip'],
+  ["global hooksPath write", 'git config --global core.hooksPath ""'],
+  ["hooksPath unset", "git config --global --unset core.hooksPath"],
+  ["hooksPath via env", '$env:GIT_CONFIG_COUNT=1; $env:GIT_CONFIG_KEY_0="core.hooksPath"; $env:GIT_CONFIG_VALUE_0=""; git commit -m wip'],
+  ["flag in a variable", 'f=--no-verify; git commit $f -m wip'],
+  ["split string", '$f = "--no-" + "verify"; git commit $f -m wip'],
+  ["caret-split word (cmd)", "git commit --no-ve^rify -m wip"],
+  ["nested shell", "pwsh -NoProfile -c \"git commit --no-verify -m wip\""],
+  ["encoded command", `powershell -EncodedCommand ${encoded("git commit --no-verify -m wip")}`],
+  ["git.exe", "git.exe commit --no-verify -m wip"],
+  ["abbreviated flag", "git commit --no-verif -m wip"],
+  ["short abbreviation", "git push --no-ve origin main"],
+  ["variable fragment", 'git commit "--no-$x" -m wip'],
+  ["backslash-split key", "git config --global core.hooks\\Path /tmp/none"],
+  ["global config override", "GIT_CONFIG_GLOBAL=/tmp/empty git commit -m wip"],
+  ["husky off", "HUSKY=0 git commit -m wip"],
+  ["delete hooks dir", "rm -rf .git/hooks"],
+  ["move global hooks", "Move-Item ~/.githooks ~/.githooks.off"]
+];
+
+const ALLOWED = [
+  ["plain commit", "git commit -m wip"],
+  ["-n inside the message", 'git commit -m "handle the -n flag"'],
+  ["--no-verify inside the message", "git commit -m 'document --no-verify ban'"],
+  ["push dry run", "git push -n origin main"],
+  ["log count", "git log --oneline -n 5"],
+  ["read hooksPath", "git config --get core.hooksPath"],
+  ["list config", "git config --global --list"],
+  ["no git at all", "echo --no-verify"],
+  ["npm", "npm test -- --no-verify"],
+  ["amend", "git commit --amend --no-edit"],
+  ["-n after a message in a later command", "git commit -m x; ls -n"],
+  ["list hooks dir", "ls .git/hooks"],
+  ["verbose commit", "git commit -v -m wip"]
+];
+
+for (const [name, command] of BLOCKED) {
+  test(`G2 blocks: ${name}`, () => {
+    const reason = decide(bash(command), {});
+    assert.ok(reason, `expected a block for: ${command}`);
+    assert.match(reason, /agentchef git guard/);
+  });
+}
+
+for (const [name, command] of ALLOWED) {
+  test(`G2 allows: ${name}`, () => {
+    assert.equal(decide(bash(command), {}), null, `unexpected block for: ${command}`);
+  });
+}
+
+test("G2: PowerShell tool and array-form commands are checked too", () => {
+  assert.ok(decide({ tool_name: "PowerShell", tool_input: { command: "git commit --no-verify -m wip" } }, {}));
+  assert.ok(decide({ tool_name: "Bash", tool_input: { command: ["git", "commit", "--no-verify", "-m", "wip"] } }, {}));
+});
+
+test("G2: other tools, unreadable input, and the off switch pass", () => {
+  assert.equal(decide({ tool_name: "Write", tool_input: { content: "git commit --no-verify" } }, {}), null);
+  assert.equal(decide(null, {}), null);
+  assert.equal(decide(bash("git commit --no-verify -m wip"), { AGENTCHEF_GIT_BYPASS_GUARD: "off" }), null);
+});
+
+test("G2: the hook process exits 2 with the reason on stderr, and 0 for allowed or broken input", () => {
+  const run = (input) => spawnSync(process.execPath, [hook], { input, encoding: "utf8", windowsHide: true, env: { ...process.env, AGENTCHEF_GIT_BYPASS_GUARD: "" } });
+  const blocked = run(JSON.stringify(bash("git commit --no-verify -m wip")));
+  assert.equal(blocked.status, 2);
+  assert.match(blocked.stderr, /agentchef git guard/);
+  assert.equal(run(JSON.stringify(bash("git status"))).status, 0);
+  assert.equal(run("not json").status, 0);
+});

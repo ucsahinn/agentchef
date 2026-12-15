@@ -539,6 +539,26 @@ kendi dosyasından çalıştırır. İki CLI de diğerinin hook'unu yüklemez. C
 manifesti `scripts/render-target-artifacts.mjs` ile üretilir; commit edilen kopya
 saparsa `npm run check` başarısız olur.
 
+**Git bypass guard (yayımlanmadı, 1.13.1 sonrası).** Bir `PreToolUse` hook'u
+(`plugins/agentchef/scripts/git-bypass-guard.mjs`) Git hook'larını ve onlarla
+birlikte pre-commit secret taramasını kapatan shell komutlarını engeller:
+commit, push, merge, am, rebase, cherry-pick veya revert üzerinde
+`--no-verify`; `git commit -n`; ve tek seferlik (`git -c`), ortam değişkeniyle
+(`GIT_CONFIG_KEY_n`) ya da kalıcı `core.hooksPath` değişikliği; böyle bir komutun etrafında `GIT_CONFIG_GLOBAL`,
+`GIT_CONFIG_SYSTEM` ya da `HUSKY` geçersiz kılması; ve `.git/hooks` ya da
+`.githooks` dizinini silmek veya taşımak. Kısaltılmış bayrakları (`--no-verif`),
+değişkene saklanmış, parçalanmış string, caret, tırnak ya da ters bölüyle
+bölünmüş kelime, iç içe shell ve PowerShell `-EncodedCommand` içindeki
+bayrakları da denetler. Eşleştirme en iyi çabadır: atlatmayı zorlaştırır,
+sandbox değildir.
+`core.hooksPath` okumak ve commit mesajı içindeki metin geçer. Claude Code onu
+`Bash|PowerShell` üzerinde satır içi çalıştırır; Codex `hooks/git-bypass-guard.json`
+dosyasından çalıştırır ve `npm run check` bu dosyayı renderer tanımıyla birebir
+karşılaştırır. Yalnız araç girdisini okur, hiçbir şey saklamaz, eşleşmede
+nedeni yazıp exit 2 ile çıkar, okunamayan girdiyi geçirir.
+`AGENTCHEF_GIT_BYPASS_GUARD=off` onu bir süreç için kapatır. Ajan araç
+çağrılarını korur, kendi terminalini değil.
+
 **Oturum sonu süreç taraması.** Codex onu kendi manifesti üzerinden
 `hooks/process-hygiene.json` dosyasından okur. Claude Code onu satır içi alır
 (exec biçimi,

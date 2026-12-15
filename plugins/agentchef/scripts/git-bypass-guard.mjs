@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+// PreToolUse hook for shell tools (Bash, PowerShell). Blocks commands that
+// switch off Git hooks, and with them the pre-commit secret scan the global Git
+// guards install: `--no-verify`, `git commit -n`, a one-shot or persistent
+// `core.hooksPath` change, and the same flags hidden in a variable, a split
+// string, a caret- or quote-split word, a nested shell, or an -EncodedCommand.
+//
+// It reads only the tool input, stores nothing, and never blocks what it cannot
+// read: on unknown input it exits 0 and lets the CLI decide.
+// AGENTCHEF_GIT_BYPASS_GUARD=off disables it for a process.
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const SHELL_TOOLS = new Set(["bash", "powershell", "shell", "local_shell", "exec_command"]);
+// Git verbs that run client-side hooks a `--no-verify` would skip.
+const HOOK_VERBS = /\bgit(?:\.exe)?\b[^;&|\n]*?\b(?:commit|push|merge|am|rebase|cherry-pick|revert)\b/i;
+const READ_ONLY_CONFIG = /--get(?:-all|-regexp)?\b|--list\b|--show-origin\b|(?:^|\s)-l(?=\s|$)/i;
+const CONFIG_WRITE = /--unset(?:-all)?\b|--add\b|--replace-all\b|--remove-section\b/i;
+
+function commandText(toolInput) {
+  const command = toolInput?.command;
+  if (typeof command === "string") return command;
+  if (Array.isArray(command)) return command.map((part) => String(part)).join(" ");
+  return "";
+}
+
+// PowerShell -EncodedCommand payloads are UTF-16LE base64; decode them so the
+// flags inside are seen.
+function decodedPayloads(text) {
+  const out = [];
+  for (const match of text.matchAll(/(?:^|\s)-e(?:nc(?:odedcommand)?)?\s+["']?([A-Za-z0-9+/=]{8,})/gi)) {
+    try { out.push(Buffer.from(match[1], "base64").toString("utf16le")); } catch { /* not base64 */ }
+  }
+  return out;
+}
+
+function normalize(text) {
+  return text
+    .replace(/["']\s*\+\s*["']/g, "")               // "--no-" + "verify"
+    .replace(/(?<=[\w-])[`^]+(?=[\w-])/g, "")        // --no-ve^rify, --no-ve`rify
+    .replace(/(?<=[\w-])["']+(?=[\w-])/g, "")        // --no-ve"ri"fy
+    .replace(/(?<=\w)\\+(?=\w)/g, "");                // core.hooks\Path
+}
+
+// A commit message may mention the flags; drop -m/--message values before matching.
+function withoutMessages(text) {
+  return text.replace(/(?:^|\s)(?:-m|--message)(?:=|\s+)(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|]+)/g, " ");
+}
+
+function commitShortNoVerify(text) {
+  for (const segment of text.split(/[;&|\n]+/)) {
+    const match = segment.match(/\bgit(?:\.exe)?\b(.*?)\bcommit\b(.*)$/i);
+    if (!match) continue;
+    if (match[2].split(/\s+/).some((token) => /^-(?!-)[a-z]*n[a-z]*$/i.test(token))) return true;
+  }
+  return false;
+}
+
+export function decide(input, env = process.env) {
+  if (env.AGENTCHEF_GIT_BYPASS_GUARD === "off") return null;
+  if (!input || typeof input !== "object") return null;
+  // Codex names its shell tool differently across releases; any tool input that
+  // carries a command is checked.
+  const command = input.tool_input?.command;
+  if (!SHELL_TOOLS.has(String(input.tool_name || "").toLowerCase()) && typeof command !== "string" && !Array.isArray(command)) return null;
+  const raw = commandText(input.tool_input);
+  if (!raw) return null;
+  const text = normalize([raw, ...decodedPayloads(raw)].join("\n"));
+  const checked = withoutMessages(text);
+  const block = (what) => `agentchef git guard: blocked ${what}. Git hooks, including the pre-commit secret scan, must run. If you really mean to skip them, run the command yourself in your own terminal.`;
+
+  // Git accepts any unambiguous prefix of a long option, so --no-ve and
+  // --no-verif skip hooks too; a flag built from a variable is treated alike.
+  if (HOOK_VERBS.test(checked) && /--no-ve(?:r(?:i(?:f(?:y)?)?)?)?(?![\w-])|--no-[$%{(]/i.test(checked)) return block("--no-verify");
+  if (HOOK_VERBS.test(checked) && /\b(?:GIT_CONFIG_(?:GLOBAL|SYSTEM|NOSYSTEM)|HUSKY)\b/i.test(checked)) return block("a Git config or hook-manager override around a hook-running command");
+  if (/\b(?:rm|rmdir|del|erase|mv|move|ren|rename|Remove-Item|Move-Item|Rename-Item|ri|mi|rni)\b[^;&|\n]*(?:\.git[\\/]+hooks|\.githooks)\b/i.test(checked)) return block("removing or moving the Git hooks directory");
+  if (commitShortNoVerify(checked)) return block("git commit -n (no-verify)");
+  if (/core\.hookspath/i.test(checked)) {
+    const readOnly = /\bconfig\b/i.test(checked) && READ_ONLY_CONFIG.test(checked) && !CONFIG_WRITE.test(checked) && !/(?:^|\s)-c\s/i.test(checked);
+    if (!readOnly) return block("a core.hooksPath change");
+  }
+  return null;
+}
+
+function main() {
+  let raw = "";
+  try { raw = fs.readFileSync(0, "utf8"); } catch { return; }
+  let input;
+  try { input = JSON.parse(raw); } catch { return; }
+  let reason = null;
+  try { reason = decide(input); } catch { return; }
+  if (!reason) return;
+  // Exit code 2 blocks the tool call and shows stderr to the caller.
+  process.stderr.write(`${reason}\n`);
+  process.exitCode = 2;
+}
+
+function invokedDirectly() {
+  try {
+    return fs.realpathSync(process.argv[1]).toLowerCase() === fs.realpathSync(fileURLToPath(import.meta.url)).toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+if (process.argv[1] && invokedDirectly()) main();
