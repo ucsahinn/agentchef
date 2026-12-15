@@ -106,8 +106,8 @@ test("synthetic fixture values and code-shaped labels are not reported", () => {
   const diff = [
     "COMMIT:bbbbbbbbbbbbbbbb",
     "+++ b/scripts/tests/a.test.mjs",
-    '+const a = "sk-abcdefghijklmnopqrstuvwxyz";',
-    '+const b = "AKIAIOSFODNN7EXAMPLE";',
+    `+const a = "${["sk", "-abcdefghijklmnopqrstuvwxyz"].join("")}";`,
+    `+const b = "${["AKIA", "IOSFODNN7EXAMPLE"].join("")}";`,
     "+const c = AIza" + "x".repeat(35) + ";",
     "+const token = params.something.longvalue.here;",
     "+if (!password) return passwordValueFromPrompt;"
