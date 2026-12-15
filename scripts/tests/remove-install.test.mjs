@@ -257,3 +257,49 @@ test("Codex removal takes a pinned skill out of the plugin source when its prove
   assert.equal(fs.readFileSync(path.join(userCopy, "SKILL.md"), "utf8"), "no provenance\n", "a copy without provenance stays");
   fs.rmSync(state.home, { recursive: true, force: true });
 });
+
+// Hashes every file under a directory, so any write or delete shows up.
+function treeDigest(directory) {
+  const entries = [];
+  const pending = [directory];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) pending.push(full);
+      else entries.push(`${path.relative(directory, full)}:${crypto.createHash("sha256").update(fs.readFileSync(full)).digest("hex")}`);
+    }
+  }
+  return entries.sort().join("\n");
+}
+
+test("removal ignores a decoy user environment and leaves the real-looking home untouched (T1)", () => {
+  const state = fixture();
+  // A stand-in for the developer's real homes, reachable only through the ambient environment.
+  const decoy = fixture();
+  const before = treeDigest(decoy.home);
+  const envBefore = JSON.stringify(process.env);
+  const result = spawnSync(process.execPath, [
+    helper, "--codex-home", state.codexHome, "--agents-home", state.agentsHome, "--home", state.home, "--platform", platform, "--json", "--apply"
+  ], {
+    cwd: root,
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: scaledTimeout(60_000),
+    env: {
+      ...process.env,
+      PATH: path.join(state.home, "no-bin"),
+      HOME: decoy.home,
+      USERPROFILE: decoy.home,
+      CODEX_HOME: decoy.codexHome,
+      AGENTS_HOME: decoy.agentsHome,
+      CLAUDE_CONFIG_DIR: path.join(decoy.home, ".claude")
+    }
+  });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.equal(treeDigest(decoy.home), before, "the ambient CODEX_HOME/AGENTS_HOME/HOME tree must not be touched");
+  assert.ok(!fs.existsSync(path.join(state.codexHome, "AGENTS.md")), "the explicitly passed home was the one cleaned");
+  assert.equal(JSON.stringify(process.env), envBefore, "the test does not mutate its own environment");
+  fs.rmSync(state.home, { recursive: true, force: true });
+  fs.rmSync(decoy.home, { recursive: true, force: true });
+});
