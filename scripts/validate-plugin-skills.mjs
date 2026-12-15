@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import { lintClaudeOnlyTokens, lintCodeFences, lintFrontmatterKeys, lintSkillLength } from "./lib/skill-lint.mjs";
 
 const root = path.resolve(process.cwd());
 const failures = [];
@@ -220,6 +221,23 @@ if (!fs.existsSync(pluginManifestPath)) {
         }
 
         for (const file of walk(skillDir)) checkPublicSafeText(file);
+
+        // R2: the plugin skills ship to Codex as well as Claude Code, so Claude-only
+        // substitutions must not appear, and only Codex frontmatter keys may be used.
+        for (const key of lintFrontmatterKeys(Object.keys(frontmatter))) {
+          failures.push(`${skillRel}/SKILL.md frontmatter key ${key} is not in the Codex frontmatter allowlist.`);
+        }
+        // R25: per-skill length and parseable code fences.
+        const lengthFinding = lintSkillLength(skillMdText);
+        if (lengthFinding) failures.push(`${skillRel}/SKILL.md has ${lengthFinding}.`);
+        for (const file of walk(skillDir).filter((candidate) => candidate.endsWith(".md"))) {
+          const fileRel = posix(path.relative(root, file));
+          const fileText = readText(file);
+          for (const { token } of lintClaudeOnlyTokens(fileText)) {
+            failures.push(`Claude-only token ${token} found in ${fileRel}; Codex skill copies must not depend on it.`);
+          }
+          for (const finding of lintCodeFences(fileText)) failures.push(`${fileRel}: ${finding.message}.`);
+        }
       }
     }
   }
