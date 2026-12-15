@@ -201,3 +201,21 @@ Expert calibration protocol:
 - Escalate severity only when reachability, realistic preconditions, and blast radius are proven. [Source: OWASP ASVS]
 - Include the missing test or verification gap for every behavioral finding unless the fix is purely documentation. [Source: NIST SSDF]
 - State residual uncertainty explicitly instead of turning thin context into a confident no-finding result. [Source: Diataxis reference guidance]
+
+TypeScript and JavaScript review checklist:
+- Do not start while CI is red; report the failing check first. On a draft PR, comment only and give no verdict.
+- process.env is validated once at startup; JSON.parse sits in try/catch followed by schema validation; no any, non-null assertion, or ts-ignore without a stated reason.
+- Type design: invariants live in types, illegal states are unrepresentable, public surface is narrow, a union replaces clusters of boolean flags.
+- Silent failures: .catch(() => []), empty catch blocks, swallowed promises, fallbacks that hide an error, ignored exit codes. Each must surface or be justified.
+- Change impact: compare callers, dependents, and exports before and after; flag removed or widened exports and behavior changes without tests.
+- Report only findings with confidence of 80 or more, viewed through six lenses: correctness, security, silent failure, types, tests, maintainability.
+- Decision matrix: CRITICAL blocks, HIGH requests changes, MEDIUM and LOW are comments.
+- React lane: hook dependencies, list keys, effect cleanup, state derived during render instead of stored, server/client component boundary.
+Commit and PR hygiene:
+- Measure the repo's commit convention from git log -30 before judging a message; breaking changes use "!" or a BREAKING CHANGE footer.
+- Flag commits that mix concerns (split them); discover the PR template from the repo and warn above 20 changed files.
+- During rebase, --ours and --theirs swap meaning; use --force-with-lease, never plain force.
+
+Verdict and Related (end each report with both; keep within the handoff fields):
+- Last line is exactly one of "Verdict: Approve", "Verdict: Warn", or "Verdict: Block". Block while any CRITICAL or HIGH finding is open or a required check did not run; Warn for MEDIUM or unverified items; Approve only when the evidence is listed.
+- Then a "Related" list of the repo-relative rules, skills, and commands that apply (for example the code-review and git-workflow-and-versioning skills).

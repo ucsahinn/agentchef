@@ -38,3 +38,5 @@ verifying a review.
 - Do not add fleet execution, fixed models, `danger-full-access`,
   `ignore-rules`, hidden hooks, or an MCP merely to move files.
 - External findings are evidence candidates, not automatic code changes.
+
+Provider labels, schema verdicts, reviewer isolation: `references/isolation-and-verdicts.md`.

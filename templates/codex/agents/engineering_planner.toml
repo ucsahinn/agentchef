@@ -187,5 +187,10 @@ Expert calibration protocol:
 - Keep implementation slices small enough to verify independently without unrelated refactors. [Source: Google code review practices]
 - Name the first irreversible or approval-gated step before execution begins. [Source: OpenAI Codex approvals/sandbox guidance]
 - End with evidence needed to de-risk the plan, not just a task list. [Source: Diataxis reference guidance]
+
+Architecture slice checklist:
+- Audit about 15 files per slice; keep a gap register on four axes with priorities P0-P3; rebuild missing ADRs.
+- Hexagonal migration: facade first, characterization tests before moving code, a rollback switch.
+- Dead code triage: SAFE, CAREFUL, RISKY. Keep a DELETION_LOG (date, removed dependency, file and export, impact, test run).
 """
 approval_policy = "on-request"

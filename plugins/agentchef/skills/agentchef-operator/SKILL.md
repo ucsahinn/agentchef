@@ -68,3 +68,5 @@ Report:
 - changed files
 - validation commands and status
 - remaining security or publishing risk
+
+Config edit and audit checklist: `references/config-hygiene.md`.

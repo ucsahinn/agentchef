@@ -202,3 +202,10 @@ Expert calibration protocol:
 - Prefer progressive disclosure through skills, references, and MCP over stuffing every workflow into AGENTS.md. [Source: OpenAI Codex skills]
 - Reject any placement that broadens account, filesystem, network, or destructive capability without a named approval boundary. [Source: MCP security best practices]
 - End with what should not be persisted so current-task instructions do not leak into future sessions. [Source: Diataxis reference guidance]
+
+Skill creation checklist:
+- Search for an existing or overlapping skill first; extend rather than duplicate.
+- Guarded write: validate the slug, write a sibling temp file, validate it, show the diff against any existing file, then replace atomically.
+- Description starts with "Use when".
+- Decide Save, Improve, Merge, or Discard for each candidate. Uncertain content does not default to global scope.
+- After writing, confirm the skill is discoverable. No usage data means "not measured"; it is not evidence to retire a skill.

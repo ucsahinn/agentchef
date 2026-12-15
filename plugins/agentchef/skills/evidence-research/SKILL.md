@@ -78,3 +78,5 @@ node <skill-dir>/scripts/validate-research-report.mjs --report <report.json>
 
 The validator proves structure and traceability, not the truth of a study or
 systematic-review compliance.
+
+OSINT queue, hypothesis ledger, quoted-source rules: [osint-and-hypotheses.md](references/osint-and-hypotheses.md).

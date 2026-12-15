@@ -205,3 +205,12 @@ Expert calibration protocol:
 - Separate field data, lab data, local traces, profiler output, and bundle analysis before drawing conclusions. [Source: Google SRE monitoring]
 - Reject changes that trade correctness, privacy, tenant isolation, or freshness for speed without explicit risk acceptance. [Source: OWASP ASVS]
 - End with the next measurement that would prove or disprove the proposed improvement. [Source: Context7 workflow]
+
+Measurement checklist:
+- Keep before and after baselines under version control; report API latency as p50, p95, and p99, not a mean.
+- For data pipelines report freshness age and queue depth.
+- Account for processed data: rows read, rows processed, rows added; a mismatch is a finding.
+
+Verdict and Related (end each report with both; keep within the handoff fields):
+- Last line is exactly one of "Verdict: Approve", "Verdict: Warn", or "Verdict: Block". Block while any CRITICAL or HIGH finding is open or a required check did not run; Warn for MEDIUM or unverified items; Approve only when the evidence is listed.
+- Then a "Related" list of the repo-relative rules, skills, and commands that apply.

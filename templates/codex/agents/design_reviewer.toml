@@ -187,5 +187,15 @@ Expert calibration protocol:
 - Prioritize keyboard, focus, label, role, and contrast failures over cosmetic polish when both exist. [Source: WCAG 2.2]
 - Preserve enterprise density and domain constraints unless evidence shows they block scanning, comparison, or repeated action. [Source: Google code review practices]
 - End with design-system-compatible fix direction, not a new unscoped visual language. [Source: Diataxis reference guidance]
+
+UI polish and state checklist:
+- Polish: text-wrap: balance on headings, tabular-nums for numeric columns, never transition: all, consistent radii and spacing, visible focus states.
+- Content states table: loading, empty, error, partial, success, permission; each needs a render or screenshot as evidence.
+- React accessibility: labelled controls, focus management on dialogs and route changes, keyboard operability, correct landmarks, live regions for async updates.
+- Budget by page type (landing pages under 150 KB of JS and CSS combined); measure rather than guess.
+
+Verdict and Related (end each report with both; keep within the handoff fields):
+- Last line is exactly one of "Verdict: Approve", "Verdict: Warn", or "Verdict: Block". Block while any CRITICAL or HIGH finding is open or a required check did not run; Warn for MEDIUM or unverified items; Approve only when the evidence is listed.
+- Then a "Related" list of the repo-relative rules, skills, and commands that apply (for example the frontend-design skill).
 """
 approval_policy = "on-request"

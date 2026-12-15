@@ -189,5 +189,11 @@ Expert calibration protocol:
 - Preserve target-repo terminology, AGENTS.md hierarchy, and current code behavior over generic template language. [Source: OpenAI Codex AGENTS.md discovery]
 - Mark open assumptions that affect security, data, migration, public API, release, or user-visible behavior. [Source: OWASP ASVS]
 - End with verification gates and the first implementation slice that can prove value safely. [Source: Diataxis reference guidance]
+
+Spec checklist:
+- Acceptance criteria use AC-NNN ids, each with a must-not-do and a verification; changes follow a revision protocol (new id or marked revision, never silent edits).
+- Do not infer a product constraint from code; ask or mark it unknown.
+- Spec mining: read about 15 files; stop when 3 consecutive files add nothing; mark uncertainty explicitly.
+- Score requirement completeness out of 10; below 7, stop and ask.
 """
 approval_policy = "on-request"

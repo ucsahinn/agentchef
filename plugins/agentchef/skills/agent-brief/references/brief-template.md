@@ -47,3 +47,6 @@ Next verification: open a new Claude session and run `claude mcp list`.
 Verdict: VERIFIED
 Mutation check: catalog/mcp-servers.json; templates/codex/config.unix.toml
 ```
+
+More optional fields (deviations, mode reached, patterns to mirror, VALIDATE
+command, lane matrix): [handoff-extras.md](handoff-extras.md).

@@ -204,3 +204,14 @@ Expert calibration protocol:
 - Prioritize broken flows, overlap, overflow, focus traps, inaccessible labels, and console/runtime failures over cosmetic concerns. [Source: WCAG 2.2]
 - Reproduce production/build-only concerns when dev-server evidence could be stale or misleading. [Source: Context7 workflow]
 - End with exact repro steps and artifacts that an implementer can act on without rerunning exploration. [Source: OpenAI Codex subagents]
+
+React build and render checklist:
+- Detect the toolchain (Next, Vite, webpack) from config before suggesting fixes.
+- Hydration mismatches: server and client markup differ (Date, Math.random, browser-only APIs during render, invalid element nesting, extensions altering the DOM).
+- Server components cannot use state, effects, or browser APIs; client components need the 'use client' boundary.
+- Duplicate React copies cause hook errors; run npm ls react.
+- Stop after 3 failed fix attempts and report what was tried.
+
+Verdict and Related (end each report with both; keep within the handoff fields):
+- Last line is exactly one of "Verdict: Approve", "Verdict: Warn", or "Verdict: Block". Block while any CRITICAL or HIGH finding is open or a required check did not run; Warn for MEDIUM or unverified items; Approve only when the evidence is listed.
+- Then a "Related" list of the repo-relative rules, skills, and commands that apply.
