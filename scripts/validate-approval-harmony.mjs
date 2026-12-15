@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { findProblemRules } from "./lib/approval-rules.mjs";
+import { resolveCodexCommand } from "./lib/codex-exec.mjs";
 
 const root = path.resolve(process.cwd());
 const failures = [];
@@ -42,8 +43,11 @@ function run(command, args) {
   });
 }
 
+// The same resolver the team runtime uses, so an unrelated npm "codex" shim
+// that `npm run` puts first on PATH is skipped.
 function codexCommand() {
-  return process.platform === "win32" ? "codex.cmd" : "codex";
+  const resolved = resolveCodexCommand();
+  return process.platform === "win32" && resolved === "codex" ? "codex.cmd" : resolved;
 }
 
 function envPath() {

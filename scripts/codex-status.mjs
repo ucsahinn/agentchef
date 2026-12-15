@@ -13,7 +13,8 @@ import {
 } from "./lib/cli-error-contract.mjs";
 import { parseTargetSelection } from "./lib/targets/index.mjs";
 import { resolveClaudeHomes } from "./lib/targets/claude.mjs";
-import { cmdShimInvocation, resolveWindowsCli } from "./lib/platform-command.mjs";
+import { cmdShimInvocation } from "./lib/platform-command.mjs";
+import { resolveCodexCommand } from "./lib/codex-exec.mjs";
 import { summarizeSignals } from "./lib/status-signals.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -447,7 +448,7 @@ function codexCommand() {
   // A native codex.exe has no codex.cmd shim; assuming the shim failed every
   // probe there (version, login, MCP list, doctor) and left status in
   // permanent attention. Resolve whichever PATH holds first, like a shell.
-  if (process.platform === "win32") return resolveWindowsCli("codex") || "codex.cmd";
+  if (process.platform === "win32") { const resolved = resolveCodexCommand(); return resolved === "codex" ? "codex.cmd" : resolved; }
   return "codex";
 }
 
