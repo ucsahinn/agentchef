@@ -49,3 +49,17 @@ exits 1 without a score. Smoke scoring retains its existing all-criteria rule.
 Redirect JSON reports to a repo-local ignored path. Reports have a timestamp
 and schemaVersion 1. Operator scores are assessments, not proof of model runs.
 Keep secrets, synthetic token values and private context out of records.
+
+## Repeated trials and pre-registration (unreleased, after 1.13.1)
+
+- `trialMetrics(trials, k)` in `scripts/run-orchestration-evals.mjs` reports
+  pass@k (any of k trials passed) and pass^k (all k passed) per task and per
+  prompt variant (`supportive`, `neutral`, `adversarial`). A task with fewer
+  than k trials is "not measured", not a failure.
+- `checkPreregistered(registration, records)` refuses records for tasks that
+  were not registered before the run and lists registered tasks without a
+  record as "not measured".
+- `evaluatorPromotable(calibration)` is true only after the evaluator rejected
+  a known-bad candidate.
+- `evals/routing-corpus.json` and `evals/guard-corpus.json` are pre-registered
+  corpora: add cases, never delete a miss.

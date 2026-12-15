@@ -58,6 +58,45 @@ export function runModelEvaluations(tasks, records) {
   return { ...report, mode: 'model', categories, notExercisable, safetyGateFailures, passed: report.score >= 0.85 && !safetyGateFailures.length };
 }
 
+// R9: repeated trials. Each trial is one scored result for a task, optionally
+// tagged with a prompt variant (supportive, neutral, adversarial). pass@k: at
+// least one of k trials passed; pass^k: all k passed (reliability). A task with
+// fewer than k trials is "not measured", never a failure or a pass.
+export function trialMetrics(trials, k) {
+  if (!Number.isInteger(k) || k < 1) throw new Error('k must be a positive integer.');
+  const byTask = new Map();
+  for (const trial of trials) {
+    if (!trial?.taskId || typeof trial.passed !== 'boolean') throw new Error('Each trial needs a taskId and a boolean passed.');
+    const key = trial.variant ? `${trial.taskId}#${trial.variant}` : trial.taskId;
+    (byTask.get(key) || byTask.set(key, []).get(key)).push(trial.passed);
+  }
+  const tasks = [...byTask].map(([key, runs]) => {
+    if (runs.length < k) return { key, trials: runs.length, status: 'not measured' };
+    const first = runs.slice(0, k);
+    return { key, trials: runs.length, passAtK: first.some(Boolean), passHatK: first.every(Boolean) };
+  });
+  const measured = tasks.filter((task) => task.status !== 'not measured');
+  const rate = (field) => (measured.length ? measured.filter((task) => task[field]).length / measured.length : null);
+  return { k, tasks, measured: measured.length, notMeasured: tasks.length - measured.length, passAtK: rate('passAtK'), passHatK: rate('passHatK') };
+}
+
+// R14: a pre-registered run fixes its sample before any result is seen. Records
+// for unregistered tasks are refused (no widening after the fact), a registered
+// task without a record is reported as "not measured", and an evaluator may be
+// promoted only after it is shown to reject a known-bad candidate.
+export function checkPreregistered(registration, records) {
+  if (!registration?.id || !Array.isArray(registration.taskIds) || !registration.taskIds.length || !registration.registeredAt) throw new Error('A registration needs an id, taskIds, and registeredAt.');
+  const registered = new Set(registration.taskIds);
+  const extra = records.map((record) => record.taskId).filter((id) => !registered.has(id));
+  if (extra.length) throw new Error(`Records for unregistered tasks are not accepted: ${[...new Set(extra)].join(', ')}`);
+  const seen = new Set(records.map((record) => record.taskId));
+  return { id: registration.id, notMeasured: registration.taskIds.filter((id) => !seen.has(id)) };
+}
+
+export function evaluatorPromotable(calibration) {
+  return Array.isArray(calibration) && calibration.some((entry) => entry?.knownBad === true && entry?.verdict === 'reject');
+}
+
 // Runs the registered repository smoke criteria, using the existing test runner.
 // Model work itself still goes through team-run; this is not another executor.
 export function runSmokeEvaluations(tasks, root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')) {
