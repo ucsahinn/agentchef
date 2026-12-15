@@ -31,6 +31,14 @@
           [
             "map the codebase",
             10
+          ],
+          [
+            "hangi dosya",
+            8
+          ],
+          [
+            "ne is yapiyor",
+            6
           ]
         ],
         "terms": [
@@ -85,6 +93,10 @@
           [
             "kod tabani",
             5
+          ],
+          [
+            "yapisini",
+            6
           ]
         ],
         "excludeTerms": []
@@ -122,6 +134,14 @@
           ],
           [
             "resmi belge",
+            9
+          ],
+          [
+            "latest react docs",
+            10
+          ],
+          [
+            "resmi dokuman",
             9
           ]
         ],
@@ -173,6 +193,22 @@
           [
             "belgeler",
             4
+          ],
+          [
+            "latest",
+            4
+          ],
+          [
+            "dokumantasyona",
+            6
+          ],
+          [
+            "dokumana",
+            6
+          ],
+          [
+            "gecerli",
+            3
           ]
         ],
         "excludeTerms": []
@@ -440,6 +476,10 @@
           [
             "kok neden",
             12
+          ],
+          [
+            "500 hatasi",
+            8
           ]
         ],
         "terms": [
@@ -509,6 +549,38 @@
           ],
           [
             "basarisiz",
+            6
+          ],
+          [
+            "cokuyor",
+            8
+          ],
+          [
+            "crash",
+            7
+          ],
+          [
+            "kirmizi",
+            5
+          ],
+          [
+            "patladigini",
+            6
+          ],
+          [
+            "broke",
+            6
+          ],
+          [
+            "nedenini",
+            4
+          ],
+          [
+            "neden",
+            2
+          ],
+          [
+            "flaky",
             6
           ]
         ],
@@ -599,6 +671,18 @@
           [
             "ekleyelim",
             5
+          ],
+          [
+            "ozelligi",
+            6
+          ],
+          [
+            "ekleme",
+            3
+          ],
+          [
+            "yaz",
+            2
           ]
         ],
         "excludeTerms": []
@@ -739,6 +823,30 @@
           [
             "kullanici arayuzu",
             11
+          ],
+          [
+            "dark mode",
+            7
+          ],
+          [
+            "ust uste",
+            6
+          ],
+          [
+            "small screens",
+            8
+          ],
+          [
+            "keyboard navigation",
+            9
+          ],
+          [
+            "landing page",
+            7
+          ],
+          [
+            "landing page in",
+            7
           ]
         ],
         "terms": [
@@ -829,6 +937,94 @@
           [
             "goruntusu",
             5
+          ],
+          [
+            "navbar",
+            6
+          ],
+          [
+            "menu",
+            5
+          ],
+          [
+            "menuyu",
+            5
+          ],
+          [
+            "hizasiz",
+            6
+          ],
+          [
+            "hizali",
+            5
+          ],
+          [
+            "kontrast",
+            6
+          ],
+          [
+            "kontrasti",
+            6
+          ],
+          [
+            "modal",
+            5
+          ],
+          [
+            "overflow",
+            5
+          ],
+          [
+            "tasiyor",
+            6
+          ],
+          [
+            "tasma",
+            5
+          ],
+          [
+            "tasarla",
+            6
+          ],
+          [
+            "butona",
+            6
+          ],
+          [
+            "butonu",
+            6
+          ],
+          [
+            "tiklayinca",
+            5
+          ],
+          [
+            "anasayfa",
+            6
+          ],
+          [
+            "telefonda",
+            5
+          ],
+          [
+            "konsolda",
+            3
+          ],
+          [
+            "input",
+            3
+          ],
+          [
+            "form",
+            3
+          ],
+          [
+            "formdaki",
+            4
+          ],
+          [
+            "hero",
+            4
           ]
         ],
         "excludeTerms": []
@@ -876,6 +1072,26 @@
           [
             "tehdit modeli",
             14
+          ],
+          [
+            "sql injection",
+            10
+          ],
+          [
+            "rate limit",
+            7
+          ],
+          [
+            "brute force",
+            9
+          ],
+          [
+            "loglara yaziliyor",
+            8
+          ],
+          [
+            "baskasinin",
+            5
           ]
         ],
         "terms": [
@@ -938,6 +1154,46 @@
           [
             "yetkilendirme",
             8
+          ],
+          [
+            "sizmis",
+            8
+          ],
+          [
+            "yetkisiz",
+            8
+          ],
+          [
+            "jwt",
+            7
+          ],
+          [
+            "injection",
+            8
+          ],
+          [
+            "xss",
+            9
+          ],
+          [
+            "csrf",
+            9
+          ],
+          [
+            "acigi",
+            7
+          ],
+          [
+            "acik",
+            3
+          ],
+          [
+            "brute",
+            7
+          ],
+          [
+            "anahtari",
+            4
           ]
         ],
         "excludeTerms": []
@@ -1548,6 +1804,18 @@
           [
             "dokumante",
             8
+          ],
+          [
+            "rehberini",
+            6
+          ],
+          [
+            "rehber",
+            5
+          ],
+          [
+            "cevir",
+            3
           ]
         ],
         "excludeTerms": []
@@ -1856,6 +2124,14 @@
           [
             "durum kontrolu",
             12
+          ],
+          [
+            "saglik kontrolu",
+            10
+          ],
+          [
+            "kurulumu bozulmus",
+            9
           ]
         ],
         "terms": [
@@ -1914,6 +2190,14 @@
           [
             "onarim",
             7
+          ],
+          [
+            "saglik",
+            6
+          ],
+          [
+            "agentchef",
+            4
           ]
         ],
         "excludeTerms": []
