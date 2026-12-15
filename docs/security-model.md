@@ -126,6 +126,13 @@ Rules used in this starter:
   Claude Code cannot turn off one plugin MCP server on its own (only
   `--strict-mcp-config` disables every server), which is why the browser
   servers are not in the plugin.
+- Unreleased (after 1.13.1): the Claude settings fragment also denies `Read`
+  and `Edit` of credential stores and env files (`~/.ssh/**`, `~/.aws/**`,
+  `~/.azure/**`, `~/.gnupg/**`, `~/.kube/**`, `~/.netrc`, `~/.npmrc`,
+  `**/.env`, `**/.env.local`, `**/.env.production`, `**/*.pem`, `**/*.key`,
+  and similar; full list in `scripts/lib/emitters/claude-sensitive-paths.mjs`).
+  Templates such as `.env.example` stay readable. These rules do not cover
+  shell reads such as `cat ~/.ssh/id_rsa`.
 - Apps/connectors also have a separate `[apps._default]` gate:
   `enabled = false`, `destructive_enabled = false`, and
   `open_world_enabled = false` are part of the reviewed templates.

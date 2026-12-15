@@ -118,6 +118,14 @@ Bu starter'ın kuralları:
   riskli araçlarını kapalı tutar. Claude Code tek bir plugin MCP sunucusunu
   ayrı kapatamaz (yalnızca `--strict-mcp-config` tüm sunucuları kapatır);
   browser sunucularının plugin'de olmamasının nedeni budur.
+- Yayımlanmadı (1.13.1 sonrası): Claude settings fragment'i ayrıca kimlik
+  deposu ve env dosyalarında `Read` ile `Edit`'i yasaklar (`~/.ssh/**`,
+  `~/.aws/**`, `~/.azure/**`, `~/.gnupg/**`, `~/.kube/**`, `~/.netrc`,
+  `~/.npmrc`, `**/.env`, `**/.env.local`, `**/.env.production`, `**/*.pem`,
+  `**/*.key` ve benzerleri; tam liste
+  `scripts/lib/emitters/claude-sensitive-paths.mjs` içinde). `.env.example`
+  gibi şablonlar okunabilir kalır. Bu kurallar `cat ~/.ssh/id_rsa` gibi shell
+  okumalarını kapsamaz.
 - Browser network listing yerel QA için approved olabilir. Playwright
   `browser_network_request` ve Chrome DevTools `get_network_request` gibi
   request/response detail tool'ları prompt-gated veya disabled kalır; header,

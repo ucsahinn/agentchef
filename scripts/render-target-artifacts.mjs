@@ -23,6 +23,7 @@ import { renderWorkingAgreement, workingAgreementTargets } from "./lib/emitters/
 import { emitClaudeAgents } from "./lib/emitters/claude-agents.mjs";
 import { emitClaudePermissions } from "./lib/emitters/claude-permissions.mjs";
 import { emitClaudeMcpPermissions } from "./lib/emitters/claude-mcp-permissions.mjs";
+import { sensitivePathDenyRules } from "./lib/emitters/claude-sensitive-paths.mjs";
 import { contractSchema } from './lib/agent-brief.mjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
@@ -326,11 +327,11 @@ export function renderAllTargetArtifacts(repoRoot = root) {
   const permissions = emitClaudePermissions(rules);
   const mcpPermissions = emitClaudeMcpPermissions(readJson(repoRoot, "catalog/mcp-servers.json"));
   outputs.set(settingsFragmentPath, `${JSON.stringify({
-    $comment: "Generated from templates/codex/rules/default.rules and catalog/mcp-servers.json by scripts/render-target-artifacts.mjs; do not edit by hand.",
+    $comment: "Generated from templates/codex/rules/default.rules, catalog/mcp-servers.json, and scripts/lib/emitters/claude-sensitive-paths.mjs by scripts/render-target-artifacts.mjs; do not edit by hand.",
     permissions: {
       allow: [...permissions.permissions.allow, ...mcpPermissions.allow],
       ask: [...permissions.permissions.ask, ...mcpPermissions.ask],
-      deny: mcpPermissions.deny
+      deny: [...mcpPermissions.deny, ...sensitivePathDenyRules()]
     }
   }, null, 2)}\n`);
   for (const kind of ['brief', 'handoff']) outputs.set(`schemas/agent-${kind}.schema.json`, `${JSON.stringify(contractSchema(kind), null, 2)}\n`);
