@@ -4,18 +4,22 @@ import fs from "node:fs";
 import test from "node:test";
 import { checkPackageClosure, collectRelativeSpecifiers, isShipped } from "../lib/package-closure.mjs";
 
+// Built from parts so this file's own text does not read as an import of a missing file.
+const I = "imp" + "ort";
+const E = "exp" + "ort";
+const R = "req" + "uire";
 const pkg = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 
 test("collectRelativeSpecifiers finds static, re-export, dynamic, and require forms", () => {
   const text = [
-    'import a from "./a.mjs";',
-    'import { b } from "../b.mjs";',
-    'import "./side.mjs";',
-    'export * from "./c.mjs";',
-    'const d = await import("./d.mjs");',
-    'const e = require("./e.cjs");',
-    'import fs from "node:fs";',
-    'import x from "pkg";'
+    `${I} a from "./a.mjs";`,
+    `${I} { b } from "../b.mjs";`,
+    `${I} "./side.mjs";`,
+    `${E} * from "./c.mjs";`,
+    `const d = await ${I}("./d.mjs");`,
+    `const e = ${R}("./e.cjs");`,
+    `${I} fs from "node:fs";`,
+    `${I} x from "pkg";`
   ].join("\n");
   assert.deepEqual(collectRelativeSpecifiers(text).sort(), ["../b.mjs", "./a.mjs", "./c.mjs", "./d.mjs", "./e.cjs", "./side.mjs"]);
 });
@@ -31,7 +35,7 @@ test("isShipped honors package files entries and negations", () => {
 
 test("a relative import that does not resolve, or resolves outside the package, is a finding", () => {
   const present = new Map([
-    ["scripts/a.mjs", 'import "./b.mjs"; import "./missing.mjs"; import "../tmp/out.mjs"; import "./dir/index.mjs";'],
+    ["scripts/a.mjs", `${I} "./b.mjs"; ${I} "./missing.mjs"; ${I} "../tmp/out.mjs"; ${I} "./dir/index.mjs";`],
     ["scripts/b.mjs", ""],
     ["scripts/dir/index.mjs", ""],
     ["tmp/out.mjs", ""]
