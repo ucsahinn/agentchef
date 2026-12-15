@@ -122,6 +122,7 @@
 - Add dependencies only after proving they are necessary.
 - More standards (layers, reuse, contracts, refactors, UI): {{ROUTING_SKILL}} `references/implementation-standards.md`.
 - Do not weaken production code, auth, validation, tests, types, or error handling to make checks pass.
+- If the same error survives three fix attempts, stop and report what was tried; never run infrastructure writes (`terraform apply`/`destroy`) yourself.
 
 ## Verification
 
