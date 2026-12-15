@@ -77,11 +77,22 @@ function isTextFile(filePath) {
   return textExtensions.has(path.extname(filePath)) || path.basename(filePath).startsWith(".");
 }
 
+// Reviewed exceptions: the git bypass guard detects encoded PowerShell
+// commands, so its source, its test fixtures, and its docs must name the flag.
+const reviewedExceptions = new Map([
+  ["PowerShell encoded command", new Set([
+    "plugins/agentchef/scripts/git-bypass-guard.mjs",
+    "scripts/tests/git-bypass-guard.test.mjs",
+    "docs/security-model.md",
+    "docs/security-model.tr.md"
+  ])]
+]);
+
 for (const file of walk(root).filter(isTextFile)) {
   const rel = posix(path.relative(root, file));
   const text = fs.readFileSync(file, "utf8");
   for (const { name, pattern } of riskPatterns) {
-    if (pattern.test(text)) {
+    if (pattern.test(text) && !reviewedExceptions.get(name)?.has(rel)) {
       failures.push(`${name} pattern found in ${rel}`);
     }
   }

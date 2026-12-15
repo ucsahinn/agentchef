@@ -10,10 +10,19 @@ function safeFailureMessage(value) {
   return category ? `sensitive ${category} output omitted` : message.slice(0, 500);
 }
 
-export function resolveCodexCommand(env = process.env, platform = process.platform) {
+// npm puts every ancestor node_modules/.bin on PATH, so an unrelated npm package
+// named "codex" (a docs generator) can shadow OpenAI's CLI under `npm run`. A
+// .cmd shim counts only when it points into @openai/codex; a native .exe counts.
+export function resolveCodexCommand(env = process.env, platform = process.platform, fileSystem = fs) {
   if (env.AGENTCHEF_TEAM_CODEX_COMMAND) return env.AGENTCHEF_TEAM_CODEX_COMMAND;
-  if (platform === "win32") return resolveWindowsCli("codex", env) || "codex";
-  return "codex";
+  if (platform !== "win32") return "codex";
+  for (const candidate of codexBinariesOnPath(env, platform, fileSystem)) {
+    if (!candidate.toLowerCase().endsWith(".cmd")) return candidate;
+    let text = "";
+    try { text = String(fileSystem.readFileSync(candidate, "utf8")); } catch { continue; }
+    if (/@openai[\\/]codex/i.test(text) || /^\s*call\s+"%~dp0/im.test(text)) return candidate;
+  }
+  return resolveWindowsCli("codex", env) || "codex";
 }
 
 // Every codex.exe / codex.cmd on PATH, in shell order. A stale copy later on PATH still runs when a
