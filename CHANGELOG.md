@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+- Hooks: `git-bypass-guard` (PreToolUse, Bash/PowerShell) blocks `--no-verify`
+  and its prefixes, `core.hooksPath` overrides, `HUSKY=0`, hook-directory
+  removal and encoded or split variants. `config-protection` asks before an
+  existing lint, format or tsconfig file is edited. `skill-usage` records
+  skill runs locally. `AGENTCHEF_HOOK_PROFILE` (minimal, standard, strict) and
+  `AGENTCHEF_HOOKS_DISABLED` tune the hooks.
+- Verifier gate: only counts prompts whose own turn edited files; warns on
+  gate-evasion attempts.
+- Claude settings fragment: deny rules for credential paths (`~/.ssh`,
+  `~/.aws`, `.env*`, `*.pem`, `*.key` and others).
+- Git pre-commit template: fails closed when gitleaks is missing
+  (`AGENTCHEF_ALLOW_NO_GITLEAKS=1` to opt out).
+- Routing: Turkish trigger terms; routing-quality corpus with thresholds;
+  guard corpus with zero bypasses.
+- Skills: 19 explicit-only bundled skills; role templates and references gain
+  review verdicts, lane and stop rules, and an untrusted-repo protocol.
+- Gates: leak gate over git history, package-closure gate, skill lints
+  (description length, code fences), local-provenance refusal, MCP default
+  policy, install-plan module fields, reviewed IOC exceptions.
+- Doctor: native Claude binary and npm `allow-scripts`, MCP version pins, hook
+  wiring and fingerprint, live-status ladder; status shows unmeasured signals
+  as unknown.
+- Coordination: contract tasks need a verifier receipt bound to the artifact
+  digest; locks are reclaimed only when the owner is dead.
+- Skill lifecycle: publish readiness needs a passed eval for the same digest.
+- Evals: pass@k and pass^k metrics, preregistration check.
+- Fixes: npm 12 pack output shape; an unrelated npm package named `codex` on
+  PATH no longer shadows the Codex CLI.
+
 ## 1.13.1 - 2026-12-13
 
 - Scripts: entry-point guards compare real paths, so `mcp-launch`,
