@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import { findPersistenceHooks } from "./lib/supply-chain-persistence.mjs";
 
 const root = path.resolve(process.cwd());
 const failures = [];
@@ -91,6 +92,10 @@ for (const installer of ["scripts/install.ps1", "scripts/install.sh"]) {
   if (/\bnpm(?:\.cmd)?\s+(?:install|ci)\b/i.test(text)) {
     failures.push(`${installer} must not install npm dependencies implicitly`);
   }
+}
+
+for (const hit of findPersistenceHooks(root)) {
+  failures.push(`persistence hook (${hit.kind}) in ${hit.file}: ${hit.detail}`);
 }
 
 if (failures.length > 0) {

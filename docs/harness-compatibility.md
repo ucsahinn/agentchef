@@ -135,6 +135,23 @@ The planned Claude Code target follows current official Claude Code guidance:
 - Plugins are installed only through the `claude plugin` commands; the kit does
   not hand-write Claude Code's plugin cache.
 
+## Adapter Compliance Matrix
+
+Every support claim lives in `catalog/harness-adapters.json` and is graded in
+one of four tiers:
+
+| Tier | Meaning |
+| --- | --- |
+| `native` | The harness reads the file or setting directly; no translation. |
+| `adapter-backed` | AgentChef renders, merges, or links content into the harness format. |
+| `instruction-backed` | The harness only follows written instructions; nothing enforces them. |
+| `reference-only` | Documented for comparison; no installer target exists. |
+
+A claim that lacks an install path, a verification command, an owner, or a
+`last_verified_at` date fails `npm run validate:harness-adapters`. A claim not
+re-verified within 180 days produces a warning. The check does not run the
+verification commands; run them to refresh `last_verified_at`.
+
 Sources:
 
 - ECC repository: https://github.com/affaan-m/ECC

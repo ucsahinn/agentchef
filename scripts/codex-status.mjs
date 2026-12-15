@@ -14,6 +14,7 @@ import {
 import { parseTargetSelection } from "./lib/targets/index.mjs";
 import { resolveClaudeHomes } from "./lib/targets/claude.mjs";
 import { cmdShimInvocation, resolveWindowsCli } from "./lib/platform-command.mjs";
+import { summarizeSignals } from "./lib/status-signals.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(scriptDir, "..");
@@ -1466,6 +1467,19 @@ function inspectTeamMode() {
 
 const teamMode = inspectTeamMode();
 
+// A probe that did not run (skipped, not inspected, or absent) is "unknown",
+// not green. status stays the overall verdict from the probes that did run.
+const signals = summarizeSignals({
+  runtime,
+  claudeTarget,
+  beyin,
+  serenaPool,
+  codexDoctor,
+  codexCli: codexCliRuntime,
+  skillInventory,
+  gitRepository
+});
+
 const report = {
   schemaVersion: "agentchef.status.v1",
   generatedAt: new Date().toISOString(),
@@ -1478,6 +1492,7 @@ const report = {
   serenaPool,
   codexDoctor,
   teamMode,
+  signals,
   codexCliRuntime,
   skillInventory,
   skillsContext,
@@ -1506,6 +1521,7 @@ if (options.json) {
 } else {
   if (!progressEnabled) console.log(localText("AgentChef status", "AgentChef durumu"));
   console.log(`${localText("Overall", "Genel")}: ${stateText(report.status)}`);
+  console.log(`${localText("Signals", "Sinyaller")}: ${Object.entries(signals.states).map(([name, state]) => `${name}=${state}`).join(", ")}${signals.unknownCount > 0 ? ` (${signals.unknownCount} ${localText("unknown, not measured", "bilinmiyor, ölçülmedi")})` : ""}`);
   console.log(`${localText("Team mode", "Takım modu")}: ${teamMode.enabled ? localText("enabled", "açık") : localText("disabled", "kapalı")} (${teamMode.stability}) - ${localText("last run", "son koşu")}: ${teamMode.lastRun || localText("none", "yok")}`);
   if (options.details) {
     console.log(`${localText("Use", "Kullanım")}: ${cliQuickStart.interactiveMenu} (${localText("or", "veya")} ${cliQuickStart.auditMode} ${localText("for no repo-local log", "repo-local log istemiyorsanız")})`);

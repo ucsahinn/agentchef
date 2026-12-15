@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import { countUnscannable } from "./lib/leak-gate.mjs";
+import { checkPackageClosure } from "./lib/package-closure.mjs";
 
 const root = path.resolve(process.cwd());
 const failures = [];
@@ -222,7 +224,9 @@ const ignoredDirs = new Set([
 // per-user permission grants (.claude/settings.json stays checked).
 const ignoredRelativeFiles = new Set(["docs/.agent-notifications", ".claude/settings.local.json"]);
 const textExtensions = new Set([
+  ".cjs",
   ".css",
+  ".csv",
   ".gitignore",
   ".js",
   ".json",
@@ -246,8 +250,11 @@ function isTextFile(filePath, rel) {
   if (rel === "templates/git/pre-commit") return true;
   const base = path.basename(filePath);
   const ext = path.extname(filePath).toLowerCase();
-  return textExtensions.has(ext) || base.startsWith(".");
+  return textExtensions.has(ext) || base.startsWith(".") || base === "LICENSE" || base === "CODEOWNERS";
 }
+
+// Image formats the text scanners cannot read; anything else unreadable is a blind spot.
+const allowedBinaryExtensions = new Set([".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp"]);
 
 function validatePng(relativePath, expectedWidth, expectedHeight, maxBytes) {
   const full = path.join(root, relativePath);
@@ -336,6 +343,14 @@ if (fs.existsSync(docsDir)) {
   }
 } else {
   failures.push("Missing docs directory.");
+}
+
+const unscannable = countUnscannable(files.map((file) => toPosix(path.relative(root, file))), {
+  isText: (rel) => isTextFile(path.join(root, rel), rel),
+  allowedBinary: allowedBinaryExtensions
+});
+if (unscannable.count > 0) {
+  failures.push(`${unscannable.count} file(s) cannot be scanned for secrets or personal paths (not a known text or image type): ${unscannable.files.slice(0, 10).join(", ")}`);
 }
 
 for (const file of files) {
@@ -721,6 +736,22 @@ for (const publicFile of [
   if (!fs.existsSync(path.join(root, publicFile))) continue;
   if (/Windows-first/i.test(fs.readFileSync(path.join(root, publicFile), "utf8"))) {
     failures.push(`${publicFile} must not describe the cross-platform starter as Windows-first.`);
+  }
+}
+
+// R17: shipped code must not import a file the package does not ship.
+{
+  const packageFiles = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).files || [];
+  const closure = checkPackageClosure({
+    files: files.map((file) => toPosix(path.relative(root, file))),
+    packageFiles,
+    exists: (rel) => {
+      try { return fs.statSync(path.join(root, rel)).isFile(); } catch { return false; }
+    },
+    read: (rel) => fs.readFileSync(path.join(root, rel), "utf8")
+  });
+  for (const finding of closure.findings) {
+    failures.push(`Package closure: ${finding.file} imports ${finding.specifier}, which ${finding.reason}`);
   }
 }
 

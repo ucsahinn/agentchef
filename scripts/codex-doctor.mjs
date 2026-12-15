@@ -9,6 +9,12 @@ import {
   CliUsageError,
   installCliErrorBoundary
 } from "./lib/cli-error-contract.mjs";
+import { inspectClaudeNative, CLAUDE_PACKAGE } from "./lib/doctor-claude-native.mjs";
+import { auditMcpPins, parseCodexMcpLaunchers } from "./lib/doctor-mcp-pins.mjs";
+import { auditHookWiring } from "./lib/doctor-hook-wiring.mjs";
+import { liveStatus } from "./lib/doctor-live-status.mjs";
+import { inspectObservability } from "./lib/doctor-observability.mjs";
+import { spawnHarnessCli } from "./lib/platform-command.mjs";
 import { claudePluginHooks, workingAgreementSharedTokens } from "./render-target-artifacts.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -315,6 +321,82 @@ function inspectGlobalTargets() {
 const failures = [];
 const warnings = [];
 
+// G13: HIGH findings in shipped catalog/templates fail; user-global findings warn.
+function inspectMcpPinAudit(failures, warnings) {
+  const catalog = readJson("catalog/mcp-servers.json");
+  const shipped = [
+    ...catalog.servers.filter((server) => server.package).map((server) => ({ name: server.name, command: "npx", args: ["-y", server.package] })),
+    ...agentConfigFiles.flatMap((rel) => parseCodexMcpLaunchers(readText(rel)).map((server) => ({ ...server, name: `${rel}:${server.name}` })))
+  ];
+  const shippedAudit = auditMcpPins(shipped);
+  for (const finding of shippedAudit.findings) {
+    const line = `MCP pin ${finding.severity.toUpperCase()}: ${finding.server} uses ${finding.spec} (${finding.reason})`;
+    (finding.severity === "high" ? failures : warnings).push(line);
+  }
+  const result = { shipped: { checked: shippedAudit.checked, findings: shippedAudit.findings }, user: { inspected: false, checked: 0, findings: [] } };
+  if (includeGlobal) {
+    const configPath = path.join(os.homedir(), ".claude.json");
+    try {
+      const userServers = Object.entries(JSON.parse(fs.readFileSync(configPath, "utf8")).mcpServers || {})
+        .map(([name, server]) => ({ name, command: server.command, args: server.args }));
+      const userAudit = auditMcpPins(userServers);
+      result.user = { inspected: true, checked: userAudit.checked, findings: userAudit.findings };
+      for (const finding of userAudit.findings) {
+        warnings.push(`User MCP pin ${finding.severity.toUpperCase()}: ${finding.server} uses ${finding.spec} (${finding.reason})`);
+      }
+    } catch { /* no readable user config: nothing to audit */ }
+  }
+  return result;
+}
+
+function inspectObservabilityReadiness(failures) {
+  const result = inspectObservability({ exists, packageScripts: readJson("package.json").scripts || {} });
+  failures.push(...result.failures);
+  return result;
+}
+
+// G6, R7, R8: installed-state checks. Read-only; only run with --include-global.
+function readNpmValue(args) {
+  try {
+    const result = spawnHarnessCli("npm", args, { encoding: "utf8", timeout: 20000, windowsHide: true });
+    return result.status === 0 ? String(result.stdout).trim() : null;
+  } catch { return null; }
+}
+
+function inspectInstalledHealth(failures, warnings) {
+  if (!includeGlobal) return { inspected: false };
+  const npmVersion = readNpmValue(["--version"]);
+  const npmRoot = readNpmValue(["root", "-g"]);
+  const allowRaw = readNpmValue(["config", "get", "allow-scripts"]);
+  let binarySize = null;
+  if (npmRoot) {
+    const bin = path.join(npmRoot, ...CLAUDE_PACKAGE.split("/"), "bin", process.platform === "win32" ? "claude.exe" : "claude");
+    try { binarySize = fs.statSync(bin).size; } catch { binarySize = null; }
+  }
+  const native = inspectClaudeNative({ binarySize, npmVersion, allowScripts: allowRaw && allowRaw !== "undefined" && allowRaw !== "null" ? allowRaw : "" });
+  failures.push(...native.failures);
+  if (native.binary.status === "missing") warnings.push("Claude Code native binary was not found in the global npm root; skipped (a native-installer copy is not checked).");
+
+  const configDir = path.resolve(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"));
+  let hooks = { inspected: false };
+  try {
+    const settings = JSON.parse(fs.readFileSync(path.join(configDir, "settings.json"), "utf8"));
+    const audit = auditHookWiring(settings, { configDir, home: os.homedir(), exists: (p) => fs.existsSync(p), expectedFingerprint: process.env.AGENTCHEF_HOOK_FINGERPRINT });
+    failures.push(...audit.failures.map((line) => redact(line)));
+    warnings.push(...audit.warnings);
+    hooks = { inspected: true, hookCount: audit.hookCount, missing: audit.missing.length, unchecked: audit.unchecked, fingerprint: audit.fingerprint };
+  } catch { /* no readable settings.json */ }
+
+  const codexConfig = path.join(path.resolve(process.env.CODEX_HOME || path.join(os.homedir(), ".codex")), "config.toml");
+  const installed = fs.existsSync(codexConfig) ? parseMcpBlocks(fs.readFileSync(codexConfig, "utf8")) : new Set();
+  const ladder = {};
+  for (const server of readJson("catalog/mcp-servers.json").servers) {
+    const state = liveStatus({ configured: installed.has(server.name), authenticated: server.auth === "none" && installed.has(server.name) }).state;
+    ladder[state] = (ladder[state] || 0) + 1;
+  }
+  return { inspected: true, claudeNative: native, hooks, mcpLiveStatus: ladder };
+}
+
 for (const required of [
   "catalog/agents.json",
   "catalog/mcp-servers.json",
@@ -379,6 +461,9 @@ try {
     installPlan: inspectInstallPlan(failures),
     claudeTemplates: inspectClaudeTemplates(failures),
     teamMode: inspectTeamMode(failures),
+    mcpPins: inspectMcpPinAudit(failures, warnings),
+    observability: inspectObservabilityReadiness(failures),
+    installedHealth: inspectInstalledHealth(failures, warnings),
     globalTargets: inspectGlobalTargets(),
     warnings,
     failures
@@ -422,6 +507,8 @@ if (jsonOutput) {
   if (report.claudeTemplates) {
     console.log(`Claude target templates: ${report.claudeTemplates.agents} agents, ${report.claudeTemplates.permissionRules.allow} allow / ${report.claudeTemplates.permissionRules.ask} ask rules, plugin manifest ${report.claudeTemplates.pluginManifestVersion || "missing"}`);
   }
+  if (report.mcpPins) console.log(`MCP pins: ${report.mcpPins.shipped.checked} shipped launcher(s) checked, ${report.mcpPins.shipped.findings.length} finding(s)`);
+  if (report.observability) console.log(`Observability: ${report.observability.ready}/${report.observability.total} signal sources ready`);
   console.log(`Global targets: ${report.globalTargets?.inspected ? "inspected without writes" : "skipped"}`);
   for (const warning of warnings) console.log(`Warning: ${warning}`);
   for (const failure of failures) console.error(`Failure: ${failure}`);

@@ -302,6 +302,12 @@ for (const server of catalog.servers || []) {
   if (!server.setupHint || typeof server.setupHint !== "string" || server.setupHint.length < 20) {
     fail(`MCP catalog must explain setupHint for ${server.name}`);
   }
+  const policy = server.defaultPolicy;
+  if (typeof policy?.universal !== "boolean" || typeof policy?.betterThanCli !== "boolean" || typeof policy?.alternative !== "string" || policy.alternative.length < 8) {
+    fail(`MCP catalog must record defaultPolicy (universal, betterThanCli, alternative) for ${server.name}`);
+  } else if (server.defaultEnabled === true && !(policy.universal && policy.betterThanCli)) {
+    fail(`default-on MCP ${server.name} must be universal and better than its CLI or skill alternative (${policy.alternative})`);
+  }
   if (server.auth && server.auth !== "none" && server.defaultEnabled !== false) {
     fail(`Authenticated MCP must be disabled by default in catalog: ${server.name}`);
   }

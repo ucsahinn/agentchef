@@ -94,6 +94,21 @@ test("release readiness Git-state branches are deterministic", async (context) =
     });
   });
 
+  await context.test("a secret that only exists in git history fails the release gate without printing it", () => {
+    withFixture((fixture) => {
+      const awsKey = ["AKIA", "Q7ZK3M9XWP2T5VHN"].join("");
+      fs.writeFileSync(path.join(fixture.root, "leaked.txt"), `key=${awsKey}\n`, "utf8");
+      runGit(fixture, ["add", "leaked.txt"]);
+      runGit(fixture, ["commit", "--quiet", "-m", "leak"]);
+      runGit(fixture, ["rm", "--quiet", "-f", "leaked.txt"]);
+      runGit(fixture, ["commit", "--quiet", "-m", "remove leak"]);
+      const result = runFixture(fixture);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /aws-access-key in leaked\.txt at commit/);
+      assert.equal((result.stdout + result.stderr).includes(awsKey), false);
+    });
+  });
+
   await context.test("tracked local agent state fails closed", () => {
     withFixture((fixture) => {
       for (const relativePath of [

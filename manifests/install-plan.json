@@ -59,7 +59,11 @@
       "collision": "skip-unless-force-backup-before-replace",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "Global guidance can affect every repo. External repos keep precedence through repo-local AGENTS.md files."
+      "conflictPolicy": "Global guidance can affect every repo. External repos keep precedence through repo-local AGENTS.md files.",
+      "installStrategy": "copy",
+      "pathMode": "codex-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "codex-config",
@@ -78,7 +82,11 @@
       "collision": "merge-missing-blocks-unless-force-backup-before-replace",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "Canonical template plus user-owned overlay: existing model, profile, approval, sandbox, project trust, and unrelated MCP values are preserved outside Force. AgentChef-managed agent/MCP safety tables are synchronized explicitly; Force replaces the file only after backup."
+      "conflictPolicy": "Canonical template plus user-owned overlay: existing model, profile, approval, sandbox, project trust, and unrelated MCP values are preserved outside Force. AgentChef-managed agent/MCP safety tables are synchronized explicitly; Force replaces the file only after backup.",
+      "installStrategy": "copy",
+      "pathMode": "codex-home",
+      "ownership": "merged",
+      "conflicts": []
     },
     {
       "id": "codex-profile-launcher",
@@ -94,7 +102,11 @@
       "collision": "skip-unless-force-backup-before-replace",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "The launcher is a managed local helper and is replaced only after backup when force or update synchronization is explicitly selected."
+      "conflictPolicy": "The launcher is a managed local helper and is replaced only after backup when force or update synchronization is explicitly selected.",
+      "installStrategy": "copy",
+      "pathMode": "codex-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "codex-serena-pool",
@@ -110,7 +122,11 @@
       "collision": "skip-unless-force-backup-before-replace",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "The bridge is local-only, starts no Serena/LSP until an allowlisted semantic tool is used, and never stores a token in repository content or config."
+      "conflictPolicy": "The bridge is local-only, starts no Serena/LSP until an allowlisted semantic tool is used, and never stores a token in repository content or config.",
+      "installStrategy": "copy",
+      "pathMode": "codex-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "codex-rules",
@@ -126,7 +142,11 @@
       "collision": "skip-unless-force-backup-before-replace",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "Rules allow narrow verification commands and keep destructive/publish actions approval-gated."
+      "conflictPolicy": "Rules allow narrow verification commands and keep destructive/publish actions approval-gated.",
+      "installStrategy": "copy",
+      "pathMode": "codex-home",
+      "ownership": "merged",
+      "conflicts": []
     },
     {
       "id": "codex-agents",
@@ -142,7 +162,11 @@
       "collision": "skip-unless-force-backup-before-replace",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "Specialists stay narrow; do not import external repo-specific agent fleets into global defaults."
+      "conflictPolicy": "Specialists stay narrow; do not import external repo-specific agent fleets into global defaults.",
+      "installStrategy": "copy",
+      "pathMode": "codex-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "codex-profiles",
@@ -164,7 +188,11 @@
       "collision": "skip-unless-force-backup-before-replace",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "Profiles stay separate files and avoid mixing beta permission profiles with legacy sandbox settings."
+      "conflictPolicy": "Profiles stay separate files and avoid mixing beta permission profiles with legacy sandbox settings.",
+      "installStrategy": "copy",
+      "pathMode": "codex-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "codex-mcp-profiles",
@@ -185,7 +213,11 @@
       "collision": "generate-merged-profile-backup-before-replace",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "Generated profiles are composed with the installed config so profile-specific MCP enablement remains current without discarding preserved user-owned config values."
+      "conflictPolicy": "Generated profiles are composed with the installed config so profile-specific MCP enablement remains current without discarding preserved user-owned config values.",
+      "installStrategy": "generate",
+      "pathMode": "codex-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "codex-plugin",
@@ -201,7 +233,11 @@
       "collision": "sync-managed-files-preserve-extras-backup-before-sync",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "Managed plugin files are refreshed after backup while extra files are preserved by default; destructive pruning requires an explicit repair flag, and Codex hook trust remains a separate exact-source user review."
+      "conflictPolicy": "Managed plugin files are refreshed after backup while extra files are preserved by default; destructive pruning requires an explicit repair flag, and Codex hook trust remains a separate exact-source user review.",
+      "installStrategy": "copy",
+      "pathMode": "codex-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "codex-plugin-marketplace-source",
@@ -217,7 +253,11 @@
       "collision": "sync-managed-files-preserve-extras-backup-before-sync",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "The marketplace source stays inside the marketplace root required by current Codex schema, so independently customized CODEX_HOME and AGENTS_HOME values remain portable."
+      "conflictPolicy": "The marketplace source stays inside the marketplace root required by current Codex schema, so independently customized CODEX_HOME and AGENTS_HOME values remain portable.",
+      "installStrategy": "copy",
+      "pathMode": "agents-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "plugin-marketplace",
@@ -233,7 +273,11 @@
       "collision": "upsert-entry-with-backup",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "Only the AgentChef plugin entry is added or updated after backup; unrelated marketplace plugins are preserved and invalid marketplace JSON fails closed."
+      "conflictPolicy": "Only the AgentChef plugin entry is added or updated after backup; unrelated marketplace plugins are preserved and invalid marketplace JSON fails closed.",
+      "installStrategy": "merge",
+      "pathMode": "agents-home",
+      "ownership": "merged",
+      "conflicts": []
     },
     {
       "id": "git-ignore-global",
@@ -252,7 +296,11 @@
       "collision": "fail-on-foreign-existing-unless-explicit-adoption-backup-before-replace",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "A foreign existing ignore file fails closed unless AdoptGitIgnore is explicitly selected; adoption records exact prior file state in the Git-guard receipt before replacement."
+      "conflictPolicy": "A foreign existing ignore file fails closed unless AdoptGitIgnore is explicitly selected; adoption records exact prior file state in the Git-guard receipt before replacement.",
+      "installStrategy": "copy",
+      "pathMode": "user-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "git-pre-commit-hook",
@@ -271,7 +319,11 @@
       "collision": "fail-on-foreign-existing-unless-explicit-adoption-backup-before-replace",
       "backup": true,
       "risk": "high",
-      "conflictPolicy": "A foreign existing hook fails closed unless AdoptGitHook is explicitly selected; adoption records exact prior hook state in the Git-guard receipt before replacement."
+      "conflictPolicy": "A foreign existing hook fails closed unless AdoptGitHook is explicitly selected; adoption records exact prior hook state in the Git-guard receipt before replacement.",
+      "installStrategy": "copy",
+      "pathMode": "user-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "git-pre-commit-hook-executable",
@@ -287,7 +339,11 @@
       "collision": "set-executable-bit-after-hook-install",
       "backup": false,
       "risk": "high",
-      "conflictPolicy": "The executable bit is changed only for the explicitly installed reviewed hook after the Git-guard opt-in."
+      "conflictPolicy": "The executable bit is changed only for the explicitly installed reviewed hook after the Git-guard opt-in.",
+      "installStrategy": "command",
+      "pathMode": "user-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "git-config-excludesfile",
@@ -306,7 +362,11 @@
       "collision": "fail-on-conflicting-global-setting-unless-explicit-adoption",
       "backup": true,
       "risk": "high",
-      "conflictPolicy": "A conflicting core.excludesfile value fails closed unless AdoptGitExcludesFile is explicitly selected; the receipt records whether the key existed and its exact prior value before mutation."
+      "conflictPolicy": "A conflicting core.excludesfile value fails closed unless AdoptGitExcludesFile is explicitly selected; the receipt records whether the key existed and its exact prior value before mutation.",
+      "installStrategy": "command",
+      "pathMode": "none",
+      "ownership": "merged",
+      "conflicts": []
     },
     {
       "id": "git-config-hooks-path",
@@ -325,7 +385,11 @@
       "collision": "fail-on-conflicting-global-setting-unless-explicit-adoption",
       "backup": true,
       "risk": "high",
-      "conflictPolicy": "A conflicting core.hooksPath value fails closed unless AdoptGitHooksPath is explicitly selected; the receipt records whether the key existed and its exact prior value before mutation."
+      "conflictPolicy": "A conflicting core.hooksPath value fails closed unless AdoptGitHooksPath is explicitly selected; the receipt records whether the key existed and its exact prior value before mutation.",
+      "installStrategy": "command",
+      "pathMode": "none",
+      "ownership": "merged",
+      "conflicts": []
     },
     {
       "id": "curated-skills",
@@ -342,7 +406,11 @@
       "collision": "preserve-foreign-update-owned-mandatory-backup-explicit-adoption-required",
       "backup": true,
       "risk": "high",
-      "conflictPolicy": "Only locked package/skill pairs are allowed. Unmarked, foreign, or locally drifted same-name targets are preserved and skipped by default. A valid AgentChef provenance marker permits a mandatory-backup managed upgrade; replacing any other exact target requires a separately reviewed per-skill --adopt-existing invocation."
+      "conflictPolicy": "Only locked package/skill pairs are allowed. Unmarked, foreign, or locally drifted same-name targets are preserved and skipped by default. A valid AgentChef provenance marker permits a mandatory-backup managed upgrade; replacing any other exact target requires a separately reviewed per-skill --adopt-existing invocation.",
+      "installStrategy": "command",
+      "pathMode": "none",
+      "ownership": "external",
+      "conflicts": []
     },
     {
       "id": "installed-plugin-cache-refresh",
@@ -359,7 +427,11 @@
       "collision": "inspect-installed-plugin-refresh-only-when-stale",
       "backup": false,
       "risk": "medium",
-      "conflictPolicy": "The cache helper only refreshes the managed plugin when Codex reports it installed and stale; missing Codex or an uninstalled plugin produces no cache write."
+      "conflictPolicy": "The cache helper only refreshes the managed plugin when Codex reports it installed and stale; missing Codex or an uninstalled plugin produces no cache write.",
+      "installStrategy": "command",
+      "pathMode": "codex-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "claude-working-agreement",
@@ -375,7 +447,11 @@
       "collision": "backup-before-replace",
       "backup": true,
       "risk": "medium",
-      "conflictPolicy": "User-level rules load in every Claude Code session before project rules. The user's own CLAUDE.md is never edited; removing this one file removes the agreement."
+      "conflictPolicy": "User-level rules load in every Claude Code session before project rules. The user's own CLAUDE.md is never edited; removing this one file removes the agreement.",
+      "installStrategy": "copy",
+      "pathMode": "claude-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "claude-serena-pool",
@@ -391,7 +467,11 @@
       "collision": "backup-before-replace",
       "backup": true,
       "risk": "low",
-      "conflictPolicy": "The bridge keeps its state under CODEX_HOME/serena-pool so Codex and Claude Code share one lazy Serena backend."
+      "conflictPolicy": "The bridge keeps its state under CODEX_HOME/serena-pool so Codex and Claude Code share one lazy Serena backend.",
+      "installStrategy": "copy",
+      "pathMode": "claude-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "claude-settings-merge",
@@ -407,7 +487,11 @@
       "collision": "additive-merge-with-receipt",
       "backup": true,
       "risk": "high",
-      "conflictPolicy": "Existing keys, rules, hooks, and ordering are preserved. A rule already present in a stricter list is never re-added below it. Only entries listed in the receipt are removed on --remove."
+      "conflictPolicy": "Existing keys, rules, hooks, and ordering are preserved. A rule already present in a stricter list is never re-added below it. Only entries listed in the receipt are removed on --remove.",
+      "installStrategy": "merge",
+      "pathMode": "claude-home",
+      "ownership": "merged",
+      "conflicts": []
     },
     {
       "id": "claude-mcp-merge",
@@ -423,7 +507,11 @@
       "collision": "additive-merge-with-receipt",
       "backup": true,
       "risk": "high",
-      "conflictPolicy": "A server that already exists under the same name is left exactly as the user has it. No other .claude.json key is read or written; only the entries listed in the receipt are removed on --remove."
+      "conflictPolicy": "A server that already exists under the same name is left exactly as the user has it. No other .claude.json key is read or written; only the entries listed in the receipt are removed on --remove.",
+      "installStrategy": "merge",
+      "pathMode": "claude-json",
+      "ownership": "merged",
+      "conflicts": []
     },
     {
       "id": "claude-plugin-marketplace",
@@ -439,7 +527,11 @@
       "collision": "backup-before-replace",
       "backup": true,
       "risk": "low",
-      "conflictPolicy": "The manifest is generated in full from the repository; it lists only the AgentChef plugin and reuses the Codex marketplace source tree."
+      "conflictPolicy": "The manifest is generated in full from the repository; it lists only the AgentChef plugin and reuses the Codex marketplace source tree.",
+      "installStrategy": "generate",
+      "pathMode": "agents-home",
+      "ownership": "agentchef",
+      "conflicts": []
     },
     {
       "id": "claude-plugin-register",
@@ -454,7 +546,12 @@
       "collision": "cli-owned-state",
       "backup": false,
       "risk": "medium",
-      "conflictPolicy": "Claude Code's plugin cache is owned by the claude CLI; AgentChef never writes ~/.claude/plugins/*.json by hand. Without the CLI the commands are printed for later."
+      "conflictPolicy": "Claude Code's plugin cache is owned by the claude CLI; AgentChef never writes ~/.claude/plugins/*.json by hand. Without the CLI the commands are printed for later.",
+      "installStrategy": "register",
+      "pathMode": "none",
+      "ownership": "merged",
+      "conflicts": []
     }
-  ]
+  ],
+  "moduleCompat": {}
 }

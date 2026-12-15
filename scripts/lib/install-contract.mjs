@@ -149,6 +149,10 @@ function commonAction(operation, options, profileName) {
   const noBackupIncompatible = ["git-config", "refresh-plugin-cache", "chmod"].includes(operation.kind);
   return {
     componentId: operation.id,
+    installStrategy: operation.installStrategy,
+    ownership: operation.ownership,
+    conflicts: operation.conflicts || [],
+    pathMode: operation.pathMode,
     target: operation.target || "codex",
     summary: operation.summary,
     risk: operation.risk,

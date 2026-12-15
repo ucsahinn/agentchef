@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs";
+import { normalizePackOutput } from "./lib/npm-pack.mjs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { scaledTimeout } from "./lib/test-timeouts.mjs";
@@ -168,7 +169,7 @@ if (result.error) {
 } else {
   let packs = [];
   try {
-    packs = JSON.parse(result.stdout);
+    packs = normalizePackOutput(JSON.parse(result.stdout));
   } catch (error) {
     fail(`npm pack dry-run did not return JSON: ${error.message}`);
   }

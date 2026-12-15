@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findProblemRules, significantRulesLines } from "./lib/approval-rules.mjs";
 import { resolveInstallContract } from "./lib/install-contract.mjs";
+import { checkRecordedModules, readModuleRecord, writeModuleRecord } from "./lib/install-modules.mjs";
 import { assertManagedTargetPath, isPathInside } from "./lib/managed-path-safety.mjs";
 import {
   inspectDirectSkillTarget,
@@ -1087,8 +1088,28 @@ function assertNoBackupCreationOnly(targets, pluginRefreshInspection) {
   }
 }
 
+let appliedModuleIds = null;
+
 try {
   const repairContract = resolveRepairContract();
+  // R20: a module the last repair recorded that the manifest no longer knows is
+  // refused before anything is planned or written, unless a compat mapping
+  // (manifest moduleCompat) says where it went.
+  {
+    const manifest = readJson("manifests/install-plan.json");
+    const recorded = readModuleRecord(options.codexHome);
+    if (recorded) {
+      const { unknown } = checkRecordedModules({
+        recorded,
+        manifestIds: new Set((manifest.operations || []).map((operation) => operation.id)),
+        compat: manifest.moduleCompat || {}
+      });
+      if (unknown.length > 0) {
+        throw new Error(`Install module record lists ${unknown.join(", ")}, missing from the manifest and without a compat mapping; refusing to repair. Reinstall with the matching AgentChef version or add a moduleCompat entry.`);
+      }
+    }
+  }
+  appliedModuleIds = [...new Set(repairContract.operations.map((action) => action.componentId))];
   const noBackupPluginRefresh = options.apply && options.noBackup
     ? refreshInstalledPlugin({
         apply: false,
@@ -1147,6 +1168,16 @@ try {
   if (operationJournal && failures.length > 0) operationJournal.finish("failed");
   if (operationJournal && failures.length === 0) operationJournal.finish("complete");
   if (operationLock) operationLock.release();
+}
+
+// State is written only after every step succeeded; a failed or previewed
+// repair leaves the previous record untouched.
+if (options.apply && failures.length === 0 && appliedModuleIds) {
+  try {
+    writeModuleRecord(options.codexHome, appliedModuleIds);
+  } catch (error) {
+    failures.push(`Install module record could not be written: ${error.message}`);
+  }
 }
 
 const plannedCount = actions.filter((action) => action.status === "planned").length;

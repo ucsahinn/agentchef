@@ -2,9 +2,15 @@
   "version": "0.1.0",
   "dateChecked": "2026-09-19",
   "sourcePolicy": "Documentation, reasoning, browser evidence, semantic code navigation, and reviewed local codebase graph read tools can run with approved read-heavy defaults. Authenticated account, database, production, broad filesystem, destructive, mutating, and secret-bearing tools stay disabled or prompt-gated. Each server records sourceUrl, risk, auth, approval, and why it is enabled or disabled.",
+  "defaultPolicy": {
+    "rule": "A server may be enabled by default only if it is universal (works for any user and repository with no account, project setup, or local state) and better than its CLI or skill alternative. Everything else is opt-in.",
+    "fields": ["universal", "betterThanCli", "alternative"],
+    "disableList": "To turn a default-on server off after install, set enabled = false under its [mcp_servers.<name>] table in the Codex config.toml; the Claude Code plugin cannot turn off a single server (see docs/install.md, MCP disable list)."
+  },
   "servers": [
     {
       "name": "openaiDeveloperDocs",
+      "defaultPolicy": { "universal": true, "betterThanCli": true, "alternative": "web fetch of developers.openai.com pages" },
       "category": "documentation",
       "transport": "streamable_http",
       "defaultEnabled": true,
@@ -20,6 +26,7 @@
     },
     {
       "name": "context7",
+      "defaultPolicy": { "universal": true, "betterThanCli": true, "alternative": "web fetch of official library documentation" },
       "category": "documentation",
       "transport": "stdio",
       "defaultEnabled": false,
@@ -36,6 +43,7 @@
     },
     {
       "name": "sequential-thinking",
+      "defaultPolicy": { "universal": true, "betterThanCli": false, "alternative": "native extended reasoning in the model" },
       "category": "reasoning",
       "transport": "stdio",
       "defaultEnabled": false,
@@ -51,6 +59,7 @@
     },
     {
       "name": "playwright",
+      "defaultPolicy": { "universal": false, "betterThanCli": true, "alternative": "playwright CLI or the webapp-testing skill" },
       "category": "browser",
       "transport": "stdio",
       "defaultEnabled": false,
@@ -71,6 +80,7 @@
     },
     {
       "name": "chrome-devtools",
+      "defaultPolicy": { "universal": false, "betterThanCli": true, "alternative": "chrome-devtools CLI or the webapp-testing skill" },
       "category": "browser",
       "transport": "stdio",
       "defaultEnabled": false,
@@ -89,6 +99,7 @@
     },
     {
       "name": "serena",
+      "defaultPolicy": { "universal": true, "betterThanCli": true, "alternative": "rg search plus whole-file reads" },
       "category": "code-intelligence",
       "transport": "stdio",
       "defaultEnabled": true,
@@ -108,6 +119,7 @@
     },
     {
       "name": "codebase-memory",
+      "defaultPolicy": { "universal": false, "betterThanCli": true, "alternative": "rg search and the repo-map script" },
       "category": "code-intelligence",
       "transport": "stdio",
       "defaultEnabled": false,
@@ -126,6 +138,7 @@
     },
     {
       "name": "github",
+      "defaultPolicy": { "universal": false, "betterThanCli": false, "alternative": "the gh CLI" },
       "category": "external-account",
       "transport": "streamable_http",
       "defaultEnabled": false,
@@ -141,6 +154,7 @@
     },
     {
       "name": "figma",
+      "defaultPolicy": { "universal": false, "betterThanCli": true, "alternative": "manual Figma export and inspect" },
       "category": "external-account",
       "transport": "streamable_http",
       "defaultEnabled": false,
@@ -156,6 +170,7 @@
     },
     {
       "name": "linear",
+      "defaultPolicy": { "universal": false, "betterThanCli": false, "alternative": "the Linear web app or its API through curl" },
       "category": "external-account",
       "transport": "streamable_http",
       "defaultEnabled": false,
@@ -171,6 +186,7 @@
     },
     {
       "name": "notion",
+      "defaultPolicy": { "universal": false, "betterThanCli": false, "alternative": "the Notion web app or its export" },
       "category": "external-account",
       "transport": "streamable_http",
       "defaultEnabled": false,
@@ -186,6 +202,7 @@
     },
     {
       "name": "sentry",
+      "defaultPolicy": { "universal": false, "betterThanCli": false, "alternative": "sentry-cli" },
       "category": "external-account",
       "transport": "streamable_http",
       "defaultEnabled": false,
@@ -201,6 +218,7 @@
     },
     {
       "name": "vercel",
+      "defaultPolicy": { "universal": false, "betterThanCli": false, "alternative": "the vercel CLI" },
       "category": "external-account",
       "transport": "streamable_http",
       "defaultEnabled": false,
@@ -216,6 +234,7 @@
     },
     {
       "name": "supabase",
+      "defaultPolicy": { "universal": false, "betterThanCli": false, "alternative": "the supabase CLI" },
       "category": "database",
       "transport": "remote",
       "defaultEnabled": false,

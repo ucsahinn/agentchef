@@ -50,3 +50,13 @@ export function assertNoSecretLikeContent(value) {
   const category = secretLikeCategory(value);
   if (category) throw new Error(`Content contains a ${category} and was rejected.`);
 }
+
+// Same decision as secretLikeCategory plus the matched text, for callers that
+// must show at most a masked prefix (the leak gate). Never print `match` whole.
+export function secretLikeMatch(value, { filePath } = {}) {
+  const category = secretLikeCategory(value, { filePath });
+  if (!category) return null;
+  const pattern = SECRET_PATTERNS.find(([name]) => name === category)[1];
+  const match = pattern.exec(typeof value === "string" ? value : "");
+  return { category, match: match ? match[0] : "" };
+}

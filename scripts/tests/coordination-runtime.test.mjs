@@ -250,7 +250,7 @@ test("a stale lock left by a crashed process is taken over; a live one is waited
   fs.writeFileSync(state, JSON.stringify(createState()));
   const lockPath = `${path.resolve(state)}.coordination.lock`;
   fs.mkdirSync(lockPath);
-  fs.writeFileSync(path.join(lockPath, "owner.json"), JSON.stringify({ token: "old", pid: 1, at: new Date(Date.now() - 120_000).toISOString() }));
+  fs.writeFileSync(path.join(lockPath, "owner.json"), JSON.stringify({ token: "old", pid: spawnSync(process.execPath, ["-e", "0"]).pid, at: new Date(Date.now() - 120_000).toISOString() }));
   ok(run(["create", "--state", state, "--id", "T-10", "--title", "After crash", "--owner-coordinator", "qa_coordinator"]));
   assert.equal(fs.existsSync(lockPath), false);
   const held = acquireCoordinationStateLock(state);

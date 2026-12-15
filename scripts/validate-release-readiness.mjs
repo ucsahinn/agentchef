@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { scanGitHistory } from "./lib/leak-gate.mjs";
 
 const root = path.resolve(process.cwd());
 const failures = [];
@@ -241,6 +242,16 @@ if (tracked.status !== 0) {
       fail(`Tracked release file must not contain local agent state: ${file}`);
     }
   }
+}
+
+// G7: a secret removed in a later commit is still published with the history.
+const history = scanGitHistory(root);
+if (history.ok) {
+  for (const finding of history.findings) {
+    fail(`${finding.category} in ${finding.file || "(unknown file)"} at commit ${finding.commit} (${finding.sample}); rotate it, then clean the history`);
+  }
+} else {
+  warn(`Git history leak scan skipped: ${history.reason}`);
 }
 
 const currentTag = run("git", ["tag", "--list", expectedTag]);
