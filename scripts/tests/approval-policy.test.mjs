@@ -4,12 +4,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { resolveCodexCommand } from "../lib/codex-exec.mjs";
 
 const root = path.resolve(process.cwd());
 const rulesPath = path.join(root, "templates", "codex", "rules", "default.rules");
 
+// The shared resolver skips an unrelated npm "codex" shim that `npm run` puts on PATH.
 function codexCommand() {
-  return process.platform === "win32" ? "codex.cmd" : "codex";
+  const resolved = resolveCodexCommand();
+  return process.platform === "win32" && resolved === "codex" ? "codex.cmd" : resolved;
 }
 
 function runCodex(args) {
@@ -111,7 +114,8 @@ test("approval validator executes the full decision matrix", (t) => {
   if (process.platform !== "win32") fs.chmodSync(fakeCodexPath, 0o755);
   t.after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
 
-  const env = { ...process.env, AGENTCHEF_EXEC_LOG: logPath };
+  // The resolver only trusts shims that point into @openai/codex, so the fake is named explicitly.
+  const env = { ...process.env, AGENTCHEF_EXEC_LOG: logPath, AGENTCHEF_TEAM_CODEX_COMMAND: fakeCodexPath };
   const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") || "PATH";
   env[pathKey] = `${tempDir}${path.delimiter}${env[pathKey] || ""}`;
 
