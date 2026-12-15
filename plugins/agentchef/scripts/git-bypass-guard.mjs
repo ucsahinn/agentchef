@@ -43,19 +43,53 @@ function normalize(text) {
     .replace(/(?<=\w)\\+(?=\w)/g, "");                // core.hooks\Path
 }
 
-// A commit message may mention the flags; drop -m/--message values before matching.
+// A commit message may mention the flags; drop -m/--message values before
+// matching. A quoted-delimiter heredoc body is literal text, so it is dropped
+// too. A value that still runs a command substitution is kept and checked.
 function withoutMessages(text) {
-  return text.replace(/(?:^|\s)(?:-m|--message)(?:=|\s+)(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|]+)/g, " ");
+  return text
+    .replace(/<<-?\s*(['"])(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, " ")
+    .replace(/(?:^|\s)(?:-m|--message)(?:=|\s+)(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|]+)/g, (match) => (/\$\(|`/.test(match) ? match.replace(/^\s*(?:-m|--message)(?:=|\s+)/, " ") : " "));
+}
+
+// "git", then global options (-C dir, -c key=value, --flags), then the verb.
+function gitVerb(segment, verb) {
+  return segment.match(new RegExp(String.raw`\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+\S+|--[\w-]+(?:=\S+)?|-[a-zA-Z]+))*\s+` + verb + String.raw`\b(.*)$`, "i"));
+}
+
+function segments(text) {
+  return text.split(/[;&|\n()]+/);
 }
 
 function commitShortNoVerify(text) {
-  for (const segment of text.split(/[;&|\n]+/)) {
-    const match = segment.match(/\bgit(?:\.exe)?\b(.*?)\bcommit\b(.*)$/i);
+  for (const segment of segments(text)) {
+    const match = gitVerb(segment, "commit");
     if (!match) continue;
-    if (match[2].split(/\s+/).some((token) => /^-(?!-)[a-z]*n[a-z]*$/i.test(token))) return true;
+    if (match[1].split(/\s+/).some((token) => /^-(?!-)[a-z]*n[a-z]*$/i.test(token))) return true;
   }
   return false;
 }
+
+// core.hooksPath changes: a one-shot -c or --config-env, a config-variable
+// environment pair, or a git config call that writes (a value or an unset).
+function hooksPathChange(text) {
+  if (/(?:^|\s)(?:-c\s*["']?|--config-env[=\s]["']?)core\.hookspath/i.test(text)) return true;
+  if (/GIT_CONFIG_(?:KEY_\d+|PARAMETERS)\b[^\n;]*core\.hookspath/i.test(text)) return true;
+  for (const segment of segments(text)) {
+    const match = gitVerb(segment, "config");
+    if (!match || !/core\.hookspath/i.test(match[1])) continue;
+    if (CONFIG_WRITE.test(match[1])) return true;
+    if (READ_ONLY_CONFIG.test(match[1])) continue;
+    const afterKey = match[1].split(/core\.hookspath/i)[1] || "";
+    if (/\S/.test(afterKey.replace(/^["']/, ""))) return true;
+  }
+  return false;
+}
+
+// An assignment that turns off global config or a hook manager (HUSKY=0,
+// $env:HUSKY=0, export, set, SetEnvironmentVariable). A path such as .husky/x
+// is not an assignment.
+const OVERRIDE_ASSIGNMENT = /(?:(?:^|[\s;&|(])(?:\$env:)?(?:GIT_CONFIG_(?:GLOBAL|SYSTEM|NOSYSTEM)|HUSKY)\s*=)|SetEnvironmentVariable\(\s*["'](?:GIT_CONFIG_(?:GLOBAL|SYSTEM|NOSYSTEM)|HUSKY)["']/i;
 
 export function decide(input, env = process.env) {
   if (!hookEnabled("git-bypass-guard", env)) return null;
@@ -74,13 +108,10 @@ export function decide(input, env = process.env) {
   // Git accepts any unambiguous prefix of a long option, so --no-ve and
   // --no-verif skip hooks too; a flag built from a variable is treated alike.
   if (HOOK_VERBS.test(checked) && /--no-ve(?:r(?:i(?:f(?:y)?)?)?)?(?![\w-])|--no-[$%{(]/i.test(checked)) return block("--no-verify");
-  if (HOOK_VERBS.test(checked) && /\b(?:GIT_CONFIG_(?:GLOBAL|SYSTEM|NOSYSTEM)|HUSKY)\b/i.test(checked)) return block("a Git config or hook-manager override around a hook-running command");
+  if (HOOK_VERBS.test(checked) && OVERRIDE_ASSIGNMENT.test(checked)) return block("a Git config or hook-manager override around a hook-running command");
   if (/\b(?:rm|rmdir|del|erase|mv|move|ren|rename|Remove-Item|Move-Item|Rename-Item|ri|mi|rni)\b[^;&|\n]*(?:\.git[\\/]+hooks|\.githooks)\b/i.test(checked)) return block("removing or moving the Git hooks directory");
   if (commitShortNoVerify(checked)) return block("git commit -n (no-verify)");
-  if (/core\.hookspath/i.test(checked)) {
-    const readOnly = /\bconfig\b/i.test(checked) && READ_ONLY_CONFIG.test(checked) && !CONFIG_WRITE.test(checked) && !/(?:^|\s)-c\s/i.test(checked);
-    if (!readOnly) return block("a core.hooksPath change");
-  }
+  if (hooksPathChange(checked)) return block("a core.hooksPath change");
   return null;
 }
 

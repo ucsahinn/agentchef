@@ -23,4 +23,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exit(1);
 }
-console.log(`Leak gate: PASS${skipHistory ? " (history scan skipped)" : " (git history clean)"}`);
+console.log(`Leak gate: PASS${skipHistory ? " (history scan skipped)" : " (no key-shaped secrets in non-merge git history; labeled and bearer patterns are left to gitleaks)"}`);

@@ -22,8 +22,9 @@ without the user naming the target and approving.
 4. Backfill in batches with a stop switch; avoid one giant UPDATE.
 5. Indexes on live tables use `CREATE INDEX CONCURRENTLY`, outside a
    transaction block. Check for INVALID leftovers after a failed build.
-6. New NOT NULL or FK constraints on big tables: add as not-valid or
-   nullable first, validate separately.
+6. New FK constraints on big tables: add NOT VALID, then VALIDATE separately.
+   For NOT NULL (Postgres), add a CHECK (col IS NOT NULL) NOT VALID, validate
+   it, then SET NOT NULL, which then skips the full scan.
 7. Test the migration on a copy with realistic row counts and time it.
 
 ## Prisma

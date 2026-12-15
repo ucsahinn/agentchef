@@ -5,7 +5,7 @@
 //
 // Signal (documented in docs/agents.md): the session transcript holds
 //   1. an edit tool call (Edit, Write, MultiEdit, NotebookEdit) on the main thread,
-//   2. a real user prompt that the routing index matches with high confidence to
+//   2. the latest real user prompt (compaction summaries excluded) that the routing index matches with high confidence to
 //      a profile whose autoVerify is true, and
 //   3. no Agent/Task call to that profile's verifier role after the last edit
 //      made in that prompt's own turn (a prompt whose turn changed no files
@@ -75,7 +75,7 @@ export function decide(lines, profiles) {
     let record;
     try { record = JSON.parse(line); } catch { return; }
     if (!record || record.isSidechain) return;
-    if (record.type === "user" && !record.isMeta) {
+    if (record.type === "user" && !record.isMeta && !record.isCompactSummary) {
       const text = promptText(record.message);
       if (isRealPrompt(text)) prompts.push({ text, lastEdit: -1 });
     } else if (record.type === "assistant" && Array.isArray(record.message?.content)) {
@@ -96,7 +96,9 @@ export function decide(lines, profiles) {
   });
   if (lastEdit < 0 || !prompts.length) return null;
   const required = new Map();
-  for (const prompt of prompts) {
+  // Only the latest prompt is gated: an earlier turn the gate already stopped
+  // must not force a continuation at the end of every later turn.
+  for (const prompt of prompts.slice(-1)) {
     if (prompt.lastEdit < 0) continue;
     const top = recommendProfiles(profiles, prompt.text, 1)[0];
     if (!(top && top.confidence === "high" && top.profile.autoVerify === true && top.profile.verifier)) continue;

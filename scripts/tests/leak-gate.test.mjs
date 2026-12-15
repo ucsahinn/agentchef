@@ -114,3 +114,15 @@ test("synthetic fixture values and code-shaped labels are not reported", () => {
   ].join("\n");
   assert.deepEqual(scanDiffForSecrets(diff), []);
 });
+
+test("an added line that itself starts with '++ ' is scanned, not taken as a file header", () => {
+  const diff = [
+    "COMMIT:0123456789abcdef0123456789abcdef01234567",
+    "diff --git a/notes.md b/notes.md",
+    "+++ b/notes.md",
+    "@@ -0,0 +1 @@",
+    `+++ key ${awsKey}`
+  ].join("\n");
+  const findings = scanDiffForSecrets(diff);
+  assert.deepEqual(findings.map((f) => [f.category, f.file]), [["aws-access-key", "notes.md"]]);
+});

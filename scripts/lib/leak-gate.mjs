@@ -27,9 +27,14 @@ export function scanDiffForSecrets(diffText) {
   const findings = [];
   let commit = "";
   let file = "";
+  // "+++ " names a file only in a file header (between "diff --git" and the
+  // first "@@"); inside a hunk it is an added line that starts with "++ ".
+  let inHeader = false;
   for (const line of String(diffText).split(/\r?\n/)) {
-    if (line.startsWith("COMMIT:")) { commit = line.slice(7, 19); file = ""; continue; }
-    if (line.startsWith("+++ ")) { file = line.slice(4).replace(/^b\//, ""); continue; }
+    if (line.startsWith("COMMIT:")) { commit = line.slice(7, 19); file = ""; inHeader = false; continue; }
+    if (line.startsWith("diff --git ")) { inHeader = true; continue; }
+    if (line.startsWith("@@")) { inHeader = false; continue; }
+    if (inHeader) { if (line.startsWith("+++ ")) file = line.slice(4).replace(/^b\//, ""); continue; }
     if (!line.startsWith("+")) continue;
     const hit = secretLikeMatch(line.slice(1), { filePath: file });
     if (hit && !NOISY_CATEGORIES.has(hit.category) && !looksSynthetic(hit.match)) findings.push({ commit, file, category: hit.category, sample: maskSecret(hit.match) });

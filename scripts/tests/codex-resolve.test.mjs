@@ -22,3 +22,8 @@ test("an npm shim for an unrelated 'codex' package is skipped in favor of @opena
 test("an explicit override still wins", () => {
   assert.equal(resolveCodexCommand({ AGENTCHEF_TEAM_CODEX_COMMAND: "X:\\codex.exe", PATH: "C:\\npm" }, "win32", fileSystem), "X:\\codex.exe");
 });
+
+test("when only the unrelated shim is on PATH it is not returned by the fallback", () => {
+  const env = { PATH: "C:\\home\\node_modules\\.bin" };
+  assert.equal(resolveCodexCommand(env, "win32", fileSystem), "codex");
+});

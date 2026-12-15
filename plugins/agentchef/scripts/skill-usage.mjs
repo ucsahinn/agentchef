@@ -28,17 +28,36 @@ export function usageFile(env = process.env) {
   return path.join(base, "agentchef-usage", "skills.jsonl");
 }
 
+// Same checks as routing-hint's state directory: a real directory, not a
+// link, and on POSIX owned by this user with no group or other access.
+function safeDirectory(directory) {
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const stat = fs.lstatSync(directory);
+  if (!stat.isDirectory() || stat.isSymbolicLink()) return false;
+  if (process.platform !== "win32") {
+    if (typeof process.getuid === "function" && stat.uid !== process.getuid()) return false;
+    if ((stat.mode & 0o077) !== 0) return false;
+  }
+  return true;
+}
+
 function main() {
   if (String(process.env.AGENTCHEF_SKILL_USAGE || "").toLowerCase() === "off" || !hookEnabled("skill-usage")) return;
   try {
     const record = usageRecord(JSON.parse(fs.readFileSync(0, "utf8")));
     if (!record) return;
     const file = usageFile();
-    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    let lines = [];
-    try { lines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean); } catch { lines = []; }
-    lines.push(JSON.stringify(record));
-    fs.writeFileSync(file, `${lines.slice(-MAX_LINES).join("\n")}\n`, { mode: 0o600 });
+    if (!safeDirectory(path.dirname(file))) return;
+    try { if (fs.lstatSync(file).isSymbolicLink()) return; } catch { /* new file */ }
+    fs.appendFileSync(file, `${JSON.stringify(record)}\n`, { mode: 0o600 });
+    // Trim rarely, through a temp file and rename, so a concurrent append is
+    // never truncated mid-write.
+    if (fs.statSync(file).size > MAX_LINES * 160) {
+      const lines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean).slice(-MAX_LINES);
+      const temp = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(temp, `${lines.join("\n")}\n`, { mode: 0o600 });
+      fs.renameSync(temp, file);
+    }
   } catch {
     // Fail open: usage data is advisory.
   }

@@ -23,7 +23,7 @@ export function advanceSkill(previous, action, { source, approval, version, view
   } else if (action === 'publish') {
     if (previous.state !== 'approved') throw new Error('Publish readiness requires a linted, approved skill.');
     if (views?.codex !== digest || views?.claude !== digest) throw new Error('Engine views need reconciliation before publish readiness.');
-    if (evalRecord?.digest !== digest || evalRecord.passed !== true || !(Number.isInteger(evalRecord.trials) && evalRecord.trials >= 1) || !Number.isFinite(Date.parse(evalRecord.at))) throw new Error('Publish readiness requires a passed eval record for this source digest (--eval).');
+    if (evalRecord?.digest !== digest || evalRecord.passed !== true || !(Number.isInteger(evalRecord.trials) && evalRecord.trials >= 1) || !Number.isFinite(Date.parse(evalRecord.at)) || Date.parse(evalRecord.at) > Date.now()) throw new Error('Publish readiness requires a passed eval record for this source digest (--eval).');
     if (!/^\d+\.\d+\.\d+$/.test(version || '') || next.versions.some(entry => entry.version === version)) throw new Error('A unique semantic version is required.');
     next.state = 'publish-ready'; next.versions.push({ version, digest, at, approval: next.approval, views, eval: { trials: evalRecord.trials, at: evalRecord.at } });
   } else throw new Error('Unknown skill lifecycle action.');

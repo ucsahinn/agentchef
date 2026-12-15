@@ -91,10 +91,18 @@ test("a frontend prompt whose own turn changed no files does not demand a verifi
   assert.equal(result.status, 0, result.stderr);
 });
 
-test("edits in the matching prompt's own turn still require its verifier, even after later prompts", () => {
+test("only the latest prompt is gated: an earlier unverified turn does not force every later turn to continue", () => {
   const result = run([frontendPrompt, edit(), user("thanks, now summarize what changed so far"), tool("Read", { file_path: "x" })]);
-  assert.equal(result.status, 2);
-  assert.match(result.stderr, /agentchef:frontend-verifier/);
+  assert.equal(result.status, 0, result.stderr);
+  const same = run([frontendPrompt, edit()]);
+  assert.equal(same.status, 2);
+  assert.match(same.stderr, /agentchef:frontend-verifier/);
+});
+
+test("a compaction summary record is not a prompt", () => {
+  const summary = { ...user("Summary: build the settings page UI with a responsive layout and browser check"), isCompactSummary: true };
+  const result = run([summary, edit()]);
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test("M23: evasive phrases in the final answer produce a warning only (exit 0)", async () => {

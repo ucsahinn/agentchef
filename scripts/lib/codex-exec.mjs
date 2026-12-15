@@ -16,13 +16,16 @@ function safeFailureMessage(value) {
 export function resolveCodexCommand(env = process.env, platform = process.platform, fileSystem = fs) {
   if (env.AGENTCHEF_TEAM_CODEX_COMMAND) return env.AGENTCHEF_TEAM_CODEX_COMMAND;
   if (platform !== "win32") return "codex";
+  const rejected = new Set();
   for (const candidate of codexBinariesOnPath(env, platform, fileSystem)) {
     if (!candidate.toLowerCase().endsWith(".cmd")) return candidate;
     let text = "";
     try { text = String(fileSystem.readFileSync(candidate, "utf8")); } catch { continue; }
     if (/@openai[\\/]codex/i.test(text) || /^\s*call\s+"%~dp0/im.test(text)) return candidate;
+    rejected.add(candidate.toLowerCase());
   }
-  return resolveWindowsCli("codex", env) || "codex";
+  const fallback = resolveWindowsCli("codex", env, fileSystem);
+  return fallback && !rejected.has(fallback.toLowerCase()) ? fallback : "codex";
 }
 
 // Every codex.exe / codex.cmd on PATH, in shell order. A stale copy later on PATH still runs when a

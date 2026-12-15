@@ -33,7 +33,12 @@ const BLOCKED = [
   ["global config override", "GIT_CONFIG_GLOBAL=/tmp/empty git commit -m wip"],
   ["husky off", "HUSKY=0 git commit -m wip"],
   ["delete hooks dir", "rm -rf .git/hooks"],
-  ["move global hooks", "Move-Item ~/.githooks ~/.githooks.off"]
+  ["move global hooks", "Move-Item ~/.githooks ~/.githooks.off"],
+  ["hooksPath write inside a message substitution", 'git commit -m "$(git config core.hooksPath /x)"'],
+  ["hooks dir removal inside a message substitution", 'git commit -m "$(rm -rf .git/hooks)"'],
+  ["husky off in a separate PowerShell statement", '$env:HUSKY=0; git commit -m wip'],
+  ["husky off via SetEnvironmentVariable", "[Environment]::SetEnvironmentVariable('HUSKY','0'); git push"],
+  ["hooksPath write after global options", "git -C repo config core.hooksPath /tmp/none"]
 ];
 
 const ALLOWED = [
@@ -49,7 +54,13 @@ const ALLOWED = [
   ["amend", "git commit --amend --no-edit"],
   ["-n after a message in a later command", "git commit -m x; ls -n"],
   ["list hooks dir", "ls .git/hooks"],
-  ["verbose commit", "git commit -v -m wip"]
+  ["verbose commit", "git commit -v -m wip"],
+  ["search for the key with rg", "rg core.hooksPath docs/"],
+  ["search for the key with grep", "grep -rn core.hooksPath scripts"],
+  ["read the key without --get", "git config core.hooksPath"],
+  ["husky path staged before a commit", "git add .husky/pre-commit && git commit -m y"],
+  ["log grep for the word commit with a count", "git log --grep=commit -n 5"],
+  ["heredoc message naming the flags", "git commit -m \"$(cat <<'EOF'\nfix: ban \"--no-verify\" and core.hooksPath\nEOF\n)\""]
 ];
 
 for (const [name, command] of BLOCKED) {

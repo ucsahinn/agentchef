@@ -27,7 +27,7 @@ A bounded, low-impact audit procedure. Invoke as `$web-perimeter-owasp` or
    with `ref:` is a signature; a 200 HTML error page is not.
 2. CORS: send a request with an `Origin` header you control. A reflected
    origin together with `Access-Control-Allow-Credentials: true` is a finding;
-   `*` with credentials is invalid and browsers ignore it.
+   `*` with credentials is invalid: browsers reject the credentialed response.
 3. Cache behavior: controlled cache poisoning test using at most 3 requests
    with a unique cache-busting key, unkeyed header variation, and a clean
    follow-up. Stop at the first confirmed reflection.
