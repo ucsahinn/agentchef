@@ -2,12 +2,50 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+import { secretLikeCategory } from "./secret-classifier.mjs";
 import { acceptsSchema, identity, schemaId, sourceMarkerNames } from "./identity.mjs";
 
 // Current marker name; a legacy marker is found through provenanceMarkerPath().
 export const pinnedSkillProvenanceFileName = identity.sourceMarker;
 export const legacyPinnedSkillProvenanceFileName = identity.legacySourceMarker;
 export const pinnedSkillSchemaVersion = schemaId("pinned-skill", 1);
+
+// R19: skills copied from elsewhere or learned in a session stay on this
+// machine. The record is advisory metadata (source, date, trust); it is not
+// part of a pinned skill's tree hash.
+export const LOCAL_PROVENANCE_FILE = ".provenance.json";
+const LOCAL_KINDS = ["copied", "learned"];
+const LOCAL_TRUST = ["untrusted", "reviewed", "trusted"];
+
+export function writeLocalSkillProvenance(target, { kind, source, trust, date, localOnly } = {}) {
+  if (!LOCAL_KINDS.includes(kind)) throw new Error(`Skill provenance kind must be one of ${LOCAL_KINDS.join(", ")}.`);
+  if (!LOCAL_TRUST.includes(trust)) throw new Error(`Skill provenance trust must be one of ${LOCAL_TRUST.join(", ")}.`);
+  if (typeof source !== "string" || source.trim() === "") throw new Error("Skill provenance needs a non-empty source.");
+  const secret = secretLikeCategory(source);
+  if (secret) throw new Error(`Skill provenance source looks like a secret (${secret}) and was refused.`);
+  if (kind === "learned" && localOnly === false) throw new Error("A learned skill stays local-only and cannot be marked shareable.");
+  const recorded = date ?? new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(recorded)) throw new Error("Skill provenance date must be YYYY-MM-DD.");
+  const file = path.join(target, LOCAL_PROVENANCE_FILE);
+  // Copied skills default to local-only too; sharing one is a deliberate edit.
+  fs.writeFileSync(file, `${JSON.stringify({ schemaVersion: 1, kind, source: source.trim(), date: recorded, trust, localOnly: localOnly ?? true }, null, 2)}\n`, "utf8");
+  return file;
+}
+
+export function readLocalSkillProvenance(target) {
+  try {
+    const record = JSON.parse(fs.readFileSync(path.join(target, LOCAL_PROVENANCE_FILE), "utf8"));
+    if (record?.schemaVersion !== 1 || !LOCAL_KINDS.includes(record.kind) || !LOCAL_TRUST.includes(record.trust) || typeof record.source !== "string" || !record.source) return null;
+    return record;
+  } catch {
+    return null;
+  }
+}
+
+export function isLocalOnlySkill(target) {
+  const record = readLocalSkillProvenance(target);
+  return Boolean(record && (record.localOnly === true || record.kind === "learned"));
+}
 
 export function provenanceMarkerPath(target) {
   for (const name of sourceMarkerNames) {
@@ -46,7 +84,7 @@ export function hashSkillTree(directory) {
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
       // Only the generated provenance marker at the skill root is excluded; a
       // same-named file deeper in a pinned skill is its content and is hashed.
-      if (current === directory && sourceMarkerNames.includes(entry.name)) continue;
+      if (current === directory && (sourceMarkerNames.includes(entry.name) || entry.name === LOCAL_PROVENANCE_FILE)) continue;
       const absolute = path.join(current, entry.name);
       const stat = fs.lstatSync(absolute);
       if (stat.isSymbolicLink()) {

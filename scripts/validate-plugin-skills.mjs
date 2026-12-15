@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import { isLocalOnlySkill } from "./lib/skill-provenance.mjs";
 import { lintClaudeOnlyTokens, lintCodeFences, lintFrontmatterKeys, lintSkillLength } from "./lib/skill-lint.mjs";
 
 const root = path.resolve(process.cwd());
@@ -221,6 +222,11 @@ if (!fs.existsSync(pluginManifestPath)) {
         }
 
         for (const file of walk(skillDir)) checkPublicSafeText(file);
+
+        // R19: copied and learned skills stay local; a shipped skill cannot carry that record.
+        if (isLocalOnlySkill(skillDir)) {
+          failures.push(`${skillRel} carries local-only provenance (.provenance.json) and must not ship in the plugin.`);
+        }
 
         // R2: the plugin skills ship to Codex as well as Claude Code, so Claude-only
         // substitutions must not appear, and only Codex frontmatter keys may be used.
