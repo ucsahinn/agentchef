@@ -54,3 +54,20 @@ export function auditMcpPins(servers) {
   }
   return { checked, findings };
 }
+
+export function parseCodexMcpLaunchers(toml) {
+  const servers = [];
+  const heading = /^\[mcp_servers\.([A-Za-z0-9_-]+)\]\s*$/;
+  let current = null;
+  for (const line of String(toml).split(/\r?\n/)) {
+    const match = heading.exec(line);
+    if (match) { current = { name: match[1], command: null, args: [] }; servers.push(current); continue; }
+    if (/^\[/.test(line)) { current = null; continue; }
+    if (!current) continue;
+    const command = /^command\s*=\s*"([^"]*)"/.exec(line);
+    if (command) current.command = command[1];
+    const args = /^args\s*=\s*(\[.*\])\s*$/.exec(line);
+    if (args) { try { current.args = JSON.parse(args[1]); } catch { current.args = []; } }
+  }
+  return servers.filter((server) => server.command);
+}

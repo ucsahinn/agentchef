@@ -38,3 +38,13 @@ test("shipped catalog and Codex templates carry no HIGH or MEDIUM pin finding", 
   const servers = catalog.servers.filter((s) => s.package).map((s) => ({ name: s.name, command: "npx", args: ["-y", s.package] }));
   assert.deepEqual(auditMcpPins(servers).findings, []);
 });
+
+test("parseCodexMcpLaunchers reads command and args from a TOML config", async () => {
+  const { parseCodexMcpLaunchers } = await import("../lib/doctor-mcp-pins.mjs");
+  const toml = '[mcp_servers.a]\nenabled = false\ncommand = "npx"\nargs = ["-y", "pkg@latest"]\n\n[mcp_servers.a.tools.x]\napproval_mode = "prompt"\n\n[mcp_servers.b]\nurl = "https://example.invalid"\n';
+  assert.deepEqual(parseCodexMcpLaunchers(toml), [{ name: "a", command: "npx", args: ["-y", "pkg@latest"] }]);
+  for (const rel of ["templates/codex/config.unix.toml", "templates/codex/config.windows.toml"]) {
+    const text = fs.readFileSync(new URL(`../../${rel}`, import.meta.url), "utf8");
+    assert.deepEqual(auditMcpPins(parseCodexMcpLaunchers(text)).findings, [], rel);
+  }
+});
