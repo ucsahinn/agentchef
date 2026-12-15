@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { countUnscannable } from "./lib/leak-gate.mjs";
+import { checkPackageClosure } from "./lib/package-closure.mjs";
 
 const root = path.resolve(process.cwd());
 const failures = [];
@@ -735,6 +736,22 @@ for (const publicFile of [
   if (!fs.existsSync(path.join(root, publicFile))) continue;
   if (/Windows-first/i.test(fs.readFileSync(path.join(root, publicFile), "utf8"))) {
     failures.push(`${publicFile} must not describe the cross-platform starter as Windows-first.`);
+  }
+}
+
+// R17: shipped code must not import a file the package does not ship.
+{
+  const packageFiles = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).files || [];
+  const closure = checkPackageClosure({
+    files: files.map((file) => toPosix(path.relative(root, file))),
+    packageFiles,
+    exists: (rel) => {
+      try { return fs.statSync(path.join(root, rel)).isFile(); } catch { return false; }
+    },
+    read: (rel) => fs.readFileSync(path.join(root, rel), "utf8")
+  });
+  for (const finding of closure.findings) {
+    failures.push(`Package closure: ${finding.file} imports ${finding.specifier}, which ${finding.reason}`);
   }
 }
 
