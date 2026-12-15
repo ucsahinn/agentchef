@@ -9,7 +9,7 @@ No second executor or brief/handoff contract is introduced.
 | Y8 | codex-exec worker overrides | Worker-only max_depth 1 and measured max_threads, at most 8; role TOMLs preserve interactive capacity |
 | Y15 / AS-A2 | orchestration-engines catalog and validator | Continuation, MCP delivery, suitability; adapter availability is separate |
 | Y16 / AS-C3 | team-run setupJournal | Proposed plan, consumed human start approval, apply and failed-start rollback |
-| Y17 / AS-G1/G2 | skill-lifecycle | Draft, lint, hash-bound approval, publish readiness and version ledger; divergent engine views refuse readiness |
+| Y17 / AS-G1/G2 | skill-lifecycle | Draft, lint, hash-bound approval, publish readiness and version ledger; divergent engine views refuse readiness; unreleased: readiness also needs a passed eval record for the same digest (`--eval`) |
 | I2 | team-runtime ownership, team-run | Single active file owner; overlapping scopes become ordered dependencies when serialization is selected |
 | Y12 | team-run lead-review | Claude review evidence binds to the successful integration commit; required before verify and merge |
 | H3 | routing-profiles, team-run verify | Default verifier plus every selected autoVerify profile's verifier |

@@ -9,7 +9,7 @@ veya brif/handoff sözleşmesi eklenmez.
 | Y8 | codex-exec işçi override'ları | Yalnız işçide max_depth 1, ölçülen max_threads, tavan 8; rol TOML'ları etkileşimli kapasiteyi korur |
 | Y15 / AS-A2 | orchestration-engines kataloğu ve validator | Devam, MCP aktarımı, uygunluk; gerçek adaptör desteği ayrı belirtilir |
 | Y16 / AS-C3 | team-run setupJournal | Önerilen plan, tüketilen insan başlatma onayı, uygulama ve başarısız başlatmanın geri alınması |
-| Y17 / AS-G1/G2 | skill-lifecycle | Taslak, lint, özete bağlı onay, yayın hazırlığı ve sürüm defteri; motor görünümleri ayrışırsa durur |
+| Y17 / AS-G1/G2 | skill-lifecycle | Taslak, lint, özete bağlı onay, yayın hazırlığı ve sürüm defteri; motor görünümleri ayrışırsa durur; yayımlanmadı: hazırlık aynı özet için geçmiş bir eval kaydı da ister (`--eval`) |
 | I2 | team-runtime sahiplik, team-run | Her dosyanın tek etkin sahibi; sıralama seçilince çakışan kapsamlar bağımlılık olur |
 | Y12 | team-run lead-review | Claude inceleme kanıtı başarılı entegrasyon commit'ine bağlıdır; verify ve merge öncesinde zorunludur |
 | H3 | routing-profiles, team-run verify | Varsayılan doğrulayıcı ve seçilmiş autoVerify profillerinin zorunlu doğrulayıcıları |

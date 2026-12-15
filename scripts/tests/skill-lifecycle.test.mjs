@@ -15,7 +15,11 @@ test('publish requires lint, hash-bound approval and matching engine views', () 
   assert.throws(() => lifecycle.advanceSkill(linted, 'approve', { source, approval: { digest: 'wrong' } }), /approval/);
   const approved = lifecycle.advanceSkill(linted, 'approve', { source, approval: { digest: linted.digest, approvedBy: 'user', approvedAt: new Date().toISOString() } });
   assert.throws(() => lifecycle.advanceSkill(approved, 'publish', { source, version: '1.0.0', views: { codex: approved.digest, claude: 'different' } }), /reconcil/);
-  const published = lifecycle.advanceSkill(approved, 'publish', { source, version: '1.0.0', views: { codex: approved.digest, claude: approved.digest } });
+  const views = { codex: approved.digest, claude: approved.digest };
+  assert.throws(() => lifecycle.advanceSkill(approved, 'publish', { source, version: '1.0.0', views }), /eval/);
+  assert.throws(() => lifecycle.advanceSkill(approved, 'publish', { source, version: '1.0.0', views, evalRecord: { digest: approved.digest, passed: false, trials: 3, at: new Date().toISOString() } }), /eval/);
+  const published = lifecycle.advanceSkill(approved, 'publish', { source, version: '1.0.0', views, evalRecord: { digest: approved.digest, passed: true, trials: 3, at: new Date().toISOString() } });
+  assert.equal(published.versions[0].eval.trials, 3);
   assert.equal(published.versions[0].version, '1.0.0');
   assert.throws(() => lifecycle.advanceSkill(approved, 'publish', { source: source + 'changed', version: '1.0.0', views: {} }), /changed/);
 });
