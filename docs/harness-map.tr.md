@@ -108,9 +108,9 @@ github            mcp    catalog              disabled           user-added
 local-notes       mcp    user                 user (enabled)     -
 serena            mcp    catalog + plugin     enabled            shadowed
 
-Harness: 30 skills (12 bundled + 18 pinned) · 28 agent roles (21 specialists + 7 coordinators) · 14 MCP servers (Codex default 2, Claude plugin 2)
-codex: 29/30 skills · 28/28 roles · 14/14 MCP configured
-claude: 29/30 skills · 28/28 roles · 4/14 MCP configured · cache differs from source in 2 file(s)
+Harness: 49 skills (31 bundled + 18 pinned) · 28 agent roles (21 specialists + 7 coordinators) · 14 MCP servers (Codex default 2, Claude plugin 2)
+codex: 48/49 skills · 28/28 roles · 14/14 MCP configured
+claude: 48/49 skills · 28/28 roles · 4/14 MCP configured · cache differs from source in 2 file(s)
 Issues: missing 2, shadowed 2, migration-pending 1, broken-link 1, drifted 2
 ```
 
