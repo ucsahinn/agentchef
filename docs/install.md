@@ -27,7 +27,8 @@ want the preview and installer to target it.
 - Node.js 22.12 or newer for validation and optional skill installation.
 - `npx` available for the default stdio MCP servers and verified public skill
   installation.
-- Optional: Gitleaks for stronger pre-commit and pre-push scanning.
+- Gitleaks, if you install the global Git guards: their pre-commit hook blocks
+  commits when Gitleaks is missing (escape: `AGENTCHEF_ALLOW_NO_GITLEAKS=1`).
 - Optional on Windows: `winget` and current Windows 11 for the best native
   sandbox path.
 - `uvx` for the pinned Serena backend. The installed bridge itself is Node-based

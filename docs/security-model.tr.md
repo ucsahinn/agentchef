@@ -694,7 +694,9 @@ restore` komutunu yazdırır. Bu makbuz bilinçli olarak
 Kurulursa:
 
 - bariz local secret ve build-output path'lerini ignore eder
-- Gitleaks varsa çalıştırır
+- staged değişiklikleri Gitleaks ile tarar; Gitleaks yoksa commit engellenir
+  (fail closed). O commit için `AGENTCHEF_ALLOW_NO_GITLEAKS=1` verilirse geçer
+  ve taranmadığını yazar
 - `.env`, `.pem`, `.key`, `.pfx` gibi staged secret dosyalarını engeller
 
 Repo `.gitleaks.toml` dosyası default Gitleaks kurallarını extend eder ve
