@@ -7,7 +7,9 @@
 //   1. an edit tool call (Edit, Write, MultiEdit, NotebookEdit) on the main thread,
 //   2. a real user prompt that the routing index matches with high confidence to
 //      a profile whose autoVerify is true, and
-//   3. no Agent/Task call to that profile's verifier role after the last edit.
+//   3. no Agent/Task call to that profile's verifier role after the last edit
+//      made in that prompt's own turn (a prompt whose turn changed no files
+//      demands nothing, so an old matching prompt cannot gate unrelated work).
 // Then it exits 2 with one reason on stderr, which Claude Code feeds back to the
 // model so it runs the verifier. It never blocks twice (stop_hook_active), and it
 // fails open: unreadable input, a missing transcript or index, or any error exits 0.
@@ -74,13 +76,16 @@ export function decide(lines, profiles) {
     if (!record || record.isSidechain) return;
     if (record.type === "user" && !record.isMeta) {
       const text = promptText(record.message);
-      if (isRealPrompt(text)) prompts.push(text);
+      if (isRealPrompt(text)) prompts.push({ text, lastEdit: -1 });
     } else if (record.type === "assistant" && Array.isArray(record.message?.content)) {
       record.message.content.forEach((part, partIndex) => {
         if (part?.type !== "tool_use") return;
         // Order by block position too: one record can hold an edit and a verifier call.
         const position = index * 10000 + partIndex;
-        if (EDIT_TOOLS.has(part.name)) lastEdit = position;
+        if (EDIT_TOOLS.has(part.name)) {
+          lastEdit = position;
+          if (prompts.length) prompts[prompts.length - 1].lastEdit = position;
+        }
         else if (AGENT_TOOLS.has(part.name)) {
           const role = verifierRole(part.input?.subagent_type);
           if (role) verifierCalls.push({ index: position, role });
@@ -91,13 +96,36 @@ export function decide(lines, profiles) {
   if (lastEdit < 0 || !prompts.length) return null;
   const required = new Map();
   for (const prompt of prompts) {
-    const top = recommendProfiles(profiles, prompt, 1)[0];
-    if (top && top.confidence === "high" && top.profile.autoVerify === true && top.profile.verifier) required.set(top.profile.verifier, top.profile.id);
+    if (prompt.lastEdit < 0) continue;
+    const top = recommendProfiles(profiles, prompt.text, 1)[0];
+    if (!(top && top.confidence === "high" && top.profile.autoVerify === true && top.profile.verifier)) continue;
+    const previous = required.get(top.profile.verifier);
+    if (!previous || prompt.lastEdit > previous.after) required.set(top.profile.verifier, { profile: top.profile.id, after: prompt.lastEdit });
   }
-  const missing = [...required].filter(([verifier]) => !verifierCalls.some((call) => call.role === verifier && call.index > lastEdit));
+  const missing = [...required].filter(([verifier, need]) => !verifierCalls.some((call) => call.role === verifier && call.index > need.after));
   if (!missing.length) return null;
-  const list = missing.map(([verifier, profile]) => `agentchef:${verifier.replace(/_/g, "-")} (profile ${profile})`).join(", ");
+  const list = missing.map(([verifier, need]) => `agentchef:${verifier.replace(/_/g, "-")} (profile ${need.profile})`).join(", ");
   return `Files changed in this session and a routing profile with a required verifier matched, but no verifier ran after the last edit. Run the independent verifier before reporting done: ${list}. If it truly cannot run, say so in the final report.`;
+}
+
+// M23: phrases that often hide skipped verification. Warn only (stderr, exit 0).
+const EVASIONS = [
+  /\bskip(?:ped|ping)? (?:the )?tests?\b[^.]*\bfor now\b/i,
+  /\bpre-?existing (?:failure|error|issue|bug)s?\b|\bfailure is pre-?existing\b/i,
+  /\btests? (?:were|was) not run\b|\bdid not run (?:the )?tests?\b/i,
+  /testleri şimdilik atla|testler(?:i)? çalıştırılmadı|önceden var olan (?:hata|sorun)/i
+];
+export function evasionWarning(lines) {
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    let record;
+    try { record = JSON.parse(lines[index]); } catch { continue; }
+    if (record?.isSidechain || record?.type !== "assistant" || !Array.isArray(record.message?.content)) continue;
+    const text = record.message.content.filter((part) => part?.type === "text").map((part) => part.text).join("\n");
+    if (!text) continue;
+    const hit = EVASIONS.map((pattern) => text.match(pattern)).find(Boolean);
+    return hit ? `agentchef verifier gate (warning): the final answer says "${hit[0]}". State the exact command, its result, and why it could not run.` : null;
+  }
+  return null;
 }
 
 function readStdin() {
@@ -121,7 +149,12 @@ function main() {
   try {
     const index = JSON.parse(fs.readFileSync(path.join(scriptDirectory, "routing-index.json"), "utf8"));
     if (!Array.isArray(index.profiles)) return;
-    reason = decide(readTranscriptTail(input.transcript_path), index.profiles);
+    const lines = readTranscriptTail(input.transcript_path);
+    reason = decide(lines, index.profiles);
+    if (!reason) {
+      const warning = evasionWarning(lines);
+      if (warning) process.stderr.write(`${warning}\n`);
+    }
   } catch {
     return;
   }

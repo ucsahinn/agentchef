@@ -276,7 +276,10 @@ guidance only when it runs as a subagent.
   profile's verifier (`agentchef:<verifier>`) after the last edit. That call is
   the only evidence signal. It blocks once (`stop_hook_active` ends the loop),
   fails open on any parse or read error, and `AGENTCHEF_VERIFIER_GATE=off`
-  disables it.
+  disables it. Unreleased (after 1.13.1): only a prompt whose own turn changed
+  files counts, so an earlier matching prompt no longer gates unrelated later
+  edits; and a final answer that says tests were skipped "for now" or a
+  failure is "pre-existing" gets a warning on stderr (exit 0).
 - **Intent index (Claude Code).** A `SessionStart` hook
   (`plugins/agentchef/scripts/intent-index.mjs`) prints one compact
   `intent -> tool` list (at most 30 lines and 2 KB, catalog identifiers only)

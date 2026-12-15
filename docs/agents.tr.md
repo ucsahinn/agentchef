@@ -277,7 +277,11 @@ agent türünü başlatabilir. 1.3.3 ile plugin bu açığı
   yoksa tek bir gerekçeyle 2 koduyla çıkar. Tek kanıt sinyali bu çağrıdır.
   Yalnızca bir kez engeller (`stop_hook_active` döngüyü bitirir), her ayrıştırma
   ya da okuma hatasında açık kalır (fail-open) ve `AGENTCHEF_VERIFIER_GATE=off`
-  onu kapatır.
+  onu kapatır. Yayımlanmadı (1.13.1 sonrası): yalnızca kendi turunda dosya
+  değiştiren istem sayılır, böylece eşleşen eski bir istem sonraki ilgisiz
+  düzenlemeleri artık kapıya takmaz; son yanıt testlerin "şimdilik"
+  atlandığını ya da hatanın "önceden var olan" olduğunu söylerse stderr'e
+  uyarı yazılır (exit 0).
 - **Niyet dizini (Claude Code).** Bir `SessionStart` hook'u
   (`plugins/agentchef/scripts/intent-index.mjs`) eklentinin
   `routing-index.json` dosyasından üretilen tek bir kompakt `niyet -> araç`

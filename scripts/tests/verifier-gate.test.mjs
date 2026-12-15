@@ -85,3 +85,23 @@ test("the Stop hook is registered in the Claude manifest", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "plugins", "agentchef", ".claude-plugin", "plugin.json"), "utf8"));
   assert.deepEqual(manifest.hooks.Stop[0].hooks[0].args, ["${CLAUDE_PLUGIN_ROOT}/scripts/verifier-gate.mjs"]);
 });
+
+test("a frontend prompt whose own turn changed no files does not demand a verifier for later, unrelated edits", () => {
+  const result = run([frontendPrompt, user("now fix the kill guard stdin limit in the hook script"), edit()]);
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("edits in the matching prompt's own turn still require its verifier, even after later prompts", () => {
+  const result = run([frontendPrompt, edit(), user("thanks, now summarize what changed so far"), tool("Read", { file_path: "x" })]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /agentchef:frontend-verifier/);
+});
+
+test("M23: evasive phrases in the final answer produce a warning only (exit 0)", async () => {
+  const { evasionWarning } = await import("../../plugins/agentchef/scripts/verifier-gate.mjs");
+  const say = (text) => ({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text }] } });
+  assert.match(evasionWarning([say("Done. I skipped the tests for now.")].map((r) => JSON.stringify(r))), /skip/i);
+  assert.match(evasionWarning([say("Bitti; testleri şimdilik atladım.")].map((r) => JSON.stringify(r))), /atla/i);
+  assert.match(evasionWarning([say("That failure is pre-existing, so I left it.")].map((r) => JSON.stringify(r))), /pre-existing/i);
+  assert.equal(evasionWarning([say("All 40 tests pass.")].map((r) => JSON.stringify(r))), null);
+});
