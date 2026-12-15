@@ -1,0 +1,7 @@
+interface:
+  display_name: "Content Engine"
+  short_description: "Atomic-claim content drafting with Turkish style rules."
+  default_prompt: "Use $content-engine to extract atomic claims from the source and draft one post per claim, applying the banned-pattern list and Turkish style rules."
+
+policy:
+  allow_implicit_invocation: false

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "descriptionMaxChars": 1024,
   "skills": {
-    "total": 12,
-    "passing": 12,
+    "total": 31,
+    "passing": 31,
     "failures": []
   },
   "agents": {
@@ -18,8 +18,8 @@
     "failures": []
   },
   "overall": {
-    "total": 64,
-    "passing": 64,
+    "total": 83,
+    "passing": 83,
     "score": 1
   }
 }

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Contract First"
+  short_description: "Schema-first API changes with compatibility checks."
+  default_prompt: "Use $contract-first to change the shared schema first, classify compatibility, then update producers, consumers, and contract tests."
+
+policy:
+  allow_implicit_invocation: false

@@ -8,7 +8,13 @@ const failures = [];
 // 8,000 characters when the context size is unknown); the 18 pinned skills
 // add roughly 4,800, so the bundled ones stay under this total.
 const bundledDescriptionBudget = 3400;
+// Explicit-only skills (disable-model-invocation: true) are omitted from the
+// Claude Code model-visible listing, so they count against a separate, larger
+// ceiling. Codex behavior for allow_implicit_invocation: false is not stated in
+// its docs; keep the explicit-only total bounded as a precaution.
+const explicitOnlyDescriptionBudget = 7600;
 let bundledDescriptionChars = 0;
+let explicitOnlyDescriptionChars = 0;
 
 const pluginManifestRel = "plugins/agentchef/.codex-plugin/plugin.json";
 const pluginManifestPath = path.join(root, pluginManifestRel);
@@ -23,7 +29,26 @@ const expectedBundledSkills = new Set([
   "gptpro-handoff",
   "offline-diagram-triplet",
   "seo",
-  "team-conductor"
+  "team-conductor",
+  "benchmark-optimization-loop",
+  "competitive-analysis",
+  "content-engine",
+  "contract-first",
+  "council",
+  "cross-model-review-loop",
+  "database-migrations",
+  "fastapi-patterns",
+  "frontend-slides-ui-demo",
+  "godot-patterns",
+  "inherit-legacy-style",
+  "loop-design-check",
+  "motion-foundations",
+  "prp-prd",
+  "react-next-patterns",
+  "reverse-engineering-safe",
+  "santa-method",
+  "vite-patterns",
+  "web-perimeter-owasp"
 ]);
 
 function posix(filePath) {
@@ -170,7 +195,8 @@ if (!fs.existsSync(pluginManifestPath)) {
         if (description.length < 80 || description.length > 500) {
           failures.push(`${skillRel}/SKILL.md description should be 80-500 characters for reliable routing.`);
         }
-        bundledDescriptionChars += description.length;
+        if (frontmatter["disable-model-invocation"] === "true") explicitOnlyDescriptionChars += description.length;
+        else bundledDescriptionChars += description.length;
         if (!/references\//.test(skillMdText) && !/references\\/.test(skillMdText)) {
           failures.push(`${skillRel}/SKILL.md must route to a references/ file.`);
         }
@@ -227,6 +253,10 @@ if (!fs.existsSync(pluginManifestPath)) {
 
 if (bundledDescriptionChars > bundledDescriptionBudget) {
   failures.push(`Bundled skill descriptions total ${bundledDescriptionChars} characters; keep them within ${bundledDescriptionBudget} so the skill listing stays inside both CLIs' budgets.`);
+}
+
+if (explicitOnlyDescriptionChars > explicitOnlyDescriptionBudget) {
+  failures.push(`Explicit-only skill descriptions total ${explicitOnlyDescriptionChars} characters; keep them within ${explicitOnlyDescriptionBudget}.`);
 }
 
 if (failures.length > 0) {

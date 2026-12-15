@@ -1,0 +1,7 @@
+interface:
+  display_name: "Inherit Legacy Style"
+  short_description: "Scan a repo's real conventions before editing."
+  default_prompt: "Use $inherit-legacy-style to scan naming, structure, idioms, and formatting in this repo and draft style rules for approval."
+
+policy:
+  allow_implicit_invocation: false

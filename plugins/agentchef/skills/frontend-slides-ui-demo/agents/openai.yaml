@@ -1,0 +1,7 @@
+interface:
+  display_name: "Slides and UI Demo"
+  short_description: "Viewport-fit HTML slides and rehearsed UI demos."
+  default_prompt: "Use $frontend-slides-ui-demo to build a viewport-fit slide deck or a rehearsed Playwright demo script for the named app."
+
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Motion Foundations"
+  short_description: "Motion tokens, springs, and reduced-motion rules."
+  default_prompt: "Use $motion-foundations to review or add UI animation with shared tokens, reduced-motion handling, and SSR-safe starts."
+
+policy:
+  allow_implicit_invocation: false

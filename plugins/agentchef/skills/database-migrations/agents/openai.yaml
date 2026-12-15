@@ -1,0 +1,7 @@
+interface:
+  display_name: "Database Migrations"
+  short_description: "Expand-contract migrations and Postgres checks."
+  default_prompt: "Use $database-migrations to review or draft the migration with expand-contract steps, concurrent indexes, a rollback story, and Postgres performance checks."
+
+policy:
+  allow_implicit_invocation: false

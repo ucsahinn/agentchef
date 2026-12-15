@@ -1,0 +1,7 @@
+interface:
+  display_name: "Competitive Analysis"
+  short_description: "Weighted competitor comparison, decision first."
+  default_prompt: "Use $competitive-analysis to compare the product with alternatives using a taxonomy, weighted dimensions, and a decision-first report."
+
+policy:
+  allow_implicit_invocation: false
