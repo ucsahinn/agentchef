@@ -17,6 +17,10 @@
       "type": "string",
       "minLength": 1
     },
+    "moduleCompat": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+    },
     "profiles": {
       "type": "object",
       "additionalProperties": {
@@ -42,7 +46,11 @@
           "collision",
           "backup",
           "risk",
-          "conflictPolicy"
+          "conflictPolicy",
+          "installStrategy",
+          "ownership",
+          "conflicts",
+          "pathMode"
         ],
         "properties": {
           "id": {
@@ -192,6 +200,10 @@
               "high"
             ]
           },
+          "installStrategy": { "enum": ["copy", "merge", "link", "generate", "command", "register"] },
+          "ownership": { "enum": ["agentchef", "merged", "external"] },
+          "conflicts": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+$" } },
+          "pathMode": { "enum": ["codex-home", "agents-home", "claude-home", "claude-json", "user-home", "none"] },
           "conflictPolicy": {
             "type": "string",
             "minLength": 1

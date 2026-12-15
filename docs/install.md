@@ -265,6 +265,11 @@ npm run chef -- --help --lang tr
 npm run chef -- --status --repo-only --no-log
 ```
 
+Repair records the modules it applied in `.agentchef-modules.json` inside the
+Codex home, only after every step succeeded. If that record names a module the
+current manifest dropped and `moduleCompat` has no mapping for it, repair
+refuses before writing anything; reinstall with the matching AgentChef version.
+
 The command center is state-aware. Before an interactive full install, it reads
 the existing managed-file and curated-skill state and prints a compact preview.
 A fresh or incomplete setup can continue to typed `APPLY`; an already complete

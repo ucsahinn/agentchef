@@ -262,6 +262,11 @@ npm run chef -- --help --lang tr
 npm run chef -- --status --repo-only --no-log
 ```
 
+Repair, uyguladığı modülleri yalnızca her adım başarılı olduktan sonra Codex home
+içindeki `.agentchef-modules.json` dosyasına kaydeder. Bu kayıt güncel manifestin
+bıraktığı bir modülü adlandırıyorsa ve `moduleCompat` içinde eşleme yoksa repair
+hiçbir şey yazmadan reddeder; eşleşen AgentChef sürümüyle yeniden kurun.
+
 Komuta merkezi mevcut durumu dikkate alır. Etkileşimli tam kurulumdan önce
 yönetilen dosyaları ve curated skill durumunu okur, ardından kısa bir ön izleme
 gösterir. Sıfırdan veya eksik bir kurulum yazılı `APPLY` onayıyla devam eder;

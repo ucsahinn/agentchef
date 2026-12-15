@@ -394,6 +394,14 @@ creation-only and all selected targets are absent. Any existing target, merge,
 replacement, deletion, prune, adoption, cache refresh, or global mutation makes
 preflight reject the run before its first write.
 
+Every install-plan module declares `installStrategy`, `ownership`, `conflicts`,
+and `pathMode`, and `npm run validate:install-plan` checks them. After a fully
+successful `--apply`, repair writes `.agentchef-modules.json` (the module ids it
+applied) into the Codex home; a failed or preview run leaves the previous record
+untouched. On the next run, repair refuses to start, before any write, when
+that record names a module the manifest no longer has and `moduleCompat` in
+`manifests/install-plan.json` has no mapping for it.
+
 Repair mode does not delete user skills. Extra global skills and duplicate
 skill names are cleanup candidates because they can pressure Codex's initial
 skill-list budget, but they may have been installed intentionally. Deleting

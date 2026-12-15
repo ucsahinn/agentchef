@@ -389,6 +389,14 @@ değiştirme, silme, budama, sahiplenme, cache yenileme veya global mutasyon var
 Acik apply yetkisi verildiginde CLI managed bir hedefi backup alip replace
 edebilir; preview bunu asla yapmaz.
 
+Her install-plan modülü `installStrategy`, `ownership`, `conflicts` ve
+`pathMode` alanlarını bildirir; `npm run validate:install-plan` bunları denetler.
+Tamamen başarılı bir `--apply` sonrasında repair, uyguladığı modül kimliklerini
+Codex home içindeki `.agentchef-modules.json` dosyasına yazar; başarısız veya
+önizleme koşusu önceki kaydı değiştirmez. Sonraki koşuda bu kayıt manifestte
+artık olmayan ve `manifests/install-plan.json` içindeki `moduleCompat` ile
+eşlenmemiş bir modülü adlandırıyorsa repair, ilk yazmadan önce başlamayı reddeder.
+
 Repair modu user skill'lerini silmez. Ekstra global skill'ler ve duplicate skill
 adlari cleanup adayi olarak raporlanir; cunku Codex'in initial skill-list
 butcesini sisirebilirler ama kullanici tarafindan bilerek kurulmus olabilirler.

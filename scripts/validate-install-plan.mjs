@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { validateModuleFields } from "./lib/install-modules.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const manifestPath = path.join(root, "manifests", "install-plan.json");
@@ -462,6 +463,19 @@ for (const [profileId, operationIdsForProfile] of Object.entries(manifest.profil
     if (seen.has(operationId)) fail(`Profile ${profileId} repeats operation: ${operationId}`);
     seen.add(operationId);
   }
+}
+
+// R20: every module declares how it installs, who owns it, and what it conflicts with.
+for (const operation of manifest.operations || []) {
+  for (const message of validateModuleFields(operation, operationIds)) fail(message);
+  for (const other of operation.conflicts || []) {
+    const peer = (manifest.operations || []).find((entry) => entry.id === other);
+    if (peer && !(peer.conflicts || []).includes(operation.id)) fail(`Install module conflict ${operation.id} <-> ${other} must be declared on both modules`);
+  }
+}
+for (const [recordedId, currentId] of Object.entries(manifest.moduleCompat || {})) {
+  if (!operationIds.has(currentId)) fail(`moduleCompat maps ${recordedId} to unknown module ${currentId}`);
+  if (operationIds.has(recordedId)) fail(`moduleCompat maps ${recordedId}, which is still a current module`);
 }
 
 if (!manifest.profiles?.default || !manifest.profiles?.all) {
