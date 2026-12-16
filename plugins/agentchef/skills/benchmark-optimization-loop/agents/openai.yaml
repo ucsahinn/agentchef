@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $benchmark-optimization-loop to tune the named metric with a frozen evaluator, one hypothesis per variant, and a ledger that stops at the noise level."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

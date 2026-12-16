@@ -1,7 +1,6 @@
 ---
 name: benchmark-optimization-loop
-description: Optimize a measurable quantity with a frozen metric, frozen evaluator, one hypothesis per variant, and a ledger that stops at the noise level. Use when tuning performance, cost, or quality against a benchmark rather than guessing.
-disable-model-invocation: true
+description: "Optimize speed, cost, or quality against a frozen benchmark, one hypothesis per variant. Use when tuning a number you can measure. (TR: ölçerek iyileştir, benchmark, hızlandır)"
 ---
 
 # Benchmark Optimization Loop

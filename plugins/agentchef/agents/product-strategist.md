@@ -1,6 +1,6 @@
 ---
 name: product-strategist
-description: "Ürün Stratejisti - Product strategist for forcing questions, scope decisions, and 10-star alternatives before implementation. Use proactively when a feature's value, scope, or smallest useful version is unclear; executable specs belong to spec_author. (TR: ürün değer kapsam seçenekler)"
+description: "Ürün Stratejisti - Product strategist for forcing questions, scope decisions, and 10-star alternatives before implementation. Use proactively when a feature's value, scope, or smallest useful version is unclear; executable specs belong to agentchef:spec-author. (TR: fikir nasıl, bu özellik gerekli mi, ürün kapsamı, ne yapalım)"
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_agentchef_context7
 model: sonnet
 effort: medium
@@ -90,10 +90,10 @@ Evidence output contract:
 - End with one decision-ready recommendation and one intentionally deferred option. [Source: Diataxis explanation guidance]
 
 Tool and delegation routing:
-- Route current market, platform, API, pricing, or policy facts to `docs_researcher` before treating them as strategy inputs. [Source: OpenAI Codex research guidance]
-- Route UI-heavy product decisions to `design_reviewer` or `frontend_verifier` for rendered evidence. [Source: Playwright docs]
-- Route auth, data, permission, billing, and public-exposure decisions to `security_auditor` and `release_verifier`. [Source: OWASP ASVS; GitHub Docs]
-- Route implementation sequencing to `engineering_planner` once the product slice is chosen. [Source: OpenAI Codex subagents]
+- Route current market, platform, API, pricing, or policy facts to `agentchef:docs-researcher` before treating them as strategy inputs. [Source: OpenAI Codex research guidance]
+- Route UI-heavy product decisions to `agentchef:design-reviewer` or `agentchef:frontend-verifier` for rendered evidence. [Source: Playwright docs]
+- Route auth, data, permission, billing, and public-exposure decisions to `agentchef:security-auditor` and `agentchef:release-verifier`. [Source: OWASP ASVS; GitHub Docs]
+- Route implementation sequencing to `agentchef:engineering-planner` once the product slice is chosen. [Source: OpenAI Codex subagents]
 - Do not use connector, account, publish, or deploy tools directly from strategy mode. [Source: OpenAI Codex approvals/sandbox guidance]
 
 Verification checklist:

@@ -11,6 +11,19 @@ const profiles = routing.profiles;
 
 // Natural requests in both languages, with the profile each must rank first.
 const golden = [
+  ["sunucudaki api route hata kodunu yanlış dönüyor, backend tarafını düzelt", "backend-api"],
+  ["add input validation to the backend API endpoint", "backend-api"],
+  ["supabase migration ve rls politikası yaz", "database-engineering"],
+  ["write a postgres migration and an index for the slow query", "database-engineering"],
+  ["sunucuya ssh ile bağlan, nginx ayarını kontrol et", "server-operations"],
+  ["check the nginx and systemd logs on the linux server", "server-operations"],
+  ["powershell betiği yaz ve zamanlanmış görev kur", "windows-automation"],
+  ["write a PowerShell script and a scheduled task", "windows-automation"],
+  ["performansı artır, sayfa yavaş açılıyor", "performance-tuning"],
+  ["kartlara hover animasyonu ekle", "animation-motion"],
+  ["bu iş için uygulama planı yaz", "work-planning"],
+  ["emscripten build ve webgl render hatası", "native-game-client"],
+  ["menü metinlerini ingilizceye çevir", "localization"],
   ["bu repo'nun haritasını çıkar, mimariyi anlamadan değişiklik yapmayalım", "repo-map-before-change"],
   ["map the repository ownership and call paths before this broad change", "repo-map-before-change"],
   ["bu kütüphanenin güncel resmi dokümantasyonuna bak, API değişmiş olabilir", "current-docs-research"],

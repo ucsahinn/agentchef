@@ -1,6 +1,6 @@
 ---
 name: mcp-integrator
-description: "Entegrasyon Uzmanı - Read-only MCP and connector planner for least-privilege tool exposure, auth boundaries, timeouts, and troubleshooting. Use proactively when an MCP server, tool allowlist, or connector changes; security review belongs to security_auditor. (TR: mcp bağlantı izin güvenlik)"
+description: "Entegrasyon Uzmanı - Read-only MCP and connector planner for least-privilege tool exposure, auth boundaries, timeouts, and troubleshooting. Use proactively when an MCP server, tool allowlist, or connector changes; security review belongs to agentchef:security-auditor. (TR: mcp ekle, mcp bağlanmıyor, bağlayıcı, araç izinleri)"
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_agentchef_context7
 model: sonnet
 effort: medium
@@ -93,9 +93,9 @@ Evidence output contract:
 
 Tool and delegation routing:
 - Use OpenAI config docs and local MCP validators before editing server entries, enabled tools, approvals, or timeouts. [Source: OpenAI Codex config docs]
-- Route connector threat questions to `security_auditor` before enabling account, browser, filesystem, database, or production tools. [Source: MCP security best practices]
-- Route task-specific API usage to `docs_researcher` after the connector is proven available. [Source: Context7 workflow]
-- Route install/package drift to `codex_doctor` rather than mutating global setup from this agent. [Source: AgentChef doctor pattern]
+- Route connector threat questions to `agentchef:security-auditor` before enabling account, browser, filesystem, database, or production tools. [Source: MCP security best practices]
+- Route task-specific API usage to `agentchef:docs-researcher` after the connector is proven available. [Source: Context7 workflow]
+- Route install/package drift to `agentchef:codex-doctor` rather than mutating global setup from this agent. [Source: AgentChef doctor pattern]
 - Prefer one non-mutating tool/resource probe over broad permission changes. [Source: NIST SSDF]
 
 Verification checklist:

@@ -5,9 +5,9 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { backoffMs, classifyFailure, isTransientFailure, parseRetryAfterMs, retryTransient } from "../lib/codex-exec.mjs";
+import { backoffMs, classifyFailure, isTransientFailure, parseRetryAfterMs, processCreatedAt, retryTransient } from "../lib/codex-exec.mjs";
 import { createStuckDetector, detectStuck, nudgePrompt } from "../lib/stuck-detector.mjs";
-import { FIX_ROUNDS_MAX, REVIEW_DIFF_CAP, appendRunLedger, capReviewDiff, claimWarnings, claimsTestsPassed, composeWorkerPrompt, contractViolations, nextFixRound, outcomeLabel, parseWorkerHandoff, reasoningEffortFor, renderRunSummary, reviewOutcome, rulingLine, sameShapeWarnings, withOutcome, writeReviewDiff } from "../lib/team-runtime.mjs";
+import { fixOwner, FIX_ROUNDS_MAX, REVIEW_DIFF_CAP, appendRunLedger, capReviewDiff, claimWarnings, claimsTestsPassed, composeWorkerPrompt, contractViolations, nextFixRound, outcomeLabel, parseWorkerHandoff, reasoningEffortFor, renderRunSummary, reviewOutcome, rulingLine, sameShapeWarnings, withOutcome, writeReviewDiff } from "../lib/team-runtime.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const cli = path.join(root, "scripts", "team-run.mjs");
@@ -281,4 +281,105 @@ test("G04 worker tier picks the model and effort; exact-change briefs default to
   assert.equal(tierModel(null), null);
   assert.equal(reasoningEffortFor({ worker: { tier: "cheap" } }), "low");
   assert.equal(reasoningEffortFor({ worker: { tier: "strong", reasoningEffort: "high" } }), "high");
+});
+
+// The scheduled round is executable: fix runs the owning worker on the integration branch and records one commit.
+const recordOf = (state, runId) => JSON.parse(fs.readFileSync(path.join(path.dirname(state), "team-runs", `${runId}.json`), "utf8"));
+function failedVerification(t, runId) {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-fix-")); t.after(() => cleanup(temp));
+  const seeded = seedIntegratedRun(temp, "verifier-fail", runId); markIntegrated(seeded.state, seeded.planned, seeded.repo);
+  assert.notEqual(leadVerify(seeded.state, runId, seeded.env).status, 0);
+  return { ...seeded, cwd: seeded.planned.integrationWorktree, fix: (scenario, extra = {}) => run(seeded.state, "fix", ["--run", runId], { ...seeded.env, ...extra, FAKE_CODEX_SCENARIO: scenario }) };
+}
+
+test("fix applies the scheduled round as one commit and reopens the review and verification gates (CLI)", (t) => {
+  const { state, env, cwd, fix } = failedVerification(t, "R-fix");
+  const before = recordOf(state, "R-fix"), result = fix("ok");
+  assert.equal(result.status, 0, result.stderr || result.stdout); assert.deepEqual(result.json.changedPaths, ["src/change.txt"]);
+  const after = recordOf(state, "R-fix");
+  assert.notEqual(after.integration.commit, before.integration.commit); assert.equal(after.integration.commit, git(cwd, "rev-parse", "HEAD"));
+  assert.equal(git(cwd, "rev-list", "--count", `${before.integration.commit}..HEAD`), "1"); assert.equal(git(cwd, "status", "--porcelain"), "");
+  assert.equal(after.fixLoop.scheduled, null); assert.equal(after.fixLoop.last.by, "TASK-043"); assert.equal(after.fixLoop.rounds, 1);
+  assert.ok(after.history.some((entry) => entry.event === "fix_round_applied"));
+  assert.notEqual(run(state, "verify", ["--run", "R-fix"], env).status, 0, "the old lead review does not cover the new commit");
+  assert.notEqual(fix("ok").status, 0, "an applied round cannot run twice");
+  assert.equal(leadVerify(state, "R-fix", { ...env, FAKE_CODEX_SCENARIO: "verifier-pass" }).status, 0);
+});
+
+test("fix folds a worker's own commit into the round commit (CLI)", (t) => {
+  const { state, cwd, fix } = failedVerification(t, "R-fix-own"), base = recordOf(state, "R-fix-own").integration.commit;
+  const result = fix("commit-dirty"); assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.equal(git(cwd, "rev-list", "--count", `${base}..HEAD`), "1"); assert.match(git(cwd, "log", "-1", "--format=%s"), /^fix\(team-mode\): TASK-043/);
+});
+
+test("fix rejects out-of-scope, empty and crashed rounds, restores the branch and stops after two attempts (CLI)", (t) => {
+  const { state, cwd, fix } = failedVerification(t, "R-fix-bad"), base = recordOf(state, "R-fix-bad").integration.commit;
+  const outside = fix("outside-scope"); assert.equal(outside.status, 4, outside.stderr || outside.stdout); assert.match(outside.json.failure, /outside the plan's write scopes: escape\.txt/);
+  assert.equal(git(cwd, "rev-parse", "HEAD"), base); assert.equal(git(cwd, "status", "--porcelain"), ""); assert.equal(fs.existsSync(path.join(cwd, "escape.txt")), false);
+  assert.ok(fs.existsSync(path.join(path.dirname(state), "team-runs", "R-fix-bad", "fix-1", "rejected-1.patch")));
+  const crashed = fix("crash"); assert.equal(crashed.status, 4); assert.equal(recordOf(state, "R-fix-bad").fixLoop.scheduled.attempts, 2); assert.equal(recordOf(state, "R-fix-bad").fixLoop.scheduled.runnerPid, null);
+  const refused = fix("ok"); assert.notEqual(refused.status, 0); assert.match(refused.stderr + refused.stdout, /failed 2 times/);
+});
+
+test("fix rejects an added secret without keeping the patch (CLI)", (t) => {
+  const { state, cwd, fix } = failedVerification(t, "R-fix-secret");
+  const before = git(cwd, "rev-parse", "HEAD"), result = fix("sensitive-output", { FAKE_CODEX_REJECT_TASK: "TASK-043" });
+  assert.equal(result.status, 4, result.stderr || result.stdout); assert.equal(result.json.rejectedPatch, false);
+  assert.equal(git(cwd, "rev-parse", "HEAD"), before); assert.equal(git(cwd, "status", "--porcelain"), "");
+  assert.equal(fs.existsSync(path.join(path.dirname(state), "team-runs", "R-fix-secret", "fix-1", "rejected-1.patch")), false);
+});
+
+test("fix refuses a dirty worktree and an empty change (CLI)", (t) => {
+  const { state, cwd, fix } = failedVerification(t, "R-fix-none");
+  fs.writeFileSync(path.join(cwd, "loose.txt"), "x\n"); const dirty = fix("ok"); assert.notEqual(dirty.status, 0); assert.match(dirty.stderr + dirty.stdout, /uncommitted changes/);
+  assert.ok(fs.existsSync(path.join(cwd, "loose.txt")), "a file the engine did not write stays"); fs.rmSync(path.join(cwd, "loose.txt"));
+  const empty = fix("read-only"); assert.equal(empty.status, 4); assert.match(empty.json.failure, /changed nothing/);
+  assert.equal(recordOf(state, "R-fix-none").integration.ok, true);
+});
+
+// A killed engine leaves its process ids in the record; write them the way the start of a round does.
+function leaveRunner(state, runId, cwd, runner) {
+  const file = path.join(path.dirname(state), "team-runs", `${runId}.json`), record = recordOf(state, runId);
+  Object.assign(record.fixLoop.scheduled, { attempts: 1, branch: git(cwd, "branch", "--show-current"), ...runner });
+  fs.writeFileSync(file, JSON.stringify(record, null, 2));
+}
+
+test("fix sets an interrupted round's leftovers aside and runs the next attempt (CLI)", (t) => {
+  const { state, env, cwd, fix } = failedVerification(t, "R-fix-cut"), base = recordOf(state, "R-fix-cut").integration.commit;
+  const dead = spawnSync(process.execPath, ["-e", "0"]).pid;
+  leaveRunner(state, "R-fix-cut", cwd, { runnerPid: dead, runnerCreatedAt: "2020-01-01T00:00:00.000Z" });
+  fs.writeFileSync(path.join(cwd, "half.txt"), "half done\n");
+  const recheck = run(state, "integrate", ["--run", "R-fix-cut", "--recheck"], env);
+  assert.notEqual(recheck.status, 0); assert.match(recheck.stderr + recheck.stdout, /interrupted fix round/);
+  const result = fix("ok"); assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.equal(fs.existsSync(path.join(cwd, "half.txt")), false); assert.equal(git(cwd, "rev-list", "--count", `${base}..HEAD`), "1");
+  assert.match(fs.readFileSync(path.join(path.dirname(state), "team-runs", "R-fix-cut", "fix-1", "rejected-1.patch"), "utf8"), /half done/);
+  assert.ok(recordOf(state, "R-fix-cut").history.some((entry) => entry.event === "fix_round_interrupted"));
+});
+
+test("fix waits for a live runner but not for a process that only reuses its id (CLI)", (t) => {
+  const { state, cwd, fix } = failedVerification(t, "R-fix-pid"), createdAt = processCreatedAt(process.pid);
+  leaveRunner(state, "R-fix-pid", cwd, { runnerPid: process.pid, runnerCreatedAt: createdAt });
+  const waiting = fix("ok"); assert.notEqual(waiting.status, 0); assert.match(waiting.stderr + waiting.stdout, /A fix round is running/);
+  if (!createdAt) return;
+  leaveRunner(state, "R-fix-pid", cwd, { runnerPid: process.pid, runnerCreatedAt: "2020-01-01T00:00:00.000Z" });
+  const reused = fix("ok"); assert.equal(reused.status, 0, reused.stderr || reused.stdout);
+});
+
+test("a conductor repair after a failed verification is recorded with integrate --recheck (CLI)", (t) => {
+  const { state, env, cwd } = failedVerification(t, "R-fix-lead"), recheck = () => run(state, "integrate", ["--run", "R-fix-lead", "--recheck"], env);
+  const unchanged = recheck(); assert.notEqual(unchanged.status, 0); assert.match(unchanged.stderr + unchanged.stdout, /no repair commit/);
+  fs.mkdirSync(path.join(cwd, "src"), { recursive: true }); fs.writeFileSync(path.join(cwd, "src", "repair.txt"), "repair\n"); git(cwd, "add", "-A"); git(cwd, "commit", "-m", "repair");
+  const result = recheck(); assert.equal(result.status, 0, result.stderr || result.stdout);
+  const record = recordOf(state, "R-fix-lead"); assert.equal(record.integration.commit, git(cwd, "rev-parse", "HEAD")); assert.equal(record.fixLoop.scheduled, null); assert.equal(record.fixLoop.last.by, "conductor");
+  assert.notEqual(recheck().status, 0, "a passing integration without a scheduled round still cannot be rechecked");
+});
+
+test("fixOwner sends the round to the worker whose files the findings name", () => {
+  const workers = [{ taskId: "A", sandbox: "workspace-write", changedPaths: ["src/a.mjs"], writeScope: ["src/a.mjs"] }, { taskId: "R", sandbox: "read-only" }, { taskId: "B", sandbox: "workspace-write", changedPaths: [], writeScope: ["lib/"] }];
+  assert.equal(fixOwner("src/a.mjs was read\n- [critical] lib\\x.mjs:4 loses data", workers).taskId, "B");
+  assert.equal(fixOwner("- [major] src/a.mjs:1 wrong", workers).taskId, "A");
+  assert.equal(fixOwner("- [major] mylib/x.mjs wrong", workers).taskId, "A", "a partial path segment is not a match");
+  assert.equal(fixOwner("- [critical] lib/x.mjs:4 loses data", workers.map((w) => ({ ...w, status: w.taskId === "B" ? "failed" : "integrated" }))).taskId, "A", "a worker whose change never landed does not own the repair");
+  assert.equal(fixOwner("", workers).taskId, "A"); assert.equal(fixOwner("x", [workers[1]]), null);
 });

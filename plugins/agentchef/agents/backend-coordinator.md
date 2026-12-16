@@ -1,6 +1,6 @@
 ---
 name: backend-coordinator
-description: "Use only for an explicit coordination-board task in the backend domain: briefs code_mapper, mcp_integrator, root_cause_debugger, and docs_researcher, merges their implementation, integration, debugging, and source evidence, and escalates to the parent session. (TR: sunucu api hata entegrasyon)"
+description: "Use only for an explicit coordination-board task in the backend domain: briefs agentchef:code-mapper, agentchef:mcp-integrator, agentchef:root-cause-debugger, and agentchef:docs-researcher, merges their implementation, integration, debugging, and source evidence, and escalates to the parent session. (TR: sunucu api hata entegrasyon)"
 tools: Read, Grep, Glob, Agent(agentchef:code-mapper, agentchef:mcp-integrator, agentchef:root-cause-debugger, agentchef:docs-researcher)
 model: sonnet
 effort: medium

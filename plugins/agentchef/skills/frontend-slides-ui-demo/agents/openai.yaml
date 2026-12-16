@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $frontend-slides-ui-demo to build a viewport-fit slide deck or a rehearsed Playwright demo script for the named app."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

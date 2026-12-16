@@ -26,9 +26,9 @@ hesapladığı için ikisi birbirinden farklı çıkamaz.
 
 | Bileşen | Sayı | Katalog kaynağı |
 | --- | --- | --- |
-| Bundled skill'ler | 12 | `catalog/skills.json`, `directInstall: true` |
+| Bundled skill'ler | 31 | `catalog/skills.json`, `directInstall: true` |
 | Sabitlenmiş (pinned) upstream skill'ler | 18 | `catalog/skills.json`, `install: true` |
-| Toplam harness skill'i | 30 | bundled + pinned |
+| Toplam harness skill'i | 49 | bundled + pinned |
 | Uzman roller | 21 | `catalog/agents.json`, `agents` |
 | Koordinatör roller | 7 | `catalog/agents.json`, `coordinators` |
 | Toplam agent rolü | 28 | uzmanlar + koordinatörler |

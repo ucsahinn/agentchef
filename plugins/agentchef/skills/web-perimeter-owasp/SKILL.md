@@ -1,7 +1,6 @@
 ---
 name: web-perimeter-owasp
-description: Procedure for a read-mostly perimeter audit of a web target the user owns, covering exposed files, CORS, cache, headers, and login surface with Node examples. Use when the user names a target and confirms authorization.
-disable-model-invocation: true
+description: "Read-mostly audit of a site the user owns: exposed files, CORS, cache, headers, login. Use when the user names a target and confirms authorization. (TR: sitemi tara, site güvenliği)"
 ---
 
 # Web Perimeter Audit

@@ -234,7 +234,7 @@ autoVerify routing profile matched and files changed, so its verifier runs
 before the task is reported done; independent parallel work exists; noisy logs
 or research should be isolated from the main thread; the user explicitly
 requests delegation. Trivial, strictly sequential, tightly coupled, and
-single-file work stays in the main thread, and at most 2 agents start per task
+single-file work stays in the main thread, and at most 4 agents start per task
 without the user naming them. Automatic role selection never overrides the
 user's active profile.
 
@@ -651,9 +651,10 @@ these promises:
   prompt text, matched words, or working directory anywhere.
 - On a high-confidence match it writes exactly one line of plain text, built
   from a fixed template and regex-validated catalog identifiers (profile, skill,
-  verifier, roles, spawn cap, plugin version), at most 300 characters. The line
+  verifier, roles, spawn cap, plugin version), at most 400 characters. When
+  two candidates are both strong but close, the line names both. The line
   is advice; the model still judges whether the work needs an agent.
-- Its only state is a per-session file of profile identifiers and skip counters
+- Its only state is a per-session file of profile identifiers, a prompt count, and skip counters
   under the user's plugin-data or temporary directory, named by the SHA-256 of
   the session id. It is written with exclusive-create and rename, and the
   directory and file are checked for symlinks and ownership before every read
@@ -673,9 +674,11 @@ these promises:
 
 The starter rejects ad-hoc, unreviewed context injection. A reviewed companion
 that the user installed, such as Beyin's vault-context hooks, may provide
-additional context. This does not authorize automatic `SessionStart` injection
-in AgentChef, `hookSpecificOutput.additionalContext`, another AgentChef prompt
-hook, unrelated hook runtimes, plugin-bundled MCP/apps, or `Write` capabilities.
+additional context. Inside AgentChef, `hookSpecificOutput.additionalContext` is
+allowed in one reviewed file only: `agent-spawn-guard.mjs`, which names fitting
+specialists and never echoes the prompt. This does not authorize automatic
+`SessionStart` injection in AgentChef, the same field in any other file, another
+AgentChef prompt hook, unrelated hook runtimes, plugin-bundled MCP/apps, or `Write` capabilities.
 `scripts/security-audit.mjs` allowlists each hook event name per
 reviewed file, compares the Codex hook file and the Claude manifest to the
 renderer's constants exactly, fails on any `hooks/hooks.json`, and requires
@@ -697,8 +700,8 @@ Operational contract:
 
 Team mode is available on every install from 1.6.0. Set
 `AGENTCHEF_TEAM_MODE=off` to switch team execution off for a process; the
-`team-conductor` skill never changes this variable for you. The skill is
-explicit-only. The interactive Claude session plans
+`team-conductor` skill never changes this variable for you. The skill
+starts a run only when the user asks for one. The interactive Claude session plans
 and gates the run while the engine starts allowlisted Codex `exec` workers, as many at once as the live
 capacity recommendation allows (hard ceiling 8),
 in separate worktrees. The engine reads the user's single-use start and merge

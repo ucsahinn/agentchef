@@ -65,12 +65,13 @@ Invariants the hook keeps, pinned by `scripts/security-audit.mjs` and
   a prompt; nothing is written to standard error.
 - Prompt text and matched words are never written to disk, to the output, to
   arguments, or to the environment; the only output is a fixed template filled
-  with regex-validated identifiers, at most 300 characters.
+  with regex-validated identifiers, at most 400 characters.
 - The index it reads holds identifiers and match words only and is validated
   for its exact shape; any violation prints nothing.
 - Its only state is a per-session file under the user's plugin-data or
   temporary directory, named by the SHA-256 of the session id, holding hinted
-  profile identifiers and skip counters. The directory is checked for
+  profile identifiers, skip counters, and a prompt count; a profile is named
+  again only after 12 further prompts. The directory is checked for
   symlinks and foreign ownership before use, the file is written by
   exclusive-create and rename, and the hook removes only its own files older
   than seven days.

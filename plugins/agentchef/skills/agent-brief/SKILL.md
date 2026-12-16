@@ -108,12 +108,15 @@ The receiving agent returns exactly these six, in this order:
    user, and any `needs: <role>` request.
 6. **Next verification** (Sıradaki doğrulama): the next check worth running.
 
-Handoffs may also include **Verdict** (Sonuç sınıfı): `VERIFIED`, `REFUTED`,
+Handoffs may include **Verdict** (Sonuç sınıfı): `VERIFIED`, `REFUTED`,
 `UNMEASURED`, or board statuses `PASS`, `WARN`, `PARTIAL`, `BLOCKED`, `FAIL`.
 Turkish labels and values are accepted. **Mutation check** (Mutasyon kontrolü)
 records changed paths; documentation-only or read-only work uses
-`none - <reason>`. Both are optional in legacy checks and required in strict
+`none - <reason>`. Both are optional in legacy and required in strict
 checks. An unknown verdict is reported as a warning.
+
+Two optional notes reach dependent workers: **Decisions** (Kararlar), choices
+the brief left open, and **Assumptions** (Varsayımlar), things not checked.
 
 Check it when it comes back:
 
@@ -121,16 +124,15 @@ Check it when it comes back:
 npm run coordination:board -- handoff-check --handoff-file handoff.md --json
 ```
 
-The board CLI checks the six required handoff fields. When Verdict and
-Mutation check are also required, inspect them explicitly; strict validation
-is available to library consumers as `parseHandoff(text, { strict: true })`,
-not as a board CLI flag.
+The board CLI checks only the six required fields. When Verdict and Mutation
+check are also required, inspect them yourself; strict validation is library-only:
+`parseHandoff(text, { strict: true })`.
 
 ## Merge and verify
 
 - Merge: check each Changed scope against its brief's Write scope, resolve
   conflicts or ask the user, and rerun every Done-when check on the merged
-  result. A handoff is a report, not proof.
+  result. A handoff is not proof.
 - Verify with an agent that did not do the work: never the owner, its session,
   or its coordinator. Pick by work type: `test_verifier` for checks,
   `code_reviewer` for diffs, `frontend_verifier` for UI, `security_auditor`
@@ -140,16 +142,15 @@ not as a board CLI flag.
   `transition --status done --verified-by <agent>`. If verification fails,
   renew the lease first, then move it back with
   `transition --status in_progress --reason "<why>"`, and update the same brief. A stuck task is `blocked` with a
-  reason; unwanted work is `cancelled`. After three failed attempts, transition
+  reason; unwanted work `cancelled`. After three failed attempts, transition
   the task to blocked with `transition --status blocked --reason "attempt 3/3: ..."`
   and record the unresolved decision with `handoff --decision-needed`.
-- Verifier names are typed by the caller, so the board stops honest mistakes,
-  not a deliberate impersonation.
+- Callers type verifier names: the board stops mistakes, not impersonation.
 
 ## Rules
 
 - Never put secrets, tokens, or private memory content in a brief; the board
   refuses text that looks like a credential.
-- Keep the user's words verbatim even when the rest is translated.
-- One brief per worker. If the scope changes, update that brief instead of
-  sending a second message that contradicts it.
+- Keep the user's words verbatim, even in a translated brief.
+- One brief per worker. If the scope changes, update that brief; never send a
+  second, contradicting message.

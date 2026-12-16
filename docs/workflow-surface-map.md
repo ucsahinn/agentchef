@@ -37,7 +37,7 @@ changed, so its verifier runs before the task is reported done; independent
 parallel work exists; noisy logs or research should be isolated from the main
 thread; the user explicitly requests delegation. Skip trivial work, strictly
 sequential work, tightly coupled work, and single-file work where delegation
-adds coordination cost. Start at most 2 agents per task without the user naming
+adds coordination cost. Start at most 4 agents per task without the user naming
 them. Size the fan-out to the work and to the live capacity recommendation
 (`beyin kapasite`, hard ceiling 8) even though `max_threads = 10` preserves
 headroom for several Codex windows. Report routing once with

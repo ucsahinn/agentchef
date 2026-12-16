@@ -1,7 +1,6 @@
 ---
 name: contract-first
-description: Contract-first API and schema workflow where an OpenAPI or JSON Schema file is the single source and code follows it. Use when adding or changing an API, event, or shared data shape that more than one consumer depends on.
-disable-model-invocation: true
+description: "API and schema work where one OpenAPI or JSON Schema file leads and code follows. Use when adding or changing an API, event, or shared data shape. (TR: API tasarla, uç nokta, sözleşme)"
 ---
 
 # Contract First

@@ -1,6 +1,6 @@
 ---
 name: product-coordinator
-description: "Use only for an explicit coordination-board task in the product domain: briefs prompt_architect, product_strategist, and spec_author, merges their prompt, framing, and specification evidence, and escalates to the parent session. (TR: ürün kapsam strateji analiz)"
+description: "Use only for an explicit coordination-board task in the product domain: briefs agentchef:prompt-architect, agentchef:product-strategist, and agentchef:spec-author, merges their prompt, framing, and specification evidence, and escalates to the parent session. (TR: ürün kapsam strateji analiz)"
 tools: Read, Grep, Glob, Agent(agentchef:prompt-architect, agentchef:product-strategist, agentchef:spec-author)
 model: sonnet
 effort: medium

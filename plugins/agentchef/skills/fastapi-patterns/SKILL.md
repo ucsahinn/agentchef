@@ -1,7 +1,6 @@
 ---
 name: fastapi-patterns
-description: FastAPI patterns for Pydantic v2 models, Annotated dependencies, auth status codes, async tests, and common pitfalls. Use when writing or reviewing FastAPI endpoints, auth, or tests, or upgrading older FastAPI code.
-disable-model-invocation: true
+description: "FastAPI patterns: Pydantic v2, Annotated dependencies, auth status codes, async tests. Use when writing, reviewing, or upgrading FastAPI code. (TR: FastAPI, Python API)"
 ---
 
 # FastAPI Patterns

@@ -6,7 +6,8 @@ import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { decide, resolveTarget } from "../../plugins/agentchef/scripts/routing-hint.mjs";
-import { decide as guard } from "../../plugins/agentchef/scripts/agent-spawn-guard.mjs";
+import { ROUTING_HINT_MAX_LENGTH, formatRoutingHint } from "../../plugins/agentchef/scripts/routing-recommendation.mjs";
+import { spawnAdvice as guard } from "../../plugins/agentchef/scripts/agent-spawn-guard.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = path.join(root, "plugins", "agentchef", "scripts", "routing-hint.mjs");
@@ -23,8 +24,8 @@ function run(stdin, env = {}) {
 
 test("a high-confidence prompt yields exactly one identifier-only line; the rest yield nothing", () => {
   const hit = decide(prompt("yayına al: sürüm çıkar, etiket oluştur ve GitHub release yap"), index, null);
-  assert.match(hit.line, /^AgentChef route \d+\.\d+\.\d+: release-or-publish \(high\) \| Skill aracıyla shipping-and-launch yükle \| verifier: release_verifier \(required\) \| Agent: agentchef:release-verifier, agentchef:test-verifier \| auto-spawn cap: 2$/);
-  assert.ok(hit.line.length <= 300);
+  assert.match(hit.line, /^AgentChef route \d+\.\d+\.\d+: release-or-publish \(high\) \| İLK ADIM: Skill aracıyla agentchef:shipping-and-launch yükle \| also: git-hygiene, open-pr \| verifier: agentchef:release-verifier \(required\) \| Agent: agentchef:release-verifier, agentchef:test-verifier \(küçük iş değilse kullan\) \| auto-spawn cap: 4 \| uymuyorsa nedenini tek satırda yaz ve geç$/);
+  assert.ok(hit.line.length <= ROUTING_HINT_MAX_LENGTH);
   assert.equal(decide(prompt("devam"), index, null).skipped, "short");
   assert.equal(decide(prompt("/agentchef:fetch"), index, null).skipped, "synthetic");
   assert.equal(decide(prompt("<task-notification> done </task-notification>"), index, null).skipped, "synthetic");
@@ -39,15 +40,45 @@ test("a high-confidence prompt yields exactly one identifier-only line; the rest
   assert.equal(decide({ hook_event_name: "UserPromptSubmit", prompt: 42 }, index, null).line, null);
 });
 
-test("a profile is hinted once per session", () => {
-  const state = { v: 1, hinted: ["release-or-publish"], skipped: { low: 0, synthetic: 0, short: 0, dedupe: 0, agent: 0 }, errors: 0 };
-  assert.equal(decide(prompt("deploy and publish the GitHub release"), index, state).skipped, "dedupe");
+test("a profile is not repeated while its hint is recent, and returns after twelve prompts", () => {
+  const state = (prompts) => ({ v: 2, prompts, hinted: ["release-or-publish"], at: [1], skipped: { low: 0, synthetic: 0, short: 0, dedupe: 0, agent: 0 }, errors: 0 });
+  assert.equal(decide(prompt("deploy and publish the GitHub release"), index, state(2)).skipped, "dedupe");
+  assert.equal(decide(prompt("deploy and publish the GitHub release"), index, state(12)).skipped, "dedupe");
+  assert.equal(decide(prompt("deploy and publish the GitHub release"), index, state(14)).profileId, "release-or-publish");
   assert.equal(decide(prompt("deploy and publish the GitHub release"), index, null).profileId, "release-or-publish");
 });
 
+test("short everyday requests are routed, short chat is not", () => {
+  assert.equal(decide(prompt("PR aç"), index, null).profileId, "release-or-publish");
+  assert.equal(decide(prompt("deploy et"), index, null).profileId, "release-or-publish");
+  for (const chat of ["devam", "tamam", "bittimi", "evet yap", "noldu yani"]) assert.equal(decide(prompt(chat), index, null).line, null, chat);
+});
+
+test("pasted hook error text does not route the turn", () => {
+  const pasted = "PreToolUse:Agent hook error: deploy and publish the GitHub release, security review";
+  assert.equal(decide(prompt(pasted), index, null).line, null);
+  const bracketed = "UserPromptSubmit hook [powershell -NoProfile -File hook.ps1] timed out";
+  assert.equal(decide(prompt(bracketed), index, null).line, null);
+  assert.equal(decide(prompt(`${pasted}\nGodot projesinde gdscript hatasını düzelt`), index, null).profileId, "game-dev-godot");
+});
+
+test("two strong candidates are both named instead of staying silent", () => {
+  const profile = (id, weight) => ({ ...index.profiles.find((entry) => entry.id === "code-review"), id, match: { ...index.profiles.find((entry) => entry.id === "code-review").match, phrases: [["ortak kelime", weight]], terms: [], excludeTerms: [] } });
+  const tied = { ...index, profiles: [profile("code-review", 14), profile("docs-and-adrs", 13)] };
+  assert.match(decide(prompt("ortak kelime geçen istek"), tied, null).line, /^AgentChef route [^|]+: code-review \(medium\) .*\| ikinci aday: docs-and-adrs \|/);
+});
+
+test("every profile's hint fits the line limit for both runtimes, with and without a second candidate", () => {
+  const longest = index.profiles.map((entry) => entry.id).sort((a, b) => b.length - a.length)[0];
+  for (const entry of index.profiles) for (const target of ["claude", "codex"]) for (const alternative of [undefined, longest]) {
+    const line = formatRoutingHint({ ...entry, confidence: "medium", alternative }, { version: "10.10.10", cap: 2, target });
+    assert.ok(line.length <= ROUTING_HINT_MAX_LENGTH, entry.id);
+  }
+});
+
 test("an explicit-only auto-skill is suggested, never loaded", () => {
-  const hit = decide(prompt("güvenlik incelemesi yap: kimlik doğrulama ve yetkilendirme"), index, null);
-  assert.match(hit.line, /\| suggest skill: security-best-practices \| verifier: security_auditor \(required\)/);
+  const hit = decide(prompt("gpt pro raporu geldi, raporu doğrula"), index, null);
+  assert.match(hit.line, /\| suggest skill: agentchef:gptpro-handoff \|.*verifier: agentchef:test-verifier \(suggested\)/);
 });
 
 test("the process never blocks a prompt: exit 0 and empty stderr on every path", () => {
@@ -146,20 +177,20 @@ test("the hint target follows --target, then AGENTCHEF_ROUTING_TARGET, then the 
 
 test("domain profiles route Godot, video, YouTube, reverse engineering, Beyin, and research prompts in Turkish and English", () => {
   const cases = [
-    ["Godot projesinde oyuncu zıplaması bozuk, gdscript düzelt", "game-dev-godot", /Skill aracıyla game-development yükle.*Agent: oyun-gelistirici/],
+    ["Godot projesinde oyuncu zıplaması bozuk, gdscript düzelt", "game-dev-godot", /Skill aracıyla agentchef:godot-patterns yükle.*Agent: oyun-gelistirici/],
     ["fix the jump in my Godot 4 project scene", "game-dev-godot", /oyun-gelistirici/],
     ["videoyu türkçe kurgu yap ve ffmpeg ile render al", "video-edit-render", /Skill aracıyla yt-turkce-kurgu yükle.*Agent: kare-dogrulayici/],
     ["youtube seo için başlık ve thumbnail öner", "youtube-channel", /Skill aracıyla yt-plan yükle/],
     ["bu apk dosyasını decompile et, tersine mühendislik yap", "reverse-engineering", /Skill aracıyla reverse-engineer-anything yükle.*MCP: rea, reva/],
     ["reverse engineer this binary with ghidra", "reverse-engineering", /reverse-engineer-anything/],
     ["beyin hafıza vault bozuk, kontrol et", "beyin-memory", /Skill aracıyla beyin-doktor yükle/],
-    ["detaylı araştır ve kaynaklarla araştırma raporu yaz", "evidence-backed-research", /Skill aracıyla evidence-research yükle \| also: anthropic-skills:deep-research/]
+    ["detaylı araştır ve kaynaklarla araştırma raporu yaz", "evidence-backed-research", /Skill aracıyla agentchef:evidence-research yükle \| also: anthropic-skills:deep-research/]
   ];
   for (const [text, id, shape] of cases) {
     const hit = decide(prompt(text), index, null);
     assert.equal(hit.profileId, id, text);
     assert.match(hit.line, shape, text);
-    assert.ok(hit.line.length <= 300);
+    assert.ok(hit.line.length <= ROUTING_HINT_MAX_LENGTH);
     // Codex never gets the user's Claude-only companion agents.
     assert.doesNotMatch(decide(prompt(text), index, null, { target: "codex" }).line, /oyun-gelistirici|kare-dogrulayici/);
   }
@@ -175,13 +206,14 @@ test("the spawn guard reads its specialist list from the plugin's own routing in
   for (const name of ["agent-spawn-guard.mjs", "hook-flags.mjs", "routing-recommendation.mjs", "routing-index.json"]) fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", name), path.join(copy, name));
   const call = (text, type = "general-purpose") => spawnSync(process.execPath, [path.join(copy, "agent-spawn-guard.mjs")], { input: JSON.stringify({ tool_name: "Agent", tool_input: { subagent_type: type, prompt: text } }), encoding: "utf8" });
   const godot = call("Godot projesinde gdscript hatasını düzelt");
-  assert.equal(godot.status, 2);
-  assert.match(godot.stderr, /^Choose a matching specialist instead of general-purpose: oyun-gelistirici, /);
-  assert.match(godot.stderr, /pass a model/);
+  const advice = (result) => JSON.parse(result.stdout).hookSpecificOutput;
+  assert.equal(godot.status, 0, "the spawn proceeds");
+  assert.equal(godot.stderr, "");
+  assert.deepEqual(Object.keys(advice(godot)), ["hookEventName", "additionalContext"], "advice carries no permission decision");
+  assert.match(advice(godot).additionalContext, /this kind of work oyun-gelistirici /);
   const search = call("find where the config parser is defined");
-  assert.match(search.stderr, /: Explore, agentchef:code-mapper/);
-  assert.equal(call("genel-gerekce: mixed research and edits\nfind x").status, 0);
-  assert.equal(call("anything", "Explore").status, 0);
+  assert.match(advice(search).additionalContext, /this kind of work Explore/);
+  for (const quiet of [call("anything", "Explore"), call("write a short poem about rain")]) assert.deepEqual([quiet.status, quiet.stdout], [0, ""]);
 });
 
 test("the spawn guard fails open, logs each distinct cause once, and falls back to the OS temp directory", () => {

@@ -1,6 +1,6 @@
 ---
 name: marketing-coordinator
-description: "Use only for an explicit coordination-board task in the marketing domain: briefs google_seo_auditor and docs_author, merges their discoverability and content evidence, and escalates to the parent session. (TR: pazarlama seo içerik keşif)"
+description: "Use only for an explicit coordination-board task in the marketing domain: briefs agentchef:google-seo-auditor and agentchef:docs-author, merges their discoverability and content evidence, and escalates to the parent session. (TR: pazarlama seo içerik keşif)"
 tools: Read, Grep, Glob, Agent(agentchef:google-seo-auditor, agentchef:docs-author)
 model: sonnet
 effort: medium

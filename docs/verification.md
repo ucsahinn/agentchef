@@ -283,7 +283,7 @@ It must show the expected profile, its Verifier and Auto-skill, and a `[hint]`
 line (from 1.3.4 ). Then start a no-write Codex turn with that
 request and confirm the assistant prints a `Routing plan:` line before acting
 and a `Routing result:` line at the end. An explicit-only skill such as
-`$security-best-practices` is suggested, not loaded, until you name it.
+`$gptpro-handoff` is suggested, not loaded, until you name it.
 
 For a compact end-user view of repo health, installed runtime drift, curated
 skills, configured MCPs, Codex CLI/login, doctor checks, attention items, and

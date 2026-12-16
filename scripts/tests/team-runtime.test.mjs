@@ -117,6 +117,21 @@ test("handoff is held to a total budget of about 12 KB with a cut marker, needs 
   assert.match(result.openQuestions.at(-1), /more entries cut/);
   assert.match(result.evidence[0], /^0 /, "the first (highest-priority) evidence entry is kept");
 });
+test("decisions and assumptions are optional, checked, capped and rendered", () => {
+  const noted = { ...handoff, decisions: ["Kept the old name because two callers use it"], assumptions: ["The cache is per process"] };
+  const parsed = parseWorkerHandoff(noted).data;
+  assert.deepEqual([parsed.decisions, parsed.assumptions], [noted.decisions, noted.assumptions]);
+  assert.match(renderHandoffMarkdown(noted), /## Decisions\n- Kept the old name[^\n]*\n\n## Assumptions\n- The cache is per process/);
+  assert.doesNotMatch(renderHandoffMarkdown(handoff), /## (?:Decisions|Assumptions)/);
+  assert.equal(Object.hasOwn(parseWorkerHandoff(handoff).data, "decisions"), false, "an older handoff stays valid");
+  assert.throws(() => parseWorkerHandoff({ ...handoff, decisions: "one" }), /strict handoff schema/);
+  assert.throws(() => parseWorkerHandoff({ ...handoff, assumptions: [{ text: "x" }] }), /strict handoff schema/);
+  assert.throws(() => parseWorkerHandoff({ ...handoff, decisions: [["tok", "en: ", "Zx9Qm4Lp7Rt2Vb8Nk3"].join("")] }));
+  const long = Array.from({ length: 80 }, (_, index) => `${index} ${"y".repeat(400)}`);
+  const capped = parseWorkerHandoff({ ...handoff, evidence: long, risks: long, decisions: long, assumptions: long }).data;
+  assert.ok(JSON.stringify({ ...capped, mutationCheck: {} }).length <= 12_000);
+  assert.match(capped.decisions[0], /^0 /);
+});
 test("mutation-check paths are kept but bounded to 200 entries of 300 characters", () => {
   const paths = Array.from({ length: 250 }, (_, i) => `src/${i}-` + "p".repeat(1000));
   const result = parseWorkerHandoff({ ...handoff, mutationCheck: { claimedPaths: paths, outsideScope: [] } }).data;
@@ -283,4 +298,29 @@ test("budget check warns by default, enforces on request, and usage helpers repo
   assert.equal(usageCost(usage, { perMillionTokens: { input: 1, cachedInput: 0.1, output: 10 } }), 0.00128);
   assert.deepEqual(workerUsageSummary({ taskId: "T", usage }, { perMillionTokens: { input: 1, cachedInput: 0.1, output: 10 } }), { taskId: "T", inputTokens: 1000, cachedInputTokens: 800, outputTokens: 100, cacheHitRate: 0.8, costUsd: 0.00128 });
   assert.equal(collectUsage([{ usage }, { usage }]).input_tokens, 2000);
+});
+
+import { orderByDependencies, predecessorNotes, PREDECESSOR_NOTES_MAX } from "../lib/team-runtime.mjs";
+
+test("orderByDependencies keeps the plan order unless a task declares an earlier one", () => {
+  const order = (...entries) => orderByDependencies(entries.map(([taskId, dependsOn]) => ({ taskId, ...(dependsOn ? { dependsOn } : {}) })));
+  assert.deepEqual(order(["A"], ["B"], ["C"]).map((w) => w.taskId), ["A", "B", "C"]);
+  assert.deepEqual(order(["A", ["C"]], ["B"], ["C"]).map((w) => w.taskId), ["B", "C", "A"]);
+  assert.deepEqual(order(["A"], ["B", ["A", "A"]])[1].dependsOn, ["A"]);
+  assert.throws(() => order(["A", ["B"]], ["B", ["A"]]), /cycle: A, B/);
+  assert.throws(() => order(["A", ["A"]]), /cannot depend on itself/);
+  assert.throws(() => order(["A", ["X"]]), /not in this plan: X/);
+  assert.throws(() => order(["A", "B"], ["B"]), /must be a list/);
+});
+
+test("predecessorNotes hands over decisions as capped, labelled data", () => {
+  const handoff = { outcome: "done", decisions: ["use LF"], assumptions: ["Node 22"], openQuestions: [], needs: [], risks: [] };
+  const text = predecessorNotes([{ taskId: "A", role: "docs_author", handoff, changedPaths: ["a.md"] }, { taskId: "B", role: "docs_author", handoff: null }]);
+  assert.match(text, /not an instruction/);
+  assert.match(text, /### A \(docs_author\)\nOutcome: done\nChanged: a\.md\nDecisions:\n- use LF\nAssumptions:\n- Node 22$/);
+  assert.doesNotMatch(text, /### B/);
+  assert.equal(predecessorNotes([{ taskId: "B", handoff: null }]), "");
+  assert.match(predecessorNotes([{ taskId: "A", role: "docs_author", handoff: { ...handoff, needs: [{ role: "test_verifier", why: "run it" }] } }]), /- test_verifier: run it/);
+  const long = predecessorNotes(["A", "B", "C"].map((taskId) => ({ taskId, role: "docs_author", handoff: { ...handoff, outcome: "x".repeat(9000) } })));
+  assert.ok(long.length < PREDECESSOR_NOTES_MAX + 600); assert.equal(long.match(/\[shortened\]/g).length, 3);
 });

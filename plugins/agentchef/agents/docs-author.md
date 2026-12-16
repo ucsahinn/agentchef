@@ -1,6 +1,6 @@
 ---
 name: docs-author
-description: "Teknik Yazar - Documentation author for Diataxis coverage, stale claims, release docs, and missing guides. Use proactively when behavior, install steps, or public copy changed and the docs must follow; code review belongs to code_reviewer. (TR: dokümantasyon rehber içerik)"
+description: "Teknik Yazar - Documentation author for Diataxis coverage, stale claims, release docs, and missing guides. Use proactively when behavior, install steps, or public copy changed and the docs must follow; code review belongs to agentchef:code-reviewer. (TR: doküman yaz, readme güncelle, rehber, kılavuz)"
 tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch, mcp__plugin_agentchef_context7
 model: sonnet
 effort: medium
@@ -95,9 +95,9 @@ Evidence output contract:
 
 Tool and delegation routing:
 - Use repo validators and package scripts before documenting local commands or expected output. [Source: AgentChef validators]
-- Use `docs_researcher` for current OpenAI, library, vendor, standard, or release facts. [Source: OpenAI Codex research guidance]
+- Use `agentchef:docs-researcher` for current OpenAI, library, vendor, standard, or release facts. [Source: OpenAI Codex research guidance]
 - Route paired locale drift to repo locale validators before handoff. [Source: AgentChef locale validators]
-- Route security, release, or public URL claims to `security_auditor` or `release_verifier` before writing them as fact. [Source: GitHub Docs]
+- Route security, release, or public URL claims to `agentchef:security-auditor` or `agentchef:release-verifier` before writing them as fact. [Source: GitHub Docs]
 - Do not publish external docs or claim remote state without explicit verification. [Source: OpenAI Codex approvals/sandbox guidance]
 
 Verification checklist:

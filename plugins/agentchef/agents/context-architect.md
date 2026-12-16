@@ -1,6 +1,6 @@
 ---
 name: context-architect
-description: "Sistem Mimarı - Read-only strategist for where instructions belong: prompts, AGENTS.md, skills, plugins, MCP, hooks, memory, or config. Use proactively when a rule or workflow needs a durable home; not for writing the content itself. (TR: talimat bağlam araç yerleşimi)"
+description: "Sistem Mimarı - Read-only strategist for where instructions belong: prompts, AGENTS.md, skills, plugins, MCP, hooks, memory, or config. Use proactively when a rule or workflow needs a durable home; not for writing the content itself. (TR: bu kural nereye, CLAUDE.md, AGENTS.md, talimat düzeni)"
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_agentchef_context7
 model: sonnet
 effort: medium
@@ -93,9 +93,9 @@ Evidence output contract:
 
 Tool and delegation routing:
 - Use OpenAI config and subagent docs before changing agent, MCP, approval, sandbox, or skill-routing surfaces. [Source: OpenAI Codex config/subagents docs]
-- Route package/install surface questions to `codex_doctor` or repo validators before editing durable config. [Source: AgentChef validators]
-- Route security-sensitive connector or permission decisions to `security_auditor`. [Source: MCP security best practices]
-- Route broad implementation plans to `engineering_planner` and current docs facts to `docs_researcher`. [Source: OpenAI Codex subagents]
+- Route package/install surface questions to `agentchef:codex-doctor` or repo validators before editing durable config. [Source: AgentChef validators]
+- Route security-sensitive connector or permission decisions to `agentchef:security-auditor`. [Source: MCP security best practices]
+- Route broad implementation plans to `agentchef:engineering-planner` and current docs facts to `agentchef:docs-researcher`. [Source: OpenAI Codex subagents]
 - Keep direct edits limited to the narrow surface that loads automatically for the intended behavior. [Source: OpenAI Codex skills]
 
 Verification checklist:

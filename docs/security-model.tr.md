@@ -247,7 +247,7 @@ bir autoVerify routing profili eslesti ve dosyalar degisti, boylece verifier'i
 gorev bitti denmeden once calisir; bagimsiz paralel is var; gurultulu log veya
 arastirma ana thread'den ayrilmali; kullanici acikca delegasyon istedi. Onemsiz,
 kesinlikle sirali, siki bagli ve tek dosyalik isler ana thread'de kalir;
-kullanici adlarini vermeden gorev basina en fazla 2 agent baslar. Otomatik rol
+kullanici adlarini vermeden gorev basina en fazla 4 agent baslar. Otomatik rol
 secimi aktif kullanici profilini override etmez.
 
 ## Install Planlama ve Çakışma Politikası
@@ -647,12 +647,12 @@ Tasarım ve tehditler
   Prompt metnini, eşleşen kelimeleri veya çalışma dizinini hiçbir yerde tutmaz.
 - Yüksek güvenli bir eşleşmede tam olarak bir satır düz metin yazar; satır sabit
   bir şablondan ve regex ile doğrulanmış katalog tanımlayıcılarından (profil,
-  skill, verifier, roller, spawn tavanı, plugin sürümü) üretilir, en fazla 300
-  karakterdir. Satır tavsiyedir; işin agent gerektirip gerektirmediğine model
+  skill, verifier, roller, spawn tavanı, plugin sürümü) üretilir, en fazla 400
+  karakterdir. İki aday da güçlü ama birbirine yakınsa satır ikisini de adlandırır. Satır tavsiyedir; işin agent gerektirip gerektirmediğine model
   yine kendisi karar verir.
 - Tek durumu, kullanıcının plugin-data veya geçici dizini altında, oturum
-  kimliğinin SHA-256 değeriyle adlandırılmış, profil tanımlayıcıları ve atlama
-  sayaçları içeren oturum başına bir dosyadır. Exclusive-create ve rename ile
+  kimliğinin SHA-256 değeriyle adlandırılmış, profil tanımlayıcıları, prompt
+  sayısı ve atlama sayaçları içeren oturum başına bir dosyadır. Exclusive-create ve rename ile
   yazılır; dizin ve dosya her okuma ve yazmadan önce symlink ve sahiplik
   açısından kontrol edilir. Hook yalnız yedi günden eski kendi dosyalarını siler.
 - Her hata, düşük güvenli eşleşme, kısa veya sentetik tur, subagent turu ya da
@@ -670,9 +670,11 @@ Tasarım ve tehditler
 
 Starter, ad-hoc ve incelenmemiş context injection'ı reddeder. Kullanıcının
 kurduğu Beyin'in vault context hook'ları gibi incelenmiş bir companion ek
-context sağlayabilir. Bu izin, AgentChef içinde otomatik `SessionStart`
-injection'ını, `hookSpecificOutput.additionalContext` kullanımını, başka bir
-AgentChef prompt hook'unu, ilgisiz hook runtime'larını, plugin-bundled MCP/app
+context sağlayabilir. AgentChef içinde `hookSpecificOutput.additionalContext`
+yalnız incelenmiş tek dosyada serbesttir: uygun uzmanların adını veren ve prompt
+metnini geri yazmayan `agent-spawn-guard.mjs`. Bu izin, AgentChef içinde
+otomatik `SessionStart` injection'ını, aynı alanın başka dosyada kullanımını,
+başka bir AgentChef prompt hook'unu, ilgisiz hook runtime'larını, plugin-bundled MCP/app
 yüzeylerini veya `Write` capability'sini kapsamaz. `scripts/security-audit.mjs`
 her hook olay adını yalnız ilgili incelenmiş dosya için allowlist'e alır, Codex hook dosyasını
 ve Claude manifestini renderer sabitleriyle birebir karşılaştırır, her
@@ -707,7 +709,7 @@ olmalı ve yedi günden eski olmamalıdır.
 
 Takım modu 1.6.0'dan itibaren her kurulumda açıktır. Bir süreçte takım
 yürütmesini kapatmak için `AGENTCHEF_TEAM_MODE=off` ayarlayın; `team-conductor`
-skill'i bu değişkeni sizin yerinize değiştirmez. Skill yalnız açık çağrılır.
+skill'i bu değişkeni sizin yerinize değiştirmez. Skill yalnız kullanıcı istediğinde koşu başlatır.
 Etkileşimli Claude oturumu koşuyu
 planlayıp kapıları yönetirken motor ayrı worktree'lerde canlı kapasite
 önerisinin izin verdiği kadar (sert tavan 8) allowlist Codex `exec` worker'ı başlatır. Motor kullanıcının tek kullanımlık başlatma ve merge

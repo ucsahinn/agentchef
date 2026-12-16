@@ -8,7 +8,8 @@
 // What it never does: block the prompt (exit code is always 0, output is never
 // JSON), write to stderr, keep prompt text or matched words anywhere, start a
 // process, or touch the network. Its only state is a per-session file of
-// profile identifiers and counters so a profile is hinted once per session.
+// profile identifiers and counters so a profile is not hinted again until
+// REHINT_AFTER_PROMPTS further prompts have passed.
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -26,6 +27,13 @@ const STDIN_LIMIT = 1_000_000;
 const STDIN_DEADLINE_MS = 2000;
 const MIN_PROMPT_CHARS = 8;
 const MIN_PROMPT_TOKENS = 2;
+// A long session is compacted along the way and then no longer holds the first
+// hint, so the same profile may be hinted again after this many prompts.
+const REHINT_AFTER_PROMPTS = 12;
+// Two profiles that both reach this score are named together instead of neither.
+const STRONG_SCORE = 12;
+// A pasted hook error names guards, agents, and tools; it is not the task.
+const HOOK_ERROR_LINE = /\bhook (?:blocking )?error\b|\bhook \[[^\]]*\]?/i;
 // A prompt that starts like one of these is a synthetic turn (a tool result,
 // an agent report, a system notice, a message from another session), not
 // something the user typed. Claude Code wraps a peer session's message in a
@@ -113,18 +121,20 @@ function stateDirectory() {
 }
 
 function emptyState() {
-  return { v: 1, hinted: [], skipped: { low: 0, synthetic: 0, short: 0, dedupe: 0, agent: 0 }, errors: 0 };
+  return { v: 2, prompts: 0, hinted: [], at: [], skipped: { low: 0, synthetic: 0, short: 0, dedupe: 0, agent: 0 }, errors: 0 };
 }
 
 function validState(candidate) {
-  if (!candidate || candidate.v !== 1 || !Array.isArray(candidate.hinted) || !candidate.hinted.every(isIdentifier)) return null;
+  if (!candidate || candidate.v !== 2 || !Array.isArray(candidate.hinted) || !candidate.hinted.every(isIdentifier)) return null;
+  const count = (value) => Number.isInteger(value) && value >= 0;
+  if (!count(candidate.prompts) || !Array.isArray(candidate.at) || candidate.at.length !== candidate.hinted.length || !candidate.at.every(count)) return null;
   const skipped = candidate.skipped;
   if (!skipped || typeof skipped !== "object") return null;
   for (const key of ["low", "synthetic", "short", "dedupe", "agent"]) {
     if (!Number.isInteger(skipped[key]) || skipped[key] < 0) return null;
   }
   if (!Number.isInteger(candidate.errors) || candidate.errors < 0) return null;
-  return { v: 1, hinted: [...candidate.hinted], skipped: { ...skipped }, errors: candidate.errors };
+  return { v: 2, prompts: candidate.prompts, hinted: [...candidate.hinted], at: [...candidate.at], skipped: { ...skipped }, errors: candidate.errors };
 }
 
 function openState(sessionId) {
@@ -181,8 +191,22 @@ function skipReason(input, prompt) {
   const lower = text.toLowerCase();
   if (SYNTHETIC_PREFIXES.some((prefix) => lower.startsWith(prefix))) return "synthetic";
   if (COMMAND_PREFIXES.some((prefix) => text.startsWith(prefix))) return "synthetic";
-  if (text.length < MIN_PROMPT_CHARS || tokens(text).length < MIN_PROMPT_TOKENS) return "short";
   return null;
+}
+
+function isShort(text) {
+  return text.trim().length < MIN_PROMPT_CHARS || tokens(text).length < MIN_PROMPT_TOKENS;
+}
+
+function recentlyHinted(state, id) {
+  const position = state ? state.hinted.indexOf(id) : -1;
+  return position >= 0 && state.prompts - state.at[position] < REHINT_AFTER_PROMPTS;
+}
+
+function rememberHint(state, id) {
+  const position = state.hinted.indexOf(id);
+  if (position >= 0) state.at[position] = state.prompts;
+  else { state.hinted.push(id); state.at.push(state.prompts); }
 }
 
 // The hook file of each CLI passes its own --target (Codex: hooks/routing-hint.json
@@ -204,9 +228,12 @@ export function decide(input, index, state, { target = "claude" } = {}) {
   if (input.hook_event_name !== "UserPromptSubmit" || typeof input.prompt !== "string") return { line: null, skipped: null };
   const reason = skipReason(input, input.prompt);
   if (reason) return { line: null, skipped: reason };
-  const [top] = recommendProfiles(index.profiles, input.prompt, 1);
-  if (!top || top.confidence !== "high") return { line: null, skipped: "low" };
-  if (state?.hinted.includes(top.profile.id)) return { line: null, skipped: "dedupe" };
+  const text = input.prompt.split(/\r?\n/).filter((line) => !HOOK_ERROR_LINE.test(line)).join("\n");
+  const [top, second] = recommendProfiles(index.profiles, text, 2);
+  const tied = Boolean(top && second) && top.confidence !== "high" && top.score >= STRONG_SCORE && second.score >= STRONG_SCORE;
+  // A short prompt still counts when it names the work ("PR aç"); "devam" does not.
+  if (!top || (top.confidence !== "high" && !tied)) return { line: null, skipped: isShort(text) ? "short" : "low" };
+  if (recentlyHinted(state, top.profile.id)) return { line: null, skipped: "dedupe" };
   const profile = top.profile;
   const line = formatRoutingHint({
     id: profile.id,
@@ -216,7 +243,8 @@ export function decide(input, index, state, { target = "claude" } = {}) {
     verifier: profile.verifier,
     autoVerify: profile.autoVerify,
     agents: profile.agents,
-    companions: profile.companions
+    companions: profile.companions,
+    alternative: tied ? second.profile.id : null
   }, { version: index.pluginVersion, cap: index.cap, target });
   if (/^[\[{]/.test(line)) return { line: null, skipped: "low" };
   return { line, skipped: null, profileId: profile.id };
@@ -244,7 +272,8 @@ async function main() {
   }
   if (handle) {
     if (outcome.skipped) handle.state.skipped[outcome.skipped] += 1;
-    if (outcome.profileId) handle.state.hinted.push(outcome.profileId);
+    if (outcome.skipped !== "synthetic" && outcome.skipped !== "agent") handle.state.prompts += 1;
+    if (outcome.profileId) rememberHint(handle.state, outcome.profileId);
     saveState(handle);
     collectGarbage(handle.directory);
   }

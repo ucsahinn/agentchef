@@ -1,7 +1,6 @@
 ---
 name: frontend-slides-ui-demo
-description: Build HTML slide decks that fit every viewport and scripted Playwright UI demos that rehearse before recording. Use when the user asks for a presentation page or a recorded product walkthrough.
-disable-model-invocation: true
+description: "HTML slide decks that fit every screen and rehearsed Playwright product demos. Use when asked for a presentation page or recorded walkthrough. (TR: sunum, slayt, ürün tanıtım kaydı)"
 ---
 
 # Frontend Slides and UI Demo

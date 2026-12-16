@@ -2,12 +2,60 @@
 
 ## Unreleased
 
+- Team runs: `fix --run <runId>` carries out the fix round that a failed
+  verification only recorded before. The worker that owns the files named in the
+  findings repairs the integration branch in one commit, checks rerun, and lead
+  review and verification start over. `integrate --recheck` now also accepts a
+  conductor repair after a failed verification. A round that was interrupted can
+  be started again: its uncommitted leftovers are kept as a patch in the run
+  directory first, and a reused process id no longer looks like a live round.
+- Team runs: overlapping write scopes are accepted when the plan orders the two
+  workers with `dependsOn`.
+- Hooks: `git-bypass-guard` no longer treats `rg --pre` and `--hostname-bin`,
+  which run a program, as plain text search.
+- Team runs: workers pass context on. Handoffs carry `decisions` and
+  `assumptions`; a plan may declare `dependsOn` per worker (cycles and unknown
+  ids are refused); a dependent worker's prompt includes its predecessors'
+  results. A report-only or unchanged predecessor no longer fails its dependents,
+  and a read-only dependent is no longer flagged for patches it inherited.
+- Claude agents: descriptions and role bodies name other roles by the name
+  Claude lists (`agentchef:test-verifier`), not the catalog id, and the Turkish
+  trigger words are everyday phrases ("çalışmıyor", "test et", "yavaş").
 - Hooks: `git-bypass-guard` (PreToolUse, Bash/PowerShell) blocks `--no-verify`
   and its prefixes, `core.hooksPath` overrides, `HUSKY=0`, hook-directory
-  removal and encoded or split variants. `config-protection` asks before an
+  removal and encoded or split variants; text that is only printed or searched
+  for is let through. `config-protection` asks before an
   existing lint, format or tsconfig file is edited. `skill-usage` records
   skill runs locally. `AGENTCHEF_HOOK_PROFILE` (minimal, standard, strict) and
   `AGENTCHEF_HOOKS_DISABLED` tune the hooks.
+- Working agreement: the main session delegates without asking first when a
+  spawn condition holds, up to 4 agents per task instead of 2. It keeps working
+  while agents run and never polls with `sleep`. Restoring dependencies a
+  lockfile already declares needs no approval; new, upgraded and system-wide
+  installs still do. Small direct tasks no longer need the two routing lines.
+- Spawn guard: the main session is no longer blocked when it starts
+  `general-purpose`; it gets one line naming fitting specialists instead, and
+  brief warnings now reach the model. Coordinator and worker rules are
+  unchanged.
+- Routing: a `verification-run` profile covers "run the tests, lint and build and
+  tell me the result". Reports of finished work and refusals ("hatayı düzelttim",
+  "testleri çalıştırma") no longer count as requests for longer verbs either.
+- Routing hint: short everyday requests are routed, the line reads as a direct
+  instruction with a written way out, two strong candidates are both named, a
+  profile is named again after 12 prompts, and pasted hook errors are ignored.
+  The line limit is 400 characters; extra skills are left out when the line
+  would be longer. On Claude, skills and agents are named with the
+  `agentchef:` prefix the tools expect.
+- Phrase matching: short verbs match in their spoken forms ("prd yazalım"),
+  up to two filler words may stand inside a phrase ("siteyi bi tara"), and a
+  refusal or a report of finished work ("yazma", "yazdım") is not a request.
+- Session-start map: lists every routing profile except the explicit-only
+  ones, names companion agents, and may use 44 lines and 4 KB.
+- Routing profiles: sixteen new ones (backend API, database, server
+  operations, Windows automation, performance, animation, planning, native game
+  client, localization, product requirements, content writing, competitor
+  analysis, diagrams, slide decks, agent loops, site perimeter audit) and
+  everyday Turkish phrases; the corpus grew to 127 cases and 35 negatives.
 - Verifier gate: only counts prompts whose own turn edited files; warns on
   gate-evasion attempts.
 - Claude settings fragment: deny rules for credential paths (`~/.ssh`,
@@ -16,8 +64,11 @@
   (`AGENTCHEF_ALLOW_NO_GITLEAKS=1` to opt out).
 - Routing: Turkish trigger terms; routing-quality corpus with thresholds;
   guard corpus with zero bypasses.
-- Skills: 19 explicit-only bundled skills; role templates and references gain
+- Skills: 18 skills Claude could not load on its own are unlocked; eight stay
+  explicit-only. `team-conductor` says when a team run is the right choice; role templates and references gain
   review verdicts, lane and stop rules, and an untrusted-repo protocol.
+- Tests: `npm test` runs every test file, and the harness inventory counts in
+  the docs are checked.
 - Gates: leak gate over git history, package-closure gate, skill lints
   (description length, code fences), local-provenance refusal, MCP default
   policy, install-plan module fields, reviewed IOC exceptions.

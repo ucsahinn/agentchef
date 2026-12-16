@@ -1,7 +1,6 @@
 ---
 name: loop-design-check
-description: Design or review an automated agent loop (retry, improve, nightly, or self-repair loop) for a machine-checkable goal, an independent judge, hard limits, and a human final switch. Use before building a loop or when an existing one runs away or stalls.
-disable-model-invocation: true
+description: "Check an automated agent loop for a testable goal, independent judge, hard limits, and escalation. Use before building a loop or when one stalls or runs away. (TR: ajan döngüsü, sonsuz döngü)"
 ---
 
 # Loop Design Check

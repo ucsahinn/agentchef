@@ -267,14 +267,15 @@ for (const file of files) {
   if (/^(?:templates|plugins)\//.test(rel)) {
     // Each hook event name may appear only in the files reviewed for it (and
     // in the Claude manifest while that manifest matches the renderer). The
-    // context-injection fields and foreign hook runtimes are allowed nowhere.
+    // spawn guard alone may add context: fixed text plus agent names from the
+    // plugin's own index. Foreign hook runtimes are allowed nowhere.
     const hookInjectionPatterns = [
       { pattern: /\b(?:SessionStart|PreCompact|SessionEnd)\b/, allowed: ["plugins/agentchef/hooks/process-hygiene.json", "plugins/agentchef/scripts/codex-process-hygiene.mjs"], manifest: true },
       { pattern: /\bUserPromptSubmit\b/, allowed: ["plugins/agentchef/hooks/routing-hint.json", "plugins/agentchef/scripts/routing-hint.mjs"], manifest: true },
       { pattern: /\bPreToolUse\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs", "plugins/agentchef/scripts/git-bypass-guard.mjs", "plugins/agentchef/hooks/git-bypass-guard.json", "plugins/agentchef/scripts/config-protection.mjs"], manifest: true },
       { pattern: /\bPostToolUse\b/, allowed: ["plugins/agentchef/scripts/skill-usage.mjs"], manifest: true },
-      { pattern: /\bhookSpecificOutput\b/, allowed: ["plugins/agentchef/scripts/config-protection.mjs"], manifest: false },
-      { pattern: /\badditionalContext\b/, allowed: [], manifest: false },
+      { pattern: /\bhookSpecificOutput\b/, allowed: ["plugins/agentchef/scripts/config-protection.mjs", "plugins/agentchef/scripts/agent-spawn-guard.mjs"], manifest: false },
+      { pattern: /\badditionalContext\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs"], manifest: false },
       { pattern: /\bECC_SESSION_START_CONTEXT\b/, allowed: [], manifest: false },
       { pattern: /(?:^|[\\/])instincts[\\/]/i, allowed: [], manifest: false },
       { pattern: /\blearned skills?\b/i, allowed: [], manifest: false }

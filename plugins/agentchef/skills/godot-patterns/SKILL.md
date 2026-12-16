@@ -1,7 +1,6 @@
 ---
 name: godot-patterns
-description: Godot 4 GDScript patterns and test setup. Use when writing, reviewing, or testing GDScript, scenes, signals, or .tres resources, or when a game bug smells like a freed node, shared resource, or untyped code.
-disable-model-invocation: true
+description: "Godot 4 GDScript patterns and headless tests. Use when writing, reviewing, or testing GDScript, scenes, signals, or .tres files, or fixing a Godot bug. (TR: Godot, oyun, sahne, oyuncu, düşman)"
 ---
 
 # Godot Patterns

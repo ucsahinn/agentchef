@@ -1,7 +1,6 @@
 ---
 name: database-migrations
-description: Safe schema and data migration patterns with expand-contract, concurrent indexes, Prisma create-only, and Postgres performance checks. Use when writing, reviewing, or sequencing database migrations or fixing slow Postgres queries.
-disable-model-invocation: true
+description: "Safe schema and data migrations, concurrent indexes, and slow Postgres query checks. Use when writing, reviewing, or ordering migrations. (TR: veritabanı, tablo ekle, göç, yavaş sorgu)"
 ---
 
 # Database Migrations

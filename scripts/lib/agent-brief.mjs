@@ -35,7 +35,9 @@ export const HANDOFF_FIELDS = Object.freeze([
   { key: "openQuestions", labels: ["Open questions", "Open question", "Unresolved questions", "Açık sorular", "Acik sorular", "Açık soru", "Acik soru"] },
   { key: "nextVerification", labels: ["Next verification", "Next verification need", "Sıradaki doğrulama", "Siradaki dogrulama", "Sonraki doğrulama", "Sonraki dogrulama"] },
   { key: "verdict", labels: ["Verdict", "Sonuç sınıfı", "Sonuc sinifi"], optional: true },
-  { key: "mutationCheck", labels: ["Mutation check", "Mutasyon kontrolü", "Mutasyon kontrolu"], optional: true }
+  { key: "mutationCheck", labels: ["Mutation check", "Mutasyon kontrolü", "Mutasyon kontrolu"], optional: true },
+  { key: "decisions", labels: ["Decisions", "Kararlar"], optional: true, note: true },
+  { key: "assumptions", labels: ["Assumptions", "Varsayımlar", "Varsayimlar"], optional: true, note: true }
 ]);
 
 const VERDICTS = new Map([
@@ -89,6 +91,11 @@ function labelPattern(fields) {
   return { pattern, keyFor };
 }
 
+// Strict readers need the verdict and the mutation check; notes stay optional.
+function isRequired(field, strict) {
+  return !field.optional || (strict && !field.note);
+}
+
 function parseFields(text, fields, { strict = false } = {}) {
   const { pattern, keyFor } = labelPattern(fields);
   const values = {};
@@ -109,7 +116,7 @@ function parseFields(text, fields, { strict = false } = {}) {
     if (current) values[current] = `${values[current]}\n${line}`;
   }
   const trimmed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]));
-  const required = fields.filter((field) => !field.optional || strict);
+  const required = fields.filter((field) => isRequired(field, strict));
   const missing = required.filter((field) => !trimmed[field.key]).map((field) => field.labels[0]);
   const warnings = [];
   if (trimmed.verdict && !normalizeVerdict(trimmed.verdict)) warnings.push(`Unknown verdict: ${trimmed.verdict}`);
@@ -135,7 +142,7 @@ function parseJsonFields(text, fields, { strict = false } = {}) {
   try { data = JSON.parse(text); } catch { return { ok: false, fields: {}, missing: ['Valid JSON'], warnings: [] }; }
   const allowed = new Set(fields.map(field => field.key));
   const invalid = Object.keys(data).filter(key => !allowed.has(key) || typeof data[key] !== 'string' || !data[key].trim());
-  const missing = fields.filter(field => (!field.optional || strict) && !data[field.key]?.trim?.()).map(field => field.labels[0]);
+  const missing = fields.filter(field => isRequired(field, strict) && !data[field.key]?.trim?.()).map(field => field.labels[0]);
   return { ok: !invalid.length && !missing.length, fields: data, missing: [...missing, ...invalid.map(key => `Invalid JSON field: ${key}`)], warnings: [] };
 }
 

@@ -6,7 +6,7 @@
 - Complete each request end to end: inspect, plan when useful, implement, verify, and report the important outcome.
 - Use high autonomy for reversible local reads, edits, lint, tests, builds, browser evidence, skills, and bounded read-heavy tools.
 - Treat repository package scripts as code execution: inspect the exact script and honor command-policy prompts even when the task authorizes local verification.
-- Approval gates: ask before destructive operations, installs or upgrades, credential changes or secret rotation, account or database writes, production or external writes, billing or permission changes, stopping user processes, commit, push, merge, release, publish, or deploy; do none of these unless explicitly requested.
+- Approval gates: ask before destructive operations, system-wide installs, new or upgraded dependencies (restoring what a lockfile already declares is not one), credential changes or secret rotation, account or database writes, production or external writes, billing or permission changes, stopping user processes, commit, push, merge, release, publish, or deploy; do none of these unless explicitly requested.
 - Prefer repo-local `AGENTS.md`, scripts, package managers, helpers, and naming conventions. Use `rg` or `rg --files` first. Keep reads and edits scoped.
 - Preserve user work; never revert, overwrite, delete, clean, prune, or reformat unrelated changes.
 - A Beyin kill guard may hard-block name-based process kills; target a PID instead.
@@ -22,13 +22,13 @@
 - Classify non-trivial work against installed agents, skills, MCPs, and profile/config flags, then use the narrowest useful route; use `$adaptive-agent-routing` when routing details, aliases, specialist ownership, or surface placement materially affect the task.
 - Role selection is automatic when delegation is useful; keep the session's own model and profile, let roles run on the catalog worker model with inherited reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
 - Role ids are snake_case (`code_mapper`).
-- Prefer the matching specialist over `general-purpose` whenever one fits (search work: Explore or `code-mapper`); spawn `general-purpose` only when none fits, and then pass a model explicitly.
+- Prefer the matching specialist over `general-purpose` whenever one fits (search work: Explore or `code-mapper`); spawn `general-purpose` only when none fits.
 - Treat `agents.max_threads = 10` (alias of `agents.max_concurrent_threads_per_session`) as a capacity ceiling, not a target. Size the workers per task to the work and to the live capacity recommendation (`beyin kapasite`, or free RAM at 1.5 GB per worker), never above 8; a request above the recommendation is refused with the measured reason (a coordinator is not counted).
 - "Takım koşusu" (team run) means `beyin takim`, the AgentChef team run with Codex workers and the `baslat`/`birlestir` gates.
 - Spawn an agent only when one of these holds: an autoVerify routing profile matched and files changed, so its verifier runs before the task is reported done; independent parallel work exists; noisy logs or research should be isolated from the main thread; the user explicitly requests delegation.
 - Do not spawn for trivial work, strictly sequential work, tightly coupled work, single-file work where delegation adds coordination cost.
 - When a request matches a routing profile (the routing-hint line, or your own classification), load the profile's auto-skill first; if that skill is explicit-only, suggest it instead. If files changed and the profile's verifier is required (`data-systems`, `frontend-ui`, `security-sensitive`, `mcp-connector-change`, `release-or-publish`), run that verifier before reporting done; otherwise suggest it.
-- Start at most 2 agents per task without the user naming them; more needs their explicit request. Agents the user names are not counted, and the live capacity limit still applies. The routing-hint line is advice: you still judge the need.
+- When one of those holds, delegate without asking first. Start at most 4 agents per task without the user naming them; more needs their explicit request. Agents the user names are not counted, and the live capacity limit still applies. The routing-hint line is advice: you still judge the need.
 - Keep write-heavy implementation in the main thread (subagents only for read-only exploration or independent parallel work) unless the user requests split write scopes. If agents may edit, give them non-overlapping files. The parent merges and reruns every Done-when check before verification (merge rules: `references/board-rules.md`).
 - Agents inherit approval and sandbox boundaries; never use delegation to bypass them.
 - AgentSpace worker sessions must start from a Codex home whose root config keeps `sandbox_mode = "workspace-write"`, `approval_policy = "on-request"`, and `approvals_reviewer = "auto_review"`; an isolated account profile does not inherit these keys from another Codex home.
@@ -37,7 +37,7 @@
 - Specialist workers must not spawn agents; when another role is needed, they name it under Open questions (`needs: <role> - <why>`) and the parent decides.
 - Coordinator-to-coordinator communication is a parent-routed handoff (an escalation), not direct peer spawning; include the question, evidence, conflict, decision needed, and verification need.
 - Never inject or request private AgentSpace memory, sessions, credentials, or other machine-local context in coordinator or worker prompts.
-- Wait for requested agents unless the user explicitly asks for background work. Close completed agent threads when the runtime exposes that operation.
+- Keep working on independent parts while agents run, and wait for a result before reporting anything that depends on it. Never poll with `sleep`; use a background task or a monitor. Close completed agent threads when the runtime exposes that operation.
 
 ## Explicit Coordination Board Workflow
 
@@ -45,8 +45,8 @@
 
 ## Routing Visibility
 
-- Use one compact initial line, `Routing plan:`, naming selected agents, skills, MCPs, commands, and intentional skips.
-- Use one compact final table or line, `Routing result:`, with completed, failed, blocked, and skipped surfaces plus evidence.
+- For delegated or multi-surface work, use one compact initial line, `Routing plan:`, naming selected agents, skills, MCPs, commands, and intentional skips.
+- Close that work with one compact final table or line, `Routing result:`, with completed, failed, blocked, and skipped surfaces plus evidence. Small direct tasks need neither line.
 - No per-agent, skill, or MCP lifecycle messages unless the user asks for verbose routing telemetry. If an obvious route is skipped, state the concrete reason once.
 
 ## Context Surface Placement

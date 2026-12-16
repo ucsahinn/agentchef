@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $loop-design-check to review the proposed or existing agent loop for a machine-checkable goal, independent judge, hard limits, and a human final switch."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

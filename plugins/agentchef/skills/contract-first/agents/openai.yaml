@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $contract-first to change the shared schema first, classify compatibility, then update producers, consumers, and contract tests."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

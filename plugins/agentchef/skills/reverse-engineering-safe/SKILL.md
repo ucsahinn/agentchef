@@ -1,7 +1,6 @@
 ---
 name: reverse-engineering-safe
-description: Lightweight, evidence-labeled reverse engineering of binaries, Electron apps, and file formats on an isolated copy. Use when the user owns or is authorized to analyze an artifact and needs to know what it does without running it.
-disable-model-invocation: true
+description: "Evidence-labeled analysis of binaries, Electron apps, and file formats on an isolated copy. Use when the user may analyze an artifact and wants to know what it does. (TR: tersine mühendislik, exe incele)"
 ---
 
 # Reverse Engineering (Safe)

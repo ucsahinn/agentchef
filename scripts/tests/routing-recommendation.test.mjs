@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { recommendProfiles } from "../lib/routing-recommendation.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const board = path.join(root, "scripts", "codex-routing-board.mjs");
@@ -67,4 +68,32 @@ test("unmatched task returns no advisory route", () => {
   const report = run("--task", "zzzxqv unmatched token", "--json");
   assert.deepEqual(report.taskRecommendation.recommendations, []);
   assert.deepEqual(report.profiles, []);
+});
+
+const phraseProfile = (phrase) => [{ id: "sample", match: { phrases: [[phrase, 10]] } }];
+const fires = (phrase, task) => recommendProfiles(phraseProfile(phrase), task).length > 0;
+
+test("short everyday verbs match in their spoken forms", () => {
+  for (const task of ["prd yaz", "prd yazalım", "prd yazar mısın", "prd yazsana", "prd yazıver"]) assert.ok(fires("prd yaz", task), task);
+  for (const task of ["onu deploy edelim", "deploy eder misin", "deploy etsene"]) assert.ok(fires("deploy et", task), task);
+  assert.ok(fires("siteyi tara", "siteyi tarasana"));
+});
+
+test("a refusal or a report of finished work is not a request", () => {
+  for (const task of ["prd yazma", "prd yazmayalım", "prd yazmayın", "prd yazdı", "prd yazdım", "prd yazdık", "prd yazmış"]) assert.ok(!fires("prd yaz", task), task);
+  for (const task of ["deploy etme", "deploy ettim", "deploy ettiler"]) assert.ok(!fires("deploy et", task), task);
+  for (const task of ["hatayı düzelttim", "hatayı düzelttik", "hatayı düzeltmiş", "hatayı düzeltme", "hatayı düzeltmeyin", "hatayı düzeltmeden devam et"]) assert.ok(!fires("hatayi duzelt", task), task);
+  for (const task of ["hatayı düzeltsene", "hatayı düzeltir misin", "hatayı düzeltelim", "hatayı düzeltme işini bitir"]) assert.ok(fires("hatayi duzelt", task), task);
+});
+
+test("a short verb never matches on its own inflection outside a phrase", () => {
+  assert.ok(!fires("yaz", "yazalım"));
+  assert.ok(!fires("prd yaz", "prd yazılımı"));
+});
+
+test("at most two filler words may stand between the parts of a phrase", () => {
+  assert.ok(fires("siteyi tara", "siteyi bi tara"));
+  assert.ok(fires("siteyi tara", "siteyi bana bir tara"));
+  assert.ok(!fires("siteyi tara", "siteyi bana bir hele tara"));
+  assert.ok(!fires("siteyi tara", "siteyi kapat tara"));
 });

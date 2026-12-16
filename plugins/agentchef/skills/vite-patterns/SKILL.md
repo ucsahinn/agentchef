@@ -1,7 +1,6 @@
 ---
 name: vite-patterns
-description: Vite configuration and build pitfalls covering loadEnv exposure, env prefixes, type-checking, stale chunks after deploy, and barrel files. Use when writing or reviewing vite.config files, env handling, or Vite build and deploy problems.
-disable-model-invocation: true
+description: "Vite config and build pitfalls: env exposure, prefixes, type checks, stale chunks, barrel files. Use when editing vite.config or fixing a Vite build or deploy. (TR: Vite, derleme hatası)"
 ---
 
 # Vite Patterns

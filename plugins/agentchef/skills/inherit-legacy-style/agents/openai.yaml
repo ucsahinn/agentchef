@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $inherit-legacy-style to scan naming, structure, idioms, and formatting in this repo and draft style rules for approval."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

@@ -172,7 +172,7 @@ names:
   (`implicitInvocation: false`, see [Skills](skills.md)) is suggested to you
   instead of being loaded.
 
-At most 2 agents start per task without you naming them; agents you name are not
+At most 4 agents start per task without you naming them; agents you name are not
 counted, and the live capacity limit still applies. The matching is
 advice: the main session still judges whether the work needs an agent.
 
@@ -251,11 +251,11 @@ on the `Agent` tool (`plugins/agentchef/scripts/agent-spawn-guard.mjs`):
   so it is denied.
 - Any spawn by an AgentChef worker is denied, and so is any spawn by an
   AgentChef-named caller the plugin has no agent file for.
-- In the main session, a missing, blank, or `general-purpose` target is denied
-  once with 3–5 suggested `agentchef:<kebab-name>` specialists, selected from a
-  matched routing profile when possible. To deliberately use `general-purpose`,
-  start the prompt with `genel-gerekce: <why no specialist fits>`. A named
-  specialist, built-in, user agent, or other plugin agent passes this check.
+- The main session is never blocked. When it starts a missing, blank, or
+  `general-purpose` target and a routing profile matches the description or
+  prompt, the hook adds one line of context that names up to three fitting
+  specialists for the next such spawn. The running agent is left alone, nothing
+  is suggested when nothing fits, and the prompt text is never echoed.
 - A session started with `claude --agent agentchef:<role>` runs under that
   role's existing rule. Input the hook cannot read, or an internal guard error,
   is let through so Claude Code's own rules decide.
@@ -282,8 +282,11 @@ guidance only when it runs as a subagent.
   failure is "pre-existing" gets a warning on stderr (exit 0).
 - **Intent index (Claude Code).** A `SessionStart` hook
   (`plugins/agentchef/scripts/intent-index.mjs`) prints one compact
-  `intent -> tool` list (at most 30 lines and 2 KB, catalog identifiers only)
-  generated from the plugin's `routing-index.json`. It reads one local file,
+  `request -> skill | agent` map (at most 44 lines and 4 KB; catalog
+  identifiers and the companion names listed in the routing profiles)
+  generated from the plugin's `routing-index.json`. Names are printed as the
+  Skill and Agent tools accept them, so plugin entries carry the `agentchef:`
+  prefix, and profiles with an explicit-only skill are left out. It reads one local file,
   fails open, and `AGENTCHEF_INTENT_INDEX=off` disables it.
 - **Repo map (prototype).** `node scripts/repo-map.mjs [dir] --budget <tokens>`
   prints a ranked file and symbol outline (regex for js, ts, mjs, py, ps1, gd)
@@ -477,8 +480,8 @@ Claude Code (checked 2026-10-05 against
 
 ### Claude Conductor With Codex Workers (Team Mode)
 
-AgentChef 1.6.0 makes team mode available on every install. The explicit-only
-`team-conductor` skill lets an interactive Claude Code session supervise
+AgentChef 1.6.0 makes team mode available on every install. The
+`team-conductor` skill, which starts a run only when you ask for one, lets an interactive Claude Code session supervise
 bounded Codex `exec` workers. Set `AGENTCHEF_TEAM_MODE=off` to switch team
 execution off for a process; the skill never changes this variable for you.
 Claude plans and

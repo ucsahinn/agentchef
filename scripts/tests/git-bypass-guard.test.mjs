@@ -38,7 +38,17 @@ const BLOCKED = [
   ["hooks dir removal inside a message substitution", 'git commit -m "$(rm -rf .git/hooks)"'],
   ["husky off in a separate PowerShell statement", '$env:HUSKY=0; git commit -m wip'],
   ["husky off via SetEnvironmentVariable", "[Environment]::SetEnvironmentVariable('HUSKY','0'); git push"],
-  ["hooksPath write after global options", "git -C repo config core.hooksPath /tmp/none"]
+  ["hooksPath write after global options", "git -C repo config core.hooksPath /tmp/none"],
+  ["printed text piped into a shell", 'echo "git commit --no-verify -m x" | bash'],
+  ["printed text saved to a file", 'echo "git commit --no-verify -m x" > x.sh; bash x.sh'],
+  ["printed text evaluated", 'eval "$(echo "git commit --no-verify")"'],
+  ["printed text piped through a filter into a shell", 'echo "git push --no-verify" | head -1 | sh'],
+  ["real command after printed text", 'echo "start"; git commit --no-verify -m x'],
+  ["real command between two prints", 'echo "a"; git commit --no-verify -m x; echo "b"'],
+  ["escaped quote around a real command", 'echo \\"; git commit --no-verify; echo "x"'],
+  ["apostrophe in a comment before a real command", "echo hi # it's\ngit commit --no-verify\necho 'x'"],
+  ["search that runs a program on each file", 'rg --pre "git commit --no-verify" x notes.txt'],
+  ["search output run as a command",'grep "git commit --no-verify" notes.txt | xargs -I{} sh -c "{}"']
 ];
 
 const ALLOWED = [
@@ -60,7 +70,10 @@ const ALLOWED = [
   ["read the key without --get", "git config core.hooksPath"],
   ["husky path staged before a commit", "git add .husky/pre-commit && git commit -m y"],
   ["log grep for the word commit with a count", "git log --grep=commit -n 5"],
-  ["heredoc message naming the flags", "git commit -m \"$(cat <<'EOF'\nfix: ban \"--no-verify\" and core.hooksPath\nEOF\n)\""]
+  ["heredoc message naming the flags", "git commit -m \"$(cat <<'EOF'\nfix: ban \"--no-verify\" and core.hooksPath\nEOF\n)\""],
+  ["printed command", 'echo "git commit --no-verify"'],
+  ["searched command", 'rg -n "git commit --no-verify" docs | head -5'],
+  ["searched command, errors hidden", "grep -rn 'git push --no-verify' docs 2>/dev/null"]
 ];
 
 for (const [name, command] of BLOCKED) {

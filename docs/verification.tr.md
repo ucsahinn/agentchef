@@ -285,7 +285,7 @@ npm run chef -- --routing --task "<istek>"
 Beklenen profili, Verifier ve Auto-skill alanlarini ve bir `[hint]` satirini
 gostermelidir (1.3.4 ile). Sonra bu istekle no-write bir
 Codex turn'u baslat; asistanin aksiyondan once bir `Routing plan:` satiri, sonda
-da bir `Routing result:` satiri yazdigini dogrula. `$security-best-practices` gibi
+da bir `Routing result:` satiri yazdigini dogrula. `$gptpro-handoff` gibi
 yalnizca acikca istenen bir skill, sen adini yazana kadar yuklenmez, onerilir.
 
 Repo sağlığı, kurulu runtime drift'i, curated skill'ler, yapılandırılmış MCP'ler,

@@ -1,7 +1,6 @@
 ---
 name: inherit-legacy-style
-description: Scan a legacy codebase for its real style on four dimensions and write down rules before editing. Use when about to change an unfamiliar or messy repo and new code should match the existing conventions.
-disable-model-invocation: true
+description: "Read a codebase's real style and write it down before editing. Use when changing an unfamiliar or messy repo where new code must match. (TR: eski kod, mevcut stile uy)"
 ---
 
 # Inherit Legacy Style

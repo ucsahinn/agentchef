@@ -52,8 +52,10 @@ Kaçınılacak desenler:
 - ham prompt, tool input, diff veya output kaydeden hook telemetry
 - sessiz varsayılan olarak gönderilen lifecycle hook runtime'ları,
   `SessionStart` prompt injection, `hookSpecificOutput.additionalContext` veya
-  learned-skill auto-injection; tek incelenmiş istisna, 1.3.4 ile plugin'in prompt gönderiminde çalışan routing hint'idir: katalog
-  tanımlayıcılarından tek satır yazar, prompt metni saklamaz ve asla engellemez
+  learned-skill auto-injection; incelenmiş iki istisna vardır: 1.3.4 ile gelen,
+  prompt gönderiminde çalışan routing hint (katalog tanımlayıcılarından tek
+  satır yazar, prompt metni saklamaz, asla engellemez) ve spawn guard'ın
+  `general-purpose` çağrısından sonra verdiği tek satırlık uzman önerisi
 - write-capable interface veya marketplace auth zorunluluğu taşıyan plugin
   manifest'leri
 - floating package spec taşıyan plugin `.mcp.json` dosyaları veya unpinned

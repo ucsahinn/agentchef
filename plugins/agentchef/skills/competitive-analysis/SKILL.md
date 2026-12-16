@@ -1,7 +1,6 @@
 ---
 name: competitive-analysis
-description: Competitor research with a taxonomy, weighted dimensions, and decision-first reporting. Use when the user asks how a product compares with alternatives or which market gap to pursue.
-disable-model-invocation: true
+description: "Competitor research with weighted dimensions and a verdict first. Use when asked how a product compares or which gap to pursue. (TR: rakip analizi, rakipler, pazar boşluğu)"
 ---
 
 # Competitive Analysis

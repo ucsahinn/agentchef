@@ -29,6 +29,8 @@ export function validateRoleRegistryParity(root) {
     const expected = index === 0 ? new Set([...catalogNames].map((name) => name.replaceAll("_", "-"))) : catalogNames;
     for (const name of names) if (!expected.has(name)) errors.push(`unregistered ${index === 0 ? "Claude" : "Codex"} role file: ${name}`);
   }
+  // A Claude description names other roles by their listed name (agentchef:<kebab>).
+  const claudeForm = (text) => [...catalogNames].reduce((value, role) => value.replace(new RegExp(`\\b${role}\\b`, "g"), `agentchef:${role.replaceAll("_", "-")}`), text);
   for (const [name, entry] of unique) {
     const tomlPath = path.join(root, "templates/codex/agents", `${name}.toml`);
     const mdPath = path.join(root, "plugins/agentchef/agents", `${name.replaceAll("_", "-")}.md`);
@@ -51,8 +53,8 @@ export function validateRoleRegistryParity(root) {
     // Coordinators are board-only; since 1.11.1 their listed description drops the title prefix.
     const coordinator = name.endsWith("_coordinator");
     if (!mdDescription || (coordinator ? mdDescription.startsWith(`${title} - `) : !mdDescription.startsWith(`${title} - `))) errors.push(`${name}: Claude description must ${coordinator ? "omit" : "start with"} catalog title`);
-    if (!suffix || suffix.trim().split(/\s+/).length < 3 || suffix.trim().split(/\s+/).length > 6) errors.push(`${name}: Claude description needs 3-6 Turkish trigger words`);
-    if (cleanMdDescription !== entry.description) errors.push(`${name}: Claude description differs from catalog outside title/TR form`);
+    if (!suffix || suffix.trim().split(/\s+/).length < 3 || suffix.trim().split(/\s+/).length > 14) errors.push(`${name}: Claude description needs 3-14 Turkish trigger words`);
+    if (cleanMdDescription !== claudeForm(entry.description)) errors.push(`${name}: Claude description differs from catalog outside title/TR form`);
   }
   return errors;
 }

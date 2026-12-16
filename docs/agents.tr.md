@@ -169,7 +169,7 @@ belirtir:
   (`implicitInvocation: false`, bkz. [Skill'ler](skills.tr.md)) yüklenmez, sana
   önerilir.
 
-Sen adlarını vermeden görev başına en fazla 2 agent başlar; adını verdiğin
+Sen adlarını vermeden görev başına en fazla 4 agent başlar; adını verdiğin
 agent'lar sayılmaz ve canlı kapasite sınırı geçerliliğini korur.
 Eşleşme tavsiyedir: işin agent gerektirip gerektirmediğine yine ana oturum karar
 verir.
@@ -251,11 +251,11 @@ agent türünü başlatabilir. 1.3.3 ile plugin bu açığı
   bu yüzden reddedilir.
 - Bir AgentChef worker'ının her spawn denemesi reddedilir; plugin'de agent
   dosyası olmayan AgentChef adlı bir çağıranınki de.
-- Ana oturumda hedef eksik, boş veya `general-purpose` ise eşleşen routing
-  profilinden seçilmiş 3–5 `agentchef:<kebab-ad>` uzmanıyla bir kez reddedilir.
-  `general-purpose` kullanımını bilinçli seçmek için prompt'un ilk satırına
-  `genel-gerekce: <neden hiçbir uzman uygun değil>` yaz. Adlandırılmış uzman,
-  yerleşik, kullanıcıya ait veya başka plugin agent'ı bu kontrolden geçer.
+- Ana oturum hiçbir zaman engellenmez. Hedef eksik, boş veya
+  `general-purpose` ise ve açıklama ya da prompt bir routing profiliyle
+  eşleşiyorsa hook, sonraki benzer iş için en çok üç uygun uzmanın adını veren
+  tek satır bağlam ekler. Çalışan agent'a dokunulmaz, uyan uzman yoksa öneri
+  yapılmaz ve prompt metni hiçbir zaman geri yazılmaz.
 - `claude --agent agentchef:<rol>` ile açılan oturum mevcut rol kuralına tabidir.
   Hook'un okuyamadığı girdi veya dahili guard hatası geçirilir ve kararı Claude
   Code'un kendi kuralları verir.
@@ -284,9 +284,11 @@ agent türünü başlatabilir. 1.3.3 ile plugin bu açığı
   uyarı yazılır (exit 0).
 - **Niyet dizini (Claude Code).** Bir `SessionStart` hook'u
   (`plugins/agentchef/scripts/intent-index.mjs`) eklentinin
-  `routing-index.json` dosyasından üretilen tek bir kompakt `niyet -> araç`
-  listesini (en fazla 30 satır ve 2 KB, yalnızca katalog tanımlayıcıları)
-  yazar. Tek yerel dosya okur, hata durumunda sessiz geçer ve
+  `routing-index.json` dosyasından üretilen tek bir kompakt `istek -> skill | agent`
+  haritasını (en fazla 44 satır ve 4 KB; katalog tanımlayıcıları ile routing
+  profillerindeki eşlikçi adlar) yazar. Adlar Skill ve Agent araçlarının kabul
+  ettiği biçimdedir: eklenti girdileri `agentchef:` önekini taşır, yalnızca
+  açıkça istenen skill'e bağlı profiller haritaya girmez. Tek yerel dosya okur, hata durumunda sessiz geçer ve
   `AGENTCHEF_INTENT_INDEX=off` onu kapatır.
 - **Repo haritası (prototip).** `node scripts/repo-map.mjs [dizin] --budget <token>`
   sıralı bir dosya ve sembol özeti yazar (js, ts, mjs, py, ps1, gd için regex),
@@ -484,8 +486,8 @@ ve [agent teams](https://code.claude.com/docs/en/agent-teams) ile
 ### Claude Conductor ve Codex Worker'ları (Takım Modu)
 
 AgentChef 1.6.0'dan itibaren takım modu her kurulumda açıktır. Etkileşimli
-Claude Code oturumu sınırlı Codex `exec` worker'larını yönetmek için yalnız açık
-çağrılan `team-conductor` skill'ini kullanabilir. Bir süreçte takım yürütmesini
+Claude Code oturumu sınırlı Codex `exec` worker'larını yönetmek için yalnız
+sen koşu istediğinde başlatan `team-conductor` skill'ini kullanabilir. Bir süreçte takım yürütmesini
 kapatmak için `AGENTCHEF_TEAM_MODE=off` ayarlayın; skill bu değişkeni sizin
 yerinize değiştirmez. Claude planlar ve raporlar; worker agent'ları doğrudan
 başlatmaz. Allowlist worker'larının (canlı kapasite önerisinin izin verdiği kadarı aynı anda) her biri ayrı worktree alır; kullanıcı

@@ -1,7 +1,6 @@
 ---
 name: content-engine
-description: Turn one source into atomic claims and channel-specific posts with banned-pattern checks, voice samples, and Turkish style rules. Use when drafting social, newsletter, or blog content from a source, or when scraped text needs safe handling.
-disable-model-invocation: true
+description: "Turn one source into claims and channel-ready posts in a natural voice. Use when drafting social, newsletter, or blog content. (TR: sosyal medya yazısı, tweet, bülten, blog yaz)"
 ---
 
 # Content Engine

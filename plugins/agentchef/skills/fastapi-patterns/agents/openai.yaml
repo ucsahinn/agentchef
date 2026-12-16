@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $fastapi-patterns to review the FastAPI code for Pydantic v2 usage, Annotated dependencies, 401 versus 403, blocking calls in async, and test setup."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

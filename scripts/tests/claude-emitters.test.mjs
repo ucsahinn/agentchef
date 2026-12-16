@@ -200,19 +200,21 @@ test("every role runs on the catalog worker model unless claudeRuntime names a s
   }
 });
 
-test("the Agent spawn guard requires a specialist for main-session general-purpose calls", async () => {
-  const { decide } = await import(new URL("../../plugins/agentchef/scripts/agent-spawn-guard.mjs", import.meta.url));
+test("the Agent spawn guard advises the main session and blocks only AgentChef roles", async () => {
+  const { decide, spawnAdvice } = await import(new URL("../../plugins/agentchef/scripts/agent-spawn-guard.mjs", import.meta.url));
   const call = (caller, target) => decide({ tool_name: "Agent", agent_type: caller, tool_input: { subagent_type: target } });
-  const mainCall = (target, prompt = "review this code", dependencies) => decide({ tool_name: "Agent", tool_input: { subagent_type: target, prompt } }, dependencies);
-  const deniedMain = mainCall("general-purpose");
-  assert.match(deniedMain, /agentchef:.*genel-gerekce:/);
-  assert.ok((deniedMain.match(/agentchef:[a-z0-9-]+/g) || []).length >= 3, "the denial names at least three specialists");
-  assert.match(mainCall(undefined), /agentchef:/);
+  const mainInput = (target, prompt) => ({ tool_name: "Agent", tool_input: { subagent_type: target, prompt } });
+  const mainCall = (target, prompt = "code review this pull request", dependencies) => spawnAdvice(mainInput(target, prompt), dependencies);
+  for (const target of ["general-purpose", undefined, "", "agentchef:code-mapper", "fork"]) {
+    assert.equal(decide(mainInput(target, "deploy and publish the release")), null, "the main session is never blocked");
+  }
+  assert.match(mainCall("general-purpose"), /agentchef:code-reviewer/);
+  assert.match(mainCall(undefined), /agentchef:code-reviewer/);
   assert.match(mainCall("", "deploy and publish the release"), /agentchef:release-verifier/);
-  assert.equal(mainCall("general-purpose", "genel-gerekce: no specialist covers this niche task\nDo the task"), null);
+  assert.equal(mainCall("general-purpose", "write a short poem about rain"), null, "no fitting specialist, no line");
+  assert.doesNotMatch(mainCall("general-purpose", "code review this pull request SENTINEL-TEXT"), /SENTINEL/, "the prompt is never echoed");
   assert.equal(mainCall("agentchef:code-mapper"), null);
   assert.equal(mainCall("Explore"), null);
-  assert.match(mainCall("general-purpose", "genel-gerekce: \nempty reason"), /genel-gerekce:/);
   assert.equal(mainCall("general-purpose", "task", { recommendProfiles() { throw new Error("broken matcher"); } }), null);
   assert.equal(call("Explore", "general-purpose"), null, "a user's own agent is not ours to police");
   assert.equal(call("agentchef:qa-coordinator", "agentchef:test-verifier"), null);
@@ -261,4 +263,16 @@ test("catalog claudeRuntime renders per-role effort, turn caps, compaction, and 
   assert.match(front("test-verifier").disallowedTools, /\bEdit\b/);
   const coordinator = fs.readFileSync(path.join(dir, "qa-coordinator.md"), "utf8");
   assert.match(coordinator, /^description: "Use only for an explicit coordination-board task.*\(TR: kalite test doğrulama güvenlik\)"$/m);
+});
+
+test("Claude agent files name other roles by their listed name", () => {
+  const dir = path.join(root, "plugins", "agentchef", "agents");
+  const catalog = JSON.parse(fs.readFileSync(path.join(root, "catalog", "agents.json"), "utf8"));
+  const workers = new Set(catalog.agents.map((role) => `${role.name.replaceAll("_", "-")}.md`));
+  const ids = new RegExp(`\\b(?:${[...catalog.agents, ...catalog.coordinators].map((role) => role.name).filter((name) => name.includes("_")).join("|")})\\b`);
+  for (const file of fs.readdirSync(dir)) {
+    const text = fs.readFileSync(path.join(dir, file), "utf8");
+    // Coordinator bodies keep catalog ids for the board commands.
+    assert.doesNotMatch(workers.has(file) ? text : text.match(/^description: .*$/m)[0], ids, file);
+  }
 });

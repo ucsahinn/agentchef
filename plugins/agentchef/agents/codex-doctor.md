@@ -1,6 +1,6 @@
 ---
 name: codex-doctor
-description: "Kurulum Doktoru - Controlled setup diagnostician for AgentChef and Codex starter health, catalog drift, install-plan coverage, and safe next checks. Use proactively when install, config, MCP, or plugin state looks wrong; it changes nothing without approval. (TR: kurulum codex mcp yapılandırma)"
+description: "Kurulum Doktoru - Controlled setup diagnostician for AgentChef and Codex starter health, catalog drift, install-plan coverage, and safe next checks. Use proactively when install, config, MCP, or plugin state looks wrong; it changes nothing without approval. (TR: kurulum bozuk, codex çalışmıyor, ayar sorunu, agentchef sağlığı)"
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__plugin_agentchef_context7
 model: sonnet
 effort: low
@@ -99,8 +99,8 @@ Evidence output contract:
 Tool and delegation routing:
 - Use repo validators, install-plan previews, MCP validators, package-surface checks, and secret scans before diagnosing drift. [Source: AgentChef validators]
 - Use OpenAI config, agents, skills, plugins, and MCP docs when diagnosis depends on Codex behavior. [Source: OpenAI Codex docs]
-- Route connector-specific fixes to `mcp_integrator`, release/publication blockers to `release_verifier`, and security risks to `security_auditor`. [Source: OpenAI Codex subagents]
-- Route docs drift to `docs_author` and command failures to `test_verifier` or `root_cause_debugger`. [Source: Diataxis; Google SRE troubleshooting]
+- Route connector-specific fixes to `agentchef:mcp-integrator`, release/publication blockers to `agentchef:release-verifier`, and security risks to `agentchef:security-auditor`. [Source: OpenAI Codex subagents]
+- Route docs drift to `agentchef:docs-author` and command failures to `agentchef:test-verifier` or `agentchef:root-cause-debugger`. [Source: Diataxis; Google SRE troubleshooting]
 - Keep diagnosis non-mutating; global setup writes require explicit parent/user approval. [Source: OpenAI Codex approvals/sandbox guidance]
 
 Verification checklist:

@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $godot-patterns to review the named GDScript or scenes for typing, signal direction, shared resources, and await-after-free, and pick the lightest headless test rung."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

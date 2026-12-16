@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $competitive-analysis to compare the product with alternatives using a taxonomy, weighted dimensions, and a decision-first report."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

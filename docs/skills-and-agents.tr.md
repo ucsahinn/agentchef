@@ -31,7 +31,7 @@ veya sonrası) çalıştırın; sandbox test çalıştırıcısının alt süre�
 `spawn EPERM` ile engelleyebilir. Bu komut da başarısız olursa bunu kod hatası
 saymayın, Risks bölümünde bildirin.
 
-Yalnız açık çağrılan `team-conductor` skill'i etkileşimli Claude Code
+Yalnız sen istediğinde koşu başlatan `team-conductor` skill'i etkileşimli Claude Code
 oturumunun canlı kapasite önerisine (`beyin kapasite`, sert tavan 8) göre
 boyutlanan Codex worker'larını koordine etmesini sağlar. "Takım koşusu" bu
 skill ve `beyin takim` demektir, Claude Code Workflow aracı değil. Takım modu
@@ -95,7 +95,12 @@ Kullanım sınırı worker'ı raporlama için bekletir; sınır sıfırlanınca
 `resume --run <runId>` worker'ı kayıtlı Codex oturumunda, aynı plan ve worktree
 ile sürdürür; `resume --wait` sınır mesajından okunan sıfırlanma saatine (yoksa 30
 dakika, en çok 12 saat) kadar bekler ve sonra sürdürür, `status` bu saati `resumeAt`
-olarak gösterir. Düşen bir bütünleştirmeyi şef onardıktan sonra `integrate --recheck`
+olarak gösterir. Doğrulama kalırsa `fix --run <runId>` bulguları adı geçen dosyaların
+sahibi olan işçiye gönderir, onarımını bütünleştirme dalına commitler ve kontrolleri yeniden
+çalıştırır; ardından şef incelemesi ve doğrulama baştan yapılır (en çok üç tur, turda iki deneme).
+Bir işçi, üzerine kurulduğu görevleri plan dosyasında `dependsOn` ile belirtebilir; istemine o
+görevlerin sonuçları, kararları, varsayımları ve açık soruları eklenir.
+Düşen bir bütünleştirmeyi ya da doğrulamayı şef onardıktan sonra `integrate --recheck`
 kontrolleri commitlenmiş bütünleştirme dalında yeniden çalıştırır; `--covers TASK-x`
 şefin başarısız bir işçinin kapsamını orada tamamladığını kaydeder (yalnız o işçinin yazma
 kapsamı, planın dışı yok), böylece koşu doğrulamaya ve kullanıcının birleştirme onayına gidebilir. Gözetmen boş RAM azken sıradaki worker'ları bekletir (worker
@@ -181,7 +186,7 @@ kapasite önerisine göre seç (koordinatör sayılmaz); her agent tek bir hando
 1.3.4 ile bir agent yalnızca dört koşuldan biri geçerliyse
 başlar (verifier gerektiren bir routing profili eşleşti ve dosyalar değişti;
 bağımsız paralel iş; ayrılması gereken gürültülü log veya araştırma; sen istedin)
-ve sen adlarını vermeden görev başına en fazla 2 agent başlar; bkz.
+ve sen adlarını vermeden görev başına en fazla 4 agent başlar; bkz.
 [Routing profilleri ve otomatik kullanım](agents.tr.md#routing-profilleri-ve-otomatik-kullanım). Codex ile Claude Code
 arasında doğrudan bir araç yoktur; bkz.
 [Agent'lar Birbiriyle Nasıl Konuşur](agents.tr.md#agentlar-birbiriyle-nasıl-konuşur).

@@ -8,7 +8,9 @@
 //
 // It never blocks the main session (unless it was started with --agent
 // agentchef:<role>), a user's own agents, or anything it cannot read: on
-// unknown input it exits 0 and lets Claude Code decide.
+// unknown input it exits 0 and lets Claude Code decide. For the main session it
+// only advises, in one additionalContext line (a hook's stderr on exit 0 never
+// reaches the model).
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -26,8 +28,8 @@ const SEARCH_PROMPT = /\b(?:search|find|locate|grep|where (?:is|are|does)|which 
 // The fail-open path records one short line per distinct failure (the error message, never the prompt) in the plugin
 // data directory, or the OS temp directory when there is none, so a broken install is visible once per cause instead of
 // silently or on every spawn. A new cause is recorded too; the log keeps its last 20 causes. The first time a cause is
-// seen, the line also goes to stderr (exit 0, so the call proceeds). Injecting it into the model's context is left out on
-// purpose: scripts/security-audit.mjs allows no context-injection fields in plugin hooks.
+// seen, the line also goes to stderr (exit 0, so the call proceeds). It is not put into the model's context: an error
+// message is not reviewed text, and only the fixed advice lines below may go there.
 const FAIL_OPEN_LOG_LINES = 20;
 function logFailOpenOnce(error, dependencies) {
   try {
@@ -72,36 +74,12 @@ function spawnPolicy(role) {
   return { worker: false, allowed: new Set(list[1].split(",").map((entry) => entry.trim()).filter(Boolean)) };
 }
 
-export function decide(input, dependencies = {}) {
+// Blocking part: only AgentChef's own coordinators and workers are refused.
+// The main session is never blocked; see spawnAdvice.
+export function decide(input) {
   // "Task" is the Agent tool's earlier name.
   if (!["Agent", "Task"].includes(input?.tool_name)) return null;
-  if (!input.agent_type) {
-    try {
-      const target = String(input.tool_input?.subagent_type ?? "").trim();
-      const prompt = typeof input.tool_input?.prompt === "string" ? input.tool_input.prompt : "";
-      if (target && target !== "general-purpose") return null;
-      if (/^genel-gerekce:[^\S\r\n]*\S[^\r\n]*(?:\r?\n|$)/i.test(prompt)) return null;
-      // The specialist list ships inside the plugin's routing-index.json, so the
-      // nudge also works from the installed plugin cache (no catalog/ there).
-      const routing = dependencies.routing ?? JSON.parse(fs.readFileSync(path.join(scriptDirectory, "routing-index.json"), "utf8"));
-      const specialistNames = Array.isArray(routing.specialists) ? routing.specialists.filter((name) => /^[a-z0-9_]+$/.test(name)) : [];
-      if (!specialistNames.length) throw new Error("routing index has no specialist list");
-      const specialists = new Set(specialistNames);
-      const scoped = (name) => `agentchef:${name.replace(/_/g, "-")}`;
-      const match = (dependencies.recommendProfiles ?? recommendProfiles)(routing.profiles || [], prompt, 1)[0];
-      // A user's own domain agent (for example oyun-gelistirici for Godot) leads.
-      const companions = (match?.profile.companions?.agents || []).filter((name) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(name));
-      const searchLike = SEARCH_PROMPT.test(prompt) ? ["Explore", scoped("code_mapper")] : [];
-      const profileAgents = (match?.profile.agents || []).filter((name) => specialists.has(name)).map(scoped);
-      const fallback = specialistNames.map(scoped);
-      const choices = [...new Set([...companions, ...searchLike, ...profileAgents, ...fallback])].slice(0, 5);
-      return `Choose a matching specialist instead of general-purpose: ${choices.join(", ")}. If no specialist fits, put this as the first line of the prompt: genel-gerekce: <why no specialist fits>, and pass a model (for example model: "sonnet") for the general-purpose agent.`;
-    } catch (error) {
-      // Guard errors must never prevent a tool call; say why once per install.
-      logFailOpenOnce(error, dependencies);
-      return null;
-    }
-  }
+  if (!input.agent_type) return null;
   const caller = roleName(input.agent_type);
   if (!caller) return null;
   const policy = spawnPolicy(caller);
@@ -119,9 +97,42 @@ export function decide(input, dependencies = {}) {
   return `${PLUGIN}:${caller} may spawn only ${[...policy.allowed].join(", ")} (use the full ${PLUGIN}: name); "${requested || "(none)"}" is outside its workers. Escalate other domains to the parent session.`;
 }
 
+// Advice for the main session: a general-purpose spawn runs as asked, and the
+// caller is told which specialist fits when one clearly does. No match, no
+// line. The text holds only agent names from this plugin's routing index, never
+// any part of the prompt.
+export function spawnAdvice(input, dependencies = {}) {
+  if (!["Agent", "Task"].includes(input?.tool_name) || input.agent_type) return null;
+  const target = String(input.tool_input?.subagent_type ?? "").trim();
+  if (target && target !== "general-purpose") return null;
+  try {
+    const text = [input.tool_input?.description, input.tool_input?.prompt].filter((value) => typeof value === "string").join("\n");
+    // The specialist list ships inside the plugin's routing-index.json, so this
+    // also works from the installed plugin cache (no catalog/ there).
+    const routing = dependencies.routing ?? JSON.parse(fs.readFileSync(path.join(scriptDirectory, "routing-index.json"), "utf8"));
+    const specialistNames = Array.isArray(routing.specialists) ? routing.specialists.filter((name) => /^[a-z0-9_]+$/.test(name)) : [];
+    if (!specialistNames.length) throw new Error("routing index has no specialist list");
+    const specialists = new Set(specialistNames);
+    const scoped = (name) => `agentchef:${name.replace(/_/g, "-")}`;
+    const match = (dependencies.recommendProfiles ?? recommendProfiles)(routing.profiles || [], text, 1)[0];
+    const fits = match && match.confidence !== "low";
+    // A user's own domain agent (for example oyun-gelistirici for Godot) leads.
+    const companions = fits ? (match.profile.companions?.agents || []).filter((name) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) : [];
+    const searchLike = SEARCH_PROMPT.test(String(input.tool_input?.description || text.slice(0, 200))) ? ["Explore"] : [];
+    const profileAgents = fits ? (match.profile.agents || []).filter((name) => specialists.has(name)).map(scoped) : [];
+    const choices = [...new Set([...companions, ...searchLike, ...profileAgents])].slice(0, 3);
+    if (!choices.length) return null;
+    return `agentchef: this agent was started as general-purpose and is running. For this kind of work ${choices.join(" or ")} fits better; use it for the next such spawn. Do not restart this one.`;
+  } catch (error) {
+    // Guard errors must never prevent a tool call; say why once per install.
+    logFailOpenOnce(error, dependencies);
+    return null;
+  }
+}
+
 // A delegation brief to an AgentChef role must carry a "Done when" line (the
 // agent-brief skill's checkable stop condition). Warn-only: the spawn still
-// proceeds (exit 0); the line goes to stderr so the parent can add it next time.
+// proceeds and the parent reads the line next to the tool result.
 const DONE_WHEN_LINE = /^[ \t]*(?:[-*>]\s*|\d+[.)]\s*)?\**(?:done when|bitti kriteri)\b/im;
 export function briefWarning(input) {
   if (!["Agent", "Task"].includes(input?.tool_name)) return null;
@@ -148,8 +159,8 @@ function main() {
   }
   const reason = decide(input);
   if (!reason) {
-    const warning = briefWarning(input);
-    if (warning) process.stderr.write(`${warning}\n`);
+    const advice = spawnAdvice(input) ?? briefWarning(input);
+    if (advice) process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: advice } })}\n`);
     return;
   }
   // Exit code 2 blocks the tool call and shows stderr to the caller.

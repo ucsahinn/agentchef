@@ -6,15 +6,16 @@ import { lintClaudeOnlyTokens, lintCodeFences, lintFrontmatterKeys, lintSkillLen
 
 const root = path.resolve(process.cwd());
 const failures = [];
-// Both CLIs list every skill description on every turn (Codex budgets about
-// 8,000 characters when the context size is unknown); the 18 pinned skills
-// add roughly 4,800, so the bundled ones stay under this total.
-const bundledDescriptionBudget = 3400;
+// Both CLIs list every model-invocable skill description on every turn, so the
+// total stays bounded. A skill left out of the listing is never chosen on its
+// own, so the domain skills are listed with short descriptions (about 200
+// characters each) instead of being hidden as explicit-only.
+const bundledDescriptionBudget = 5400;
 // Explicit-only skills (disable-model-invocation: true) are omitted from the
 // Claude Code model-visible listing, so they count against a separate, larger
 // ceiling. Codex behavior for allow_implicit_invocation: false is not stated in
 // its docs; keep the explicit-only total bounded as a precaution.
-const explicitOnlyDescriptionBudget = 7600;
+const explicitOnlyDescriptionBudget = 2000;
 let bundledDescriptionChars = 0;
 let explicitOnlyDescriptionChars = 0;
 

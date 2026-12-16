@@ -29,6 +29,7 @@ node scripts/team-run.mjs <command> --state <board.json> --json
 | Integrate | `integrate --run <runId>` | Scanned patches applied with git apply --index, delivery commits, checks, failures, and diff statistics |
 | Lead review | `lead-review --run <runId> --review-file <json>` | Passing Claude evidence bound to the integration commit |
 | Verify | `verify --run <runId>` | Independent read-only default and selected routing-profile verifier reports |
+| Fix | `fix --run <runId>` | After a failed verification: repair commit by the worker that owns the findings, rerun checks; lead review and verification start over. At most three rounds, two attempts each; after that report the open findings to the user. A rejected change (exit 4) leaves the branch on the checked commit |
 | Merge | `merge --run <runId>` | Merge commit result; worktrees retained unless cleanup was explicitly approved |
 | Deliver | `merge --run <runId> --as-patch` | Paths applied to the working tree as unstaged changes; the base commit is unchanged |
 | Stop | `abort --run <runId> --reason <reason>` | Aborted workers and board task outcomes |
@@ -137,7 +138,17 @@ worker commits are folded into that patch with a warning event
 (`worker_collected_existing_commit`); the worker prompt still forbids commits.
 Integrate applies patches with `git apply --index` and creates delivery commits.
 For overlapping file scopes, select `plan --serialize-overlaps`; dependent tasks
-receive collected predecessor patches before their lease is activated.
+receive collected predecessor patches before their lease is activated. When one
+task needs another's result without sharing files, name it in the plan file:
+`"dependsOn": ["TASK-a"]` on the worker. Workers are put in dependency order; an
+unknown id, a self reference or a cycle is refused at plan time.
+
+A dependent worker's prompt ends with the results of the tasks it builds on
+(outcome, changed paths, decisions, assumptions, open questions, needs, risks),
+labelled as data and capped at 6,000 characters. A predecessor that only reports,
+or changed nothing, satisfies the dependency without a patch. Workers record
+choices the brief left open under `decisions` and unverified beliefs under
+`assumptions` in the handoff; read both during lead review.
 
 The write-run sequence is `integrate -> lead-review -> verify -> merge`. Record
 passing Claude evidence against the exact integration commit before verify.

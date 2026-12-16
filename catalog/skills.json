@@ -254,7 +254,6 @@
       "name": "security-best-practices",
       "category": "security",
       "install": true,
-      "implicitInvocation": false,
       "package": "openai/skills",
       "commit": "49f948faa9258a0c61caceaf225e179651397431",
       "skill": "security-best-practices",
@@ -574,7 +573,6 @@
       "name": "offline-diagram-triplet",
       "category": "documentation-diagrams",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/offline-diagram-triplet",
       "reason": "Bundled local plugin skill that converts Mermaid source into editable Excalidraw plus SVG/PNG artifacts with zero network, with direct invocation."
@@ -583,10 +581,9 @@
       "name": "godot-patterns",
       "category": "game-development",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/godot-patterns",
-      "reason": "Bundled local plugin skill with Godot 4 GDScript review rules and a headless test ladder, explicit invocation only."
+      "reason": "Bundled local plugin skill with Godot 4 GDScript review rules and a headless test ladder."
     },
     {
       "name": "cross-model-review-loop",
@@ -601,10 +598,9 @@
       "name": "loop-design-check",
       "category": "agent-workflow",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/loop-design-check",
-      "reason": "Bundled local plugin skill that checks agent loops for goal, judge, limits, and human final switch, explicit invocation only."
+      "reason": "Bundled local plugin skill that checks agent loops for goal, judge, limits, and human final switch."
     },
     {
       "name": "council",
@@ -619,100 +615,89 @@
       "name": "reverse-engineering-safe",
       "category": "security-analysis",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/reverse-engineering-safe",
-      "reason": "Bundled local plugin skill for static, evidence-labeled analysis of authorized artifacts on isolated copies, explicit invocation only."
+      "reason": "Bundled local plugin skill for static, evidence-labeled analysis of authorized artifacts on isolated copies."
     },
     {
       "name": "web-perimeter-owasp",
       "category": "security-analysis",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/web-perimeter-owasp",
-      "reason": "Bundled local plugin skill with a bounded web perimeter audit procedure and Node probes, explicit invocation only."
+      "reason": "Bundled local plugin skill with a bounded web perimeter audit procedure and Node probes."
     },
     {
       "name": "content-engine",
       "category": "content",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/content-engine",
-      "reason": "Bundled local plugin skill for atomic-claim content drafting, Turkish style rules, and scraped-text hygiene, explicit invocation only."
+      "reason": "Bundled local plugin skill for atomic-claim content drafting, Turkish style rules, and scraped-text hygiene."
     },
     {
       "name": "benchmark-optimization-loop",
       "category": "performance",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/benchmark-optimization-loop",
-      "reason": "Bundled local plugin skill for frozen-metric optimization with a ledger and noise-level stop, explicit invocation only."
+      "reason": "Bundled local plugin skill for frozen-metric optimization with a ledger and noise-level stop."
     },
     {
       "name": "database-migrations",
       "category": "data-systems",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/database-migrations",
-      "reason": "Bundled local plugin skill for expand-contract migrations and Postgres checks, explicit invocation only."
+      "reason": "Bundled local plugin skill for expand-contract migrations and Postgres checks."
     },
     {
       "name": "fastapi-patterns",
       "category": "backend",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/fastapi-patterns",
-      "reason": "Bundled local plugin skill for FastAPI review with Pydantic v2, auth status codes, and async tests, explicit invocation only."
+      "reason": "Bundled local plugin skill for FastAPI review with Pydantic v2, auth status codes, and async tests."
     },
     {
       "name": "react-next-patterns",
       "category": "frontend",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/react-next-patterns",
-      "reason": "Bundled local plugin skill for React and Next.js performance, state, security, and test review, explicit invocation only."
+      "reason": "Bundled local plugin skill for React and Next.js performance, state, security, and test review."
     },
     {
       "name": "vite-patterns",
       "category": "frontend",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/vite-patterns",
-      "reason": "Bundled local plugin skill for Vite env exposure, type-check, and stale-chunk pitfalls, explicit invocation only."
+      "reason": "Bundled local plugin skill for Vite env exposure, type-check, and stale-chunk pitfalls."
     },
     {
       "name": "contract-first",
       "category": "api-design",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/contract-first",
-      "reason": "Bundled local plugin skill for schema-first API changes with compatibility checks, explicit invocation only."
+      "reason": "Bundled local plugin skill for schema-first API changes with compatibility checks."
     },
     {
       "name": "inherit-legacy-style",
       "category": "code-quality",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/inherit-legacy-style",
-      "reason": "Bundled local plugin skill to scan legacy conventions and draft style rules for approval, explicit invocation only."
+      "reason": "Bundled local plugin skill to scan legacy conventions and draft style rules for approval."
     },
     {
       "name": "frontend-slides-ui-demo",
       "category": "frontend",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/frontend-slides-ui-demo",
-      "reason": "Bundled local plugin skill for viewport-fit HTML slides and rehearsed Playwright UI demos, explicit invocation only."
+      "reason": "Bundled local plugin skill for viewport-fit HTML slides and rehearsed Playwright UI demos."
     },
     {
       "name": "santa-method",
@@ -727,28 +712,25 @@
       "name": "motion-foundations",
       "category": "frontend",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/motion-foundations",
-      "reason": "Bundled local plugin skill for motion tokens, reduced-motion, and SSR-safe UI animation, explicit invocation only."
+      "reason": "Bundled local plugin skill for motion tokens, reduced-motion, and SSR-safe UI animation."
     },
     {
       "name": "prp-prd",
       "category": "product",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/prp-prd",
-      "reason": "Bundled local plugin skill for problem-first PRDs with gated phases and MoSCoW scope, explicit invocation only."
+      "reason": "Bundled local plugin skill for problem-first PRDs with gated phases and MoSCoW scope."
     },
     {
       "name": "competitive-analysis",
       "category": "product",
       "install": false,
-      "implicitInvocation": false,
       "directInstall": true,
       "directTarget": "${AGENTS_HOME}/plugins/sources/agentchef/skills/competitive-analysis",
-      "reason": "Bundled local plugin skill for taxonomy-based, weighted competitor analysis, explicit invocation only."
+      "reason": "Bundled local plugin skill for taxonomy-based, weighted competitor analysis."
     }
   ]
 }

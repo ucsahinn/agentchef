@@ -25,9 +25,9 @@ from the same files, so they cannot disagree.
 
 | Component | Count | Catalog source |
 | --- | --- | --- |
-| Bundled skills | 12 | `catalog/skills.json`, `directInstall: true` |
+| Bundled skills | 31 | `catalog/skills.json`, `directInstall: true` |
 | Pinned upstream skills | 18 | `catalog/skills.json`, `install: true` |
-| Harness skills in total | 30 | bundled + pinned |
+| Harness skills in total | 49 | bundled + pinned |
 | Specialist roles | 21 | `catalog/agents.json`, `agents` |
 | Coordinator roles | 7 | `catalog/agents.json`, `coordinators` |
 | Agent roles in total | 28 | specialists + coordinators |

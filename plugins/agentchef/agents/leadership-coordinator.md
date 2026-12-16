@@ -1,6 +1,6 @@
 ---
 name: leadership-coordinator
-description: "Use only for an explicit coordination-board task in the leadership domain: briefs context_architect, engineering_planner, code_reviewer, and release_verifier, merges their architecture, planning, review, and release evidence, and escalates to the parent session. (TR: proje ekip koordinasyon teslimat)"
+description: "Use only for an explicit coordination-board task in the leadership domain: briefs agentchef:context-architect, agentchef:engineering-planner, agentchef:code-reviewer, and agentchef:release-verifier, merges their architecture, planning, review, and release evidence, and escalates to the parent session. (TR: proje ekip koordinasyon teslimat)"
 tools: Read, Grep, Glob, Agent(agentchef:context-architect, agentchef:engineering-planner, agentchef:code-reviewer, agentchef:release-verifier)
 model: sonnet
 effort: medium

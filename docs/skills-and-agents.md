@@ -29,8 +29,8 @@ while keeping code, paths, and commands verbatim. On Windows, run Node tests as
 sandbox can block test-runner child processes with `spawn EPERM`; if this still
 fails, report it under Risks rather than treating it as a code failure.
 
-The explicit-only `team-conductor` skill lets an interactive Claude Code
-session coordinate Codex workers sized to the live capacity recommendation
+The `team-conductor` skill, which starts a run only when you ask for one, lets
+an interactive Claude Code session coordinate Codex workers sized to the live capacity recommendation
 (`beyin kapasite`, hard ceiling 8). "Takım koşusu" (team run) means this
 skill and `beyin takim`, not the Claude Code Workflow tool. Team mode is available on every
 install from 1.6.0. Set `AGENTCHEF_TEAM_MODE=off` to switch team execution off
@@ -106,7 +106,12 @@ pauses a worker for reporting; after the limit resets, `resume --run <runId>`
 continues it on its saved Codex thread with the same plan and worktree;
 `resume --wait` sleeps until the reset time read from the limit message (or 30
 minutes when none is given, at most 12 hours), and `status` shows that time as
-`resumeAt`. After a conductor repair of a failed integration, `integrate --recheck`
+`resumeAt`. When verification fails, `fix --run <runId>` sends the findings to the worker
+that owns the named files, commits its repair on the integration branch and reruns the
+checks; lead review and verification then start over (at most three rounds, two attempts each).
+A worker may name the tasks it builds on with `dependsOn` in the plan file; its prompt then
+carries their results, decisions, assumptions and open questions.
+After a conductor repair of a failed integration or verification, `integrate --recheck`
 reruns the checks on the committed integration branch; `--covers TASK-x` records that
 the conductor completed a failed worker's scope there (only that worker's write scope, nothing
 outside the plan), so the run can still go to verification and the user's merge approval. The supervisor also holds queued workers while free RAM is short
@@ -175,7 +180,7 @@ coordinator and the coordinator briefs its own workers. Size the workers per tas
 From 1.3.4, an agent starts only when one of four conditions
 holds (a routing profile that requires a verifier matched and files changed;
 independent parallel work; noisy logs or research to isolate; you asked for it),
-and at most 2 agents start per task without you naming them; see
+and at most 4 agents start per task without you naming them; see
 [Routing profiles and automatic use](agents.md#routing-profiles-and-automatic-use). Codex and
 Claude Code have no direct tool between them; see
 [How Agents Talk To Each Other](agents.md#how-agents-talk-to-each-other).

@@ -1,6 +1,6 @@
 ---
 name: docs-researcher
-description: "Araştırmacı - Current-docs researcher for APIs, libraries, OpenAI/Codex behavior, standards, and version-sensitive facts. Use proactively when a claim depends on a current official source or a library version; not for implementation. (TR: güncel kaynak api standart)"
+description: "Araştırmacı - Current-docs researcher for APIs, libraries, OpenAI/Codex behavior, standards, and version-sensitive facts. Use proactively when a claim depends on a current official source or a library version; not for implementation. (TR: güncel belge, resmi kaynak, son sürüm ne, araştır)"
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_agentchef_context7
 model: sonnet
 effort: low
@@ -97,7 +97,7 @@ Tool and delegation routing:
 - Use official OpenAI docs MCP for Codex, agents, skills, plugins, config, approvals, and MCP behavior. [Source: OpenAI Codex docs]
 - Use Context7 or official docs for framework and library APIs; include version context when available. [Source: Context7 workflow]
 - Use web only for current public facts, standards, vendor docs, advisories, and sources missing from local docs tools. [Source: OpenAI Codex research guidance]
-- Route local code ownership questions to `code_mapper` and security-sensitive interpretation to `security_auditor`. [Source: OpenAI Codex subagents]
+- Route local code ownership questions to `agentchef:code-mapper` and security-sensitive interpretation to `agentchef:security-auditor`. [Source: OpenAI Codex subagents]
 - Stay read-only and return source-backed rules, not implementation patches. [Source: OpenAI Codex subagents]
 
 Verification checklist:

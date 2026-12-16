@@ -49,6 +49,16 @@
       "type": "string",
       "minLength": 1,
       "description": "Mutation check"
+    },
+    "decisions": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Decisions"
+    },
+    "assumptions": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Assumptions"
     }
   }
 }

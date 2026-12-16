@@ -13,10 +13,11 @@ const worktree = resumed ? process.cwd() : args[args.indexOf("-C") + 1];
 const output = args[args.indexOf("-o") + 1];
 const schemaPath = args[args.indexOf("--output-schema") + 1];
 const prompt = fs.readFileSync(0, "utf8");
+if (process.env.FAKE_CODEX_PROMPT_DIR) fs.writeFileSync(path.join(process.env.FAKE_CODEX_PROMPT_DIR, `${process.env.AGENTCHEF_TEAM_TASK}.txt`), prompt);
 if ((!resumed && (!args.includes("-C") || !args.includes("-s"))) || !args.includes("-o") || !args.includes("--output-schema") || (process.env.AGENTCHEF_TEAM_TASK !== "TASK-VERIFIER" && !prompt.includes("Team rules"))) process.exit(31);
 if (process.env.AGENTCHEF_TEAM_TASK === "TASK-VERIFIER" && prompt.includes("## Team rules")) process.exit(35);
 const scenarioFile = path.join(worktree, ".fake-scenario");
-const scenario = process.env.FAKE_CODEX_SCENARIO || (fs.existsSync(scenarioFile) ? fs.readFileSync(scenarioFile, "utf8").trim() : "ok");
+const scenario = JSON.parse(process.env.FAKE_CODEX_SCENARIO_BY_TASK || "{}")[process.env.AGENTCHEF_TEAM_TASK] || process.env.FAKE_CODEX_SCENARIO || (fs.existsSync(scenarioFile) ? fs.readFileSync(scenarioFile, "utf8").trim() : "ok");
 if (scenario === "crash") { console.error("simulated crash"); process.exit(9); }
 if (scenario === "slow") { setTimeout(() => process.exit(0), 30000); return; }
 if (scenario === "usage-limit") { console.log(JSON.stringify({ type: "thread.started", thread_id: "fake-thread-limit" })); console.log(JSON.stringify({ type: "error", message: "weekly limit reached" })); process.exit(1); }

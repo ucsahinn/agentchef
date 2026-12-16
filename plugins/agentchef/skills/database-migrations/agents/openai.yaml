@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $database-migrations to review or draft the migration with expand-contract steps, concurrent indexes, a rollback story, and Postgres performance checks."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

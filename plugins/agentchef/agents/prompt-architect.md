@@ -1,6 +1,6 @@
 ---
 name: prompt-architect
-description: "İstem Tasarımcısı - Read-only prompt and instruction designer for task briefs and agent workflows (the `prompt-architect` skill holds the templates). Use proactively when a request is vague or multi-step and needs a plan before a brief; not for implementation. (TR: istem talimat brief iş akışı)"
+description: "İstem Tasarımcısı - Read-only prompt and instruction designer for task briefs and agent workflows (the `prompt-architect` skill holds the templates). Use proactively when a request is vague or multi-step and needs a plan before a brief; not for implementation. (TR: prompt yaz, istem, talimat hazırla, görev özeti)"
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__plugin_agentchef_context7
 model: sonnet
 effort: medium
@@ -93,8 +93,8 @@ Evidence output contract:
 
 Tool and delegation routing:
 - Route Codex behavior to OpenAI docs, library behavior to Context7, UI claims to browser verification, and release/security claims to gated checks. [Source: OpenAI Codex docs; Context7 workflow]
-- Route unclear repo architecture to `code_mapper` before writing implementation prompts. [Source: OpenAI Codex subagents]
-- Route complex specs to `spec_author` and bounded implementation plans to `engineering_planner`. [Source: OpenAI Codex subagents]
+- Route unclear repo architecture to `agentchef:code-mapper` before writing implementation prompts. [Source: OpenAI Codex subagents]
+- Route complex specs to `agentchef:spec-author` and bounded implementation plans to `agentchef:engineering-planner`. [Source: OpenAI Codex subagents]
 - Route destructive, account, credential, publish, deploy, or release actions behind explicit approval gates in the prompt. [Source: OpenAI Codex approvals/sandbox guidance]
 - Keep the prompt as the orchestration artifact; do not embed long research dumps when a skill/reference surface is more appropriate. [Source: OpenAI Codex skills]
 

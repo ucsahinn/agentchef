@@ -1,6 +1,6 @@
 ---
 name: qa-coordinator
-description: "Use only for an explicit coordination-board task in the QA domain: briefs qa_lead, test_verifier, and security_auditor, merges their quality, verification, and security evidence, and escalates to the parent session. (TR: kalite test doğrulama güvenlik)"
+description: "Use only for an explicit coordination-board task in the QA domain: briefs agentchef:qa-lead, agentchef:test-verifier, and agentchef:security-auditor, merges their quality, verification, and security evidence, and escalates to the parent session. (TR: kalite test doğrulama güvenlik)"
 tools: Read, Grep, Glob, Agent(agentchef:qa-lead, agentchef:test-verifier, agentchef:security-auditor)
 model: sonnet
 effort: medium

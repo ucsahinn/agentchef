@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $web-perimeter-owasp to audit the authorized web target with safe read-mostly probes and report findings with evidence and confidence."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

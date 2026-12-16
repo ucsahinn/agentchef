@@ -1,7 +1,6 @@
 ---
 name: react-next-patterns
-description: React and Next.js review pack covering performance priorities, state placement, testing setup, client-versus-server security, and Next 16 proxy naming. Use when writing or reviewing React or Next.js components, data fetching, or tests.
-disable-model-invocation: true
+description: "React and Next.js rules for performance, state, tests, and client-server security. Use when writing or reviewing components, data fetching, or tests. (TR: React, Next.js, bileşen, sayfa)"
 ---
 
 # React and Next.js Patterns

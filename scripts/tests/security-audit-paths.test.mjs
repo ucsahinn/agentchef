@@ -41,8 +41,8 @@ test("every hook event name is allowlisted per file and the hook files are compa
     '{ pattern: /\\bUserPromptSubmit\\b/, allowed: ["plugins/agentchef/hooks/routing-hint.json", "plugins/agentchef/scripts/routing-hint.mjs"], manifest: true }',
     '{ pattern: /\\bPreToolUse\\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs", "plugins/agentchef/scripts/git-bypass-guard.mjs", "plugins/agentchef/hooks/git-bypass-guard.json", "plugins/agentchef/scripts/config-protection.mjs"], manifest: true }',
     'JSON.stringify(JSON.parse(text)) !== JSON.stringify(codexGitBypassGuardHook)',
-    '{ pattern: /\\bhookSpecificOutput\\b/, allowed: ["plugins/agentchef/scripts/config-protection.mjs"], manifest: false }',
-    '{ pattern: /\\badditionalContext\\b/, allowed: [], manifest: false }',
+    '{ pattern: /\\bhookSpecificOutput\\b/, allowed: ["plugins/agentchef/scripts/config-protection.mjs", "plugins/agentchef/scripts/agent-spawn-guard.mjs"], manifest: false }',
+    '{ pattern: /\\badditionalContext\\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs"], manifest: false }',
     'JSON.stringify(JSON.parse(text)) !== JSON.stringify(codexRoutingHintHook)',
     '["git-bypass-guard.json", "process-hygiene.json", "routing-hint.json"]'
   ]) {

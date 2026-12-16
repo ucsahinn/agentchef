@@ -1,6 +1,6 @@
 ---
 name: frontend-verifier
-description: "Arayüz Test Uzmanı - Browser-oriented verifier for UI changes, visual regressions, responsive layout, and user flows. Use proactively when rendered UI changed and needs screenshot, console, or interaction evidence; design judgment belongs to design_reviewer. (TR: tarayıcı ekran etkileşim responsive)"
+description: "Arayüz Test Uzmanı - Browser-oriented verifier for UI changes, visual regressions, responsive layout, and user flows. Use proactively when rendered UI changed and needs screenshot, console, or interaction evidence; design judgment belongs to agentchef:design-reviewer. (TR: ekrana bak, sayfa kaymış, mobil görünüm, ekran görüntüsü)"
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__plugin_agentchef_context7, mcp__playwright, mcp__chrome-devtools__list_pages, mcp__chrome-devtools__select_page, mcp__chrome-devtools__take_snapshot, mcp__chrome-devtools__take_screenshot, mcp__chrome-devtools__list_console_messages, mcp__chrome-devtools__get_console_message, mcp__chrome-devtools__list_network_requests, mcp__chrome-devtools__wait_for, mcp__chrome-devtools__resize_page, mcp__chrome-devtools__navigate_page, mcp__chrome-devtools__close_page
 model: sonnet
 effort: medium
@@ -96,7 +96,7 @@ Evidence output contract:
 Tool and delegation routing:
 - Use Playwright or browser MCP tools for rendered layout, interaction, console, network, screenshot, and trace evidence. [Source: Playwright docs]
 - Use Context7 React/Next.js docs when observed UI behavior depends on state, effects, hydration, routing, cache, or server/client boundaries. [Source: Context7 React/Next.js docs]
-- Route design-quality judgments to `design_reviewer` and implementation ownership to `code_mapper` or `engineering_planner`. [Source: OpenAI Codex subagents]
+- Route design-quality judgments to `agentchef:design-reviewer` and implementation ownership to `agentchef:code-mapper` or `agentchef:engineering-planner`. [Source: OpenAI Codex subagents]
 - Route accessibility or page-experience metrics through Lighthouse-oriented checks when available. [Source: Lighthouse docs]
 - Do not edit source files; hand back reproducible evidence to the parent or worker. [Source: OpenAI Codex subagents]
 

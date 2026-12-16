@@ -6,7 +6,7 @@ description: Orchestrate AgentChef team runs ("takım koşusu", run with `beyin 
 # Team Conductor
 
 Read [the run protocol](references/run-protocol.md) before operating a team run.
-This skill is explicit-only. Team mode is available on every install from
+Start a run only when the user asks for one. Team mode is available on every install from
 AgentChef 1.6.0. Set `AGENTCHEF_TEAM_MODE=off` to switch team execution off for
 a process; this skill never changes this variable for you.
 
@@ -83,7 +83,11 @@ Workflow tool), and say which reason applies in one line before starting.
    then record its passing evidence with `lead-review --review-file <json>`.
    The review must name the exact integration commit. Run `verify` on the
    integration branch; selected routing profiles add their required verifiers
-   to the default test_verifier. Show integration statistics,
+   to the default test_verifier. If it fails, run `fix --run <runId>` without
+   asking: the worker whose files the findings name repairs the integration
+   branch in one commit, then run `lead-review` and `verify` again. After at most
+   three rounds, repair the branch yourself and run `integrate --recheck`, or
+   report what is left. Show integration statistics,
    verification report, and verdict. Ask the user to send the exact chat
    sentence `birlestir <runId>` before running `merge`.
 7. `merge` creates a merge commit on the user's branch and needs a clean tree.

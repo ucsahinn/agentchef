@@ -1,7 +1,6 @@
 ---
 name: motion-foundations
-description: Motion design tokens, spring presets, stagger timing, reduced-motion handling, and SSR hydration guards for UI animation. Use when adding or reviewing animation in a web interface.
-disable-model-invocation: true
+description: "Motion tokens, springs, stagger, reduced motion, and hydration guards for web UI. Use when adding or reviewing interface animation. (TR: arayüz animasyonu, geçiş, hareket)"
 ---
 
 # Motion Foundations

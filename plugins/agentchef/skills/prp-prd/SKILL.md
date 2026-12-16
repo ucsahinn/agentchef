@@ -1,7 +1,6 @@
 ---
 name: prp-prd
-description: Problem-first product requirements through gated question phases, hypothesis, MoSCoW scope, and a phased plan. Use when the user wants a PRD or implementation plan for a feature that is still vague.
-disable-model-invocation: true
+description: "Problem-first product requirements with hypothesis, MoSCoW scope, and a phased plan. Use when a feature idea is still vague or a PRD is wanted. (TR: PRD, gereksinim, fikri plana dök)"
 ---
 
 # PRD Workflow

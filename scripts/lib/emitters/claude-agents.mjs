@@ -103,18 +103,27 @@ const turkishTriggers = {
   leadership_coordinator: "proje ekip koordinasyon teslimat", product_coordinator: "ürün kapsam strateji analiz",
   backend_coordinator: "sunucu api hata entegrasyon", devops_coordinator: "operasyon kurulum performans izleme",
   qa_coordinator: "kalite test doğrulama güvenlik", ui_coordinator: "arayüz tasarım kullanılabilirlik görsel",
-  marketing_coordinator: "pazarlama seo içerik keşif", product_strategist: "ürün değer kapsam seçenekler",
-  spec_author: "gereksinim kapsam ölçütler analiz", engineering_planner: "mimari veri akışı test planı",
-  context_architect: "talimat bağlam araç yerleşimi", prompt_architect: "istem talimat brief iş akışı",
-  design_reviewer: "tasarım deneyim görsel sistem", mcp_integrator: "mcp bağlantı izin güvenlik",
-  code_mapper: "kod dosya çağrı sahiplik", root_cause_debugger: "hata regresyon kök neden",
-  qa_lead: "senaryo regresyon kullanıcı testi", test_verifier: "test lint doğrulama kanıt",
-  frontend_verifier: "tarayıcı ekran etkileşim responsive", code_reviewer: "kod diff güvenlik inceleme",
-  security_auditor: "güvenlik yetki sır erişim", performance_auditor: "performans hız kaynak maliyet",
-  google_seo_auditor: "seo indeks metadata tarama", release_verifier: "yayın sürüm artefakt kontrol",
-  docs_author: "dokümantasyon rehber içerik", docs_researcher: "güncel kaynak api standart",
-  devex_auditor: "geliştirici kurulum başlangıç deneyim", codex_doctor: "kurulum codex mcp yapılandırma"
+  marketing_coordinator: "pazarlama seo içerik keşif", product_strategist: "fikir nasıl, bu özellik gerekli mi, ürün kapsamı, ne yapalım",
+  spec_author: "gereksinim yaz, şartname, kapsamı netleştir, kabul ölçütleri", engineering_planner: "mimari, plan çıkar, nasıl yapalım, veri akışı, test planı",
+  context_architect: "bu kural nereye, CLAUDE.md, AGENTS.md, talimat düzeni", prompt_architect: "prompt yaz, istem, talimat hazırla, görev özeti",
+  design_reviewer: "tasarımı incele, güzel olmamış, görünüm, kullanıcı deneyimi", mcp_integrator: "mcp ekle, mcp bağlanmıyor, bağlayıcı, araç izinleri",
+  code_mapper: "nerede, hangi dosya, kod haritası, projeyi tanı", root_cause_debugger: "hata, çalışmıyor, bozuldu, çöküyor, neden oluyor, kök neden",
+  qa_lead: "baştan sona dene, hataları bul, senaryo testi, regresyon", test_verifier: "test et, kontrol et, çalışıyor mu, derle, doğrula",
+  frontend_verifier: "ekrana bak, sayfa kaymış, mobil görünüm, ekran görüntüsü", code_reviewer: "kodu incele, gözden geçir, PR incelemesi, hata var mı",
+  security_auditor: "güvenlik açığı, yetki, sızıntı, güvenli mi", performance_auditor: "yavaş, hızlandır, kasıyor, geç açılıyor, performans",
+  google_seo_auditor: "seo, google'da çıkmıyor, indeks, site haritası, meta etiket", release_verifier: "sürüm çıkar, yayına hazır mı, etiket, paket kontrolü",
+  docs_author: "doküman yaz, readme güncelle, rehber, kılavuz", docs_researcher: "güncel belge, resmi kaynak, son sürüm ne, araştır",
+  devex_auditor: "kurulum zor, ilk çalıştırma, başlangıç rehberi, geliştirici deneyimi", codex_doctor: "kurulum bozuk, codex çalışmıyor, ayar sorunu, agentchef sağlığı"
 };
+
+// Claude matches a subagent by its exact listed name, which for a plugin role is
+// <plugin>:<kebab-name>. The catalog and the Codex role files name roles in
+// snake_case, so a cross-reference copied as is names an agent that does not
+// exist. Only whole, known role ids are rewritten.
+export function claudeRoleReferences(text, roleNames, pluginName) {
+  return text.replace(/(?<![\w:/.-])[a-z]+(?:_[a-z]+)+(?![\w/-]|\.\w)/g, (word) =>
+    roleNames.has(word) ? `${pluginName}:${kebab(word)}` : word);
+}
 
 // Coordinators are board-only, so their listed description drops the title
 // prefix; the Turkish trigger words stay for matching.
@@ -212,13 +221,17 @@ export function emitClaudeAgents({ catalog, roleDirectory, pluginName = identity
   // Roles run on the lower-cost worker model; the session that orchestrates
   // them keeps its own, stronger model.
   const workerModel = catalog.workerModels?.claude;
+  const roleNames = new Set([...(catalog.agents || []), ...(catalog.coordinators || [])].map((role) => role.name));
   for (const agent of catalog.agents || []) {
     const roleToml = fs.readFileSync(path.join(roleDirectory, `${agent.name}.toml`), "utf8");
-    outputs.set(`${kebab(agent.name)}.md`, emitWorkerAgent(agent, roleToml, { pluginName, workerModel: agent.modelSelection === "worker" ? workerModel : undefined }));
+    const text = emitWorkerAgent(agent, roleToml, { pluginName, workerModel: agent.modelSelection === "worker" ? workerModel : undefined });
+    outputs.set(`${kebab(agent.name)}.md`, claudeRoleReferences(text, roleNames, pluginName));
   }
   for (const coordinator of catalog.coordinators || []) {
     const roleToml = fs.readFileSync(path.join(roleDirectory, `${coordinator.name}.toml`), "utf8");
-    outputs.set(`${kebab(coordinator.name)}.md`, emitCoordinatorAgent(coordinator, roleToml, { pluginName, workerModel, maxWorkers: catalog.coordinationPolicy?.maxWorkersPerCoordinator ?? 4 }));
+    const text = emitCoordinatorAgent(coordinator, roleToml, { pluginName, workerModel, maxWorkers: catalog.coordinationPolicy?.maxWorkersPerCoordinator ?? 4 });
+    // The body keeps the catalog ids: coordination-board commands take those.
+    outputs.set(`${kebab(coordinator.name)}.md`, text.replace(/^description: .*$/m, (line) => claudeRoleReferences(line, roleNames, pluginName)));
   }
   return outputs;
 }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "pluginVersion": "1.13.1",
-  "cap": 2,
+  "cap": 4,
   "profiles": [
     {
       "id": "repo-map-before-change",
@@ -39,6 +39,34 @@
           [
             "ne is yapiyor",
             6
+          ],
+          [
+            "projeyi incele",
+            10
+          ],
+          [
+            "projeyi tani",
+            12
+          ],
+          [
+            "kod tabanini",
+            12
+          ],
+          [
+            "mimariyi cikar",
+            12
+          ],
+          [
+            "nerede tanimli",
+            10
+          ],
+          [
+            "cagri yollari",
+            12
+          ],
+          [
+            "cagri yolunu",
+            12
           ]
         ],
         "terms": [
@@ -143,6 +171,10 @@
           [
             "resmi dokuman",
             9
+          ],
+          [
+            "guncel dokuman",
+            13
           ]
         ],
         "terms": [
@@ -253,7 +285,7 @@
           ],
           [
             "detayli arastir",
-            12
+            14
           ],
           [
             "arastirma raporu",
@@ -261,6 +293,50 @@
           ],
           [
             "research report",
+            12
+          ],
+          [
+            "arastir rapor cikar",
+            16
+          ],
+          [
+            "arastir bana rapor",
+            16
+          ],
+          [
+            "derin arastir",
+            14
+          ],
+          [
+            "arastirma yap",
+            12
+          ],
+          [
+            "arastirip rapor",
+            16
+          ],
+          [
+            "internetten arastir",
+            13
+          ],
+          [
+            "github arastir",
+            12
+          ],
+          [
+            "repolari arastir",
+            13
+          ],
+          [
+            "karsilastir rapor",
+            12
+          ],
+          [
+            "arastir bul",
+            12
+          ],
+          [
+            "arastir gel",
             12
           ]
         ],
@@ -311,7 +387,7 @@
           ],
           [
             "arastir",
-            5
+            6
           ],
           [
             "kaynaklar",
@@ -480,6 +556,198 @@
           [
             "500 hatasi",
             8
+          ],
+          [
+            "hata duzelt",
+            12
+          ],
+          [
+            "hata coz",
+            12
+          ],
+          [
+            "hata veriyor",
+            12
+          ],
+          [
+            "hata aliyor",
+            12
+          ],
+          [
+            "hata var",
+            5
+          ],
+          [
+            "bug duzelt",
+            12
+          ],
+          [
+            "bug fix",
+            12
+          ],
+          [
+            "fix bug",
+            12
+          ],
+          [
+            "test patliyor",
+            12
+          ],
+          [
+            "testler patliyor",
+            12
+          ],
+          [
+            "test kirmizi",
+            12
+          ],
+          [
+            "test gecmiyor",
+            12
+          ],
+          [
+            "neden calismiyor",
+            12
+          ],
+          [
+            "niye calismiyor",
+            12
+          ],
+          [
+            "calismiyor bak",
+            12
+          ],
+          [
+            "calismiyor duzelt",
+            12
+          ],
+          [
+            "build patladi",
+            12
+          ],
+          [
+            "build patliyor",
+            12
+          ],
+          [
+            "derleme hata",
+            12
+          ],
+          [
+            "uygulama coktu",
+            12
+          ],
+          [
+            "uygulama cokuyor",
+            13
+          ],
+          [
+            "sorun ne bul",
+            10
+          ],
+          [
+            "sorunu coz",
+            10
+          ],
+          [
+            "sorunu duzelt",
+            10
+          ],
+          [
+            "debug et",
+            12
+          ],
+          [
+            "build broke",
+            12
+          ],
+          [
+            "acilinca cokuyor",
+            13
+          ],
+          [
+            "oyun cokuyor",
+            13
+          ],
+          [
+            "yanlis sonuc donduruyor",
+            12
+          ],
+          [
+            "dugmesi calismiyor",
+            13
+          ],
+          [
+            "butonu calismiyor",
+            13
+          ],
+          [
+            "buton calismiyor",
+            13
+          ],
+          [
+            "dugme calismiyor",
+            13
+          ],
+          [
+            "calismiyor niye",
+            12
+          ],
+          [
+            "calismiyor neden",
+            12
+          ],
+          [
+            "bugları çöz",
+            13
+          ],
+          [
+            "bugları düzelt",
+            13
+          ],
+          [
+            "bugları fixle",
+            13
+          ],
+          [
+            "bugları bul",
+            13
+          ],
+          [
+            "bug fixle",
+            13
+          ],
+          [
+            "hata gider",
+            13
+          ],
+          [
+            "hataları gider",
+            13
+          ],
+          [
+            "hataları bul",
+            13
+          ],
+          [
+            "hataları düzelt",
+            13
+          ],
+          [
+            "hataları tespit",
+            13
+          ],
+          [
+            "bugların hepsini",
+            12
+          ],
+          [
+            "buga giriyor",
+            12
+          ],
+          [
+            "buga giriyo",
+            12
           ]
         ],
         "terms": [
@@ -582,6 +850,26 @@
           [
             "flaky",
             6
+          ],
+          [
+            "patliyor",
+            7
+          ],
+          [
+            "cokuyo",
+            8
+          ],
+          [
+            "takiliyor",
+            5
+          ],
+          [
+            "donuyor",
+            4
+          ],
+          [
+            "bozuldu",
+            7
           ]
         ],
         "excludeTerms": []
@@ -624,7 +912,19 @@
           ],
           [
             "ozellik ekle",
-            10
+            12
+          ],
+          [
+            "ozelligi ekle",
+            12
+          ],
+          [
+            "ozellik gelistir",
+            12
+          ],
+          [
+            "ozellik yap",
+            12
           ]
         ],
         "terms": [
@@ -847,6 +1147,74 @@
           [
             "landing page in",
             7
+          ],
+          [
+            "arayuz duzelt",
+            12
+          ],
+          [
+            "arayuz cirkin",
+            12
+          ],
+          [
+            "tasarim duzelt",
+            12
+          ],
+          [
+            "tasarim cirkin",
+            12
+          ],
+          [
+            "buton ekle",
+            12
+          ],
+          [
+            "sayfa tasarla",
+            12
+          ],
+          [
+            "sayfa ekle",
+            10
+          ],
+          [
+            "menu ekle",
+            10
+          ],
+          [
+            "menu duzelt",
+            12
+          ],
+          [
+            "form ekle",
+            10
+          ],
+          [
+            "mobilde bozuk",
+            12
+          ],
+          [
+            "mobil uyumlu",
+            12
+          ],
+          [
+            "css duzelt",
+            12
+          ],
+          [
+            "sayfa duzelt",
+            10
+          ],
+          [
+            "ekran tasarla",
+            12
+          ],
+          [
+            "komponent yaz",
+            12
+          ],
+          [
+            "bilesen yaz",
+            12
           ]
         ],
         "terms": [
@@ -1025,6 +1393,26 @@
           [
             "hero",
             4
+          ],
+          [
+            "cirkin",
+            5
+          ],
+          [
+            "bilesen",
+            6
+          ],
+          [
+            "komponent",
+            6
+          ],
+          [
+            "react",
+            5
+          ],
+          [
+            "tailwind",
+            7
           ]
         ],
         "excludeTerms": []
@@ -1039,7 +1427,9 @@
         "performance_auditor"
       ],
       "companions": {
-        "agents": [],
+        "agents": [
+          "frontend-gelistirici"
+        ],
         "skills": [],
         "mcp": []
       }
@@ -1092,6 +1482,26 @@
           [
             "baskasinin",
             5
+          ],
+          [
+            "guvenlik acigi",
+            13
+          ],
+          [
+            "guvenlik tara",
+            13
+          ],
+          [
+            "guvenlik denetle",
+            13
+          ],
+          [
+            "guvenlik kontrol",
+            12
+          ],
+          [
+            "acik var mi",
+            8
           ]
         ],
         "terms": [
@@ -1199,7 +1609,7 @@
         "excludeTerms": []
       },
       "autoSkill": "security-best-practices",
-      "autoSkillMode": "suggest",
+      "autoSkillMode": "load",
       "verifier": "security_auditor",
       "autoVerify": true,
       "agents": [
@@ -1236,12 +1646,48 @@
           [
             "mcp sunucusu",
             15
+          ],
+          [
+            "mcp baglanmiyor",
+            14
+          ],
+          [
+            "mcp ekle",
+            14
+          ],
+          [
+            "mcp kur",
+            14
+          ],
+          [
+            "mcp calismiyor",
+            14
+          ],
+          [
+            "mcp server",
+            14
+          ],
+          [
+            "mcp hata",
+            14
+          ],
+          [
+            "mcp dusuyor",
+            14
+          ],
+          [
+            "mcp bagla",
+            14
+          ],
+          [
+            "mcp yaz",
+            13
           ]
         ],
         "terms": [
           [
             "mcp",
-            12
+            8
           ],
           [
             "connector",
@@ -1257,7 +1703,7 @@
           ],
           [
             "oauth",
-            10
+            8
           ],
           [
             "server",
@@ -1331,14 +1777,50 @@
           ],
           [
             "kodu incele",
-            14
+            13
           ],
           [
             "pr incele",
-            14
+            13
           ],
           [
             "diff incele",
+            13
+          ],
+          [
+            "kod incele",
+            13
+          ],
+          [
+            "kod denetle",
+            13
+          ],
+          [
+            "kodu kontrol et",
+            12
+          ],
+          [
+            "degisiklikleri incele",
+            13
+          ],
+          [
+            "degisiklikleri kontrol et",
+            12
+          ],
+          [
+            "degisiklikleri gozden gecir",
+            13
+          ],
+          [
+            "kodu gozden gecir",
+            13
+          ],
+          [
+            "merge etmeden once",
+            12
+          ],
+          [
+            "birlestirmeden once",
             12
           ]
         ],
@@ -1445,6 +1927,74 @@
           [
             "etiket olustur",
             14
+          ],
+          [
+            "commit at",
+            12
+          ],
+          [
+            "commit et",
+            12
+          ],
+          [
+            "commitle pushla",
+            14
+          ],
+          [
+            "pushla",
+            10
+          ],
+          [
+            "yeni surum",
+            12
+          ],
+          [
+            "surum yayinla",
+            14
+          ],
+          [
+            "surum yukselt",
+            12
+          ],
+          [
+            "release cikar",
+            14
+          ],
+          [
+            "release at",
+            12
+          ],
+          [
+            "deploy et",
+            12
+          ],
+          [
+            "canliya al",
+            14
+          ],
+          [
+            "canliya cik",
+            14
+          ],
+          [
+            "githuba gonder",
+            12
+          ],
+          [
+            "githuba at",
+            12
+          ],
+          [
+            "githuba yukle",
+            12
+          ],
+          [
+            "pr olustur",
+            12
+          ],
+          [
+            "cut a release",
+            14
           ]
         ],
         "terms": [
@@ -1482,7 +2032,7 @@
           ],
           [
             "yayin",
-            11
+            8
           ],
           [
             "surum",
@@ -1509,7 +2059,10 @@
             6
           ]
         ],
-        "excludeTerms": []
+        "excludeTerms": [
+          "godot",
+          "gdscript"
+        ]
       },
       "autoSkill": "shipping-and-launch",
       "autoSkillMode": "load",
@@ -1522,7 +2075,10 @@
       ],
       "companions": {
         "agents": [],
-        "skills": [],
+        "skills": [
+          "git-hygiene",
+          "open-pr"
+        ],
         "mcp": []
       }
     },
@@ -1553,6 +2109,30 @@
           ],
           [
             "site haritasi",
+            10
+          ],
+          [
+            "seo duzelt",
+            13
+          ],
+          [
+            "seo yap",
+            13
+          ],
+          [
+            "seo bak",
+            12
+          ],
+          [
+            "seo kontrol",
+            13
+          ],
+          [
+            "googleda cikmiyor",
+            13
+          ],
+          [
+            "indekslenmiyor",
             10
           ]
         ],
@@ -1655,6 +2235,10 @@
           [
             "kullanici destegi",
             14
+          ],
+          [
+            "musteri destegi",
+            13
           ]
         ],
         "terms": [
@@ -1664,7 +2248,7 @@
           ],
           [
             "support",
-            10
+            8
           ],
           [
             "setup",
@@ -1688,7 +2272,7 @@
           ],
           [
             "destek",
-            10
+            5
           ],
           [
             "kurulum",
@@ -1745,11 +2329,47 @@
           ],
           [
             "readme guncelle",
-            12
+            13
           ],
           [
             "karar kaydi",
             10
+          ],
+          [
+            "readme yaz",
+            13
+          ],
+          [
+            "readme duzelt",
+            13
+          ],
+          [
+            "dokuman yaz",
+            12
+          ],
+          [
+            "dokuman guncelle",
+            12
+          ],
+          [
+            "dokumantasyon yaz",
+            13
+          ],
+          [
+            "changelog yaz",
+            12
+          ],
+          [
+            "changelog guncelle",
+            12
+          ],
+          [
+            "rehberini guncelle",
+            12
+          ],
+          [
+            "rehberi guncelle",
+            12
           ]
         ],
         "terms": [
@@ -2053,19 +2673,19 @@
           ],
           [
             "report",
-            9
+            6
           ],
           [
             "rapor",
-            9
+            4
           ],
           [
             "verify",
-            9
+            6
           ],
           [
             "dogrula",
-            9
+            4
           ],
           [
             "findings",
@@ -2132,6 +2752,26 @@
           [
             "kurulumu bozulmus",
             9
+          ],
+          [
+            "agentchef calismiyor",
+            16
+          ],
+          [
+            "agentchef kontrol",
+            14
+          ],
+          [
+            "agentchef guncelle",
+            14
+          ],
+          [
+            "agentchef bozuk",
+            16
+          ],
+          [
+            "managed dosya",
+            12
           ]
         ],
         "terms": [
@@ -2240,6 +2880,74 @@
           [
             "godot projesi",
             14
+          ],
+          [
+            "karakter zipla",
+            12
+          ],
+          [
+            "karakter yuru",
+            12
+          ],
+          [
+            "karakter hareket",
+            10
+          ],
+          [
+            "oyunda karakter",
+            12
+          ],
+          [
+            "oyun coktu",
+            12
+          ],
+          [
+            "oyun cokuyor",
+            12
+          ],
+          [
+            "oyun calismiyor",
+            13
+          ],
+          [
+            "oyuna ekle",
+            12
+          ],
+          [
+            "oyun hata",
+            13
+          ],
+          [
+            "oyun mekanigi",
+            13
+          ],
+          [
+            "npc ekle",
+            13
+          ],
+          [
+            "sahne ekle",
+            12
+          ],
+          [
+            "harita ekle",
+            10
+          ],
+          [
+            "dusman ekle",
+            12
+          ],
+          [
+            "oyun donuyor",
+            13
+          ],
+          [
+            "oyun kasiyor",
+            13
+          ],
+          [
+            "oyun menu",
+            12
           ]
         ],
         "terms": [
@@ -2257,7 +2965,7 @@
           ],
           [
             "oyun",
-            5
+            6
           ],
           [
             "game",
@@ -2282,11 +2990,47 @@
           [
             "shader",
             4
+          ],
+          [
+            "karakter",
+            4
+          ],
+          [
+            "npc",
+            7
+          ],
+          [
+            "dusman",
+            5
+          ],
+          [
+            "hud",
+            5
+          ],
+          [
+            "asset",
+            4
+          ],
+          [
+            "kasiyor",
+            4
+          ],
+          [
+            "bolum",
+            2
+          ],
+          [
+            "zipla",
+            4
+          ],
+          [
+            "animasyonlu",
+            1
           ]
         ],
         "excludeTerms": []
       },
-      "autoSkill": null,
+      "autoSkill": "godot-patterns",
       "autoSkillMode": "load",
       "verifier": "test_verifier",
       "autoVerify": false,
@@ -2329,6 +3073,66 @@
           [
             "kare kare",
             12
+          ],
+          [
+            "video kurgula",
+            14
+          ],
+          [
+            "video duzenle",
+            13
+          ],
+          [
+            "bosluk kes",
+            12
+          ],
+          [
+            "bosluklari kes",
+            12
+          ],
+          [
+            "altyazi ekle",
+            13
+          ],
+          [
+            "video kes",
+            12
+          ],
+          [
+            "videoyu kes",
+            12
+          ],
+          [
+            "video birlestir",
+            13
+          ],
+          [
+            "ses senkron",
+            12
+          ],
+          [
+            "sessiz yerleri",
+            12
+          ],
+          [
+            "render al",
+            10
+          ],
+          [
+            "klipleri birlestir",
+            13
+          ],
+          [
+            "videolari birlestir",
+            13
+          ],
+          [
+            "klipleri kes",
+            13
+          ],
+          [
+            "klibi kes",
+            13
           ]
         ],
         "terms": [
@@ -2417,6 +3221,34 @@
           [
             "kanal denetimi",
             12
+          ],
+          [
+            "shorts yap",
+            13
+          ],
+          [
+            "shorts cikar",
+            13
+          ],
+          [
+            "videodan shorts",
+            16
+          ],
+          [
+            "kucuk resim",
+            10
+          ],
+          [
+            "video basligi",
+            12
+          ],
+          [
+            "kanal denetle",
+            12
+          ],
+          [
+            "video aciklamasi",
+            12
           ]
         ],
         "terms": [
@@ -2479,7 +3311,9 @@
         "skills": [
           "yt-plan",
           "yt-seo",
-          "yt-script"
+          "yt-script",
+          "claude-shorts",
+          "youtube-rehberi"
         ],
         "mcp": []
       }
@@ -2495,7 +3329,7 @@
           ],
           [
             "tersine muhendislik",
-            14
+            16
           ],
           [
             "reverse engineering",
@@ -2503,6 +3337,22 @@
           ],
           [
             "binary analysis",
+            12
+          ],
+          [
+            "exe incele",
+            12
+          ],
+          [
+            "decompile et",
+            13
+          ],
+          [
+            "binary nin icinde",
+            12
+          ],
+          [
+            "exe nin icinde",
             12
           ]
         ],
@@ -2593,6 +3443,42 @@
           [
             "hafiza sagligi",
             12
+          ],
+          [
+            "beyin calismiyor",
+            16
+          ],
+          [
+            "beyin bozuk",
+            16
+          ],
+          [
+            "beyin bozuldu",
+            16
+          ],
+          [
+            "beyin hata",
+            15
+          ],
+          [
+            "beyin kontrol",
+            14
+          ],
+          [
+            "beyin guncelle",
+            14
+          ],
+          [
+            "beyin durum",
+            14
+          ],
+          [
+            "hafiza calismiyor",
+            16
+          ],
+          [
+            "hafiza kontrol",
+            14
           ]
         ],
         "terms": [
@@ -2650,6 +3536,1973 @@
         "skills": [
           "beyin-doktor"
         ],
+        "mcp": []
+      }
+    },
+    {
+      "id": "backend-api",
+      "match": {
+        "priority": 62,
+        "phrases": [
+          [
+            "api calismiyor",
+            13
+          ],
+          [
+            "api hata",
+            13
+          ],
+          [
+            "api ekle",
+            13
+          ],
+          [
+            "api yaz",
+            13
+          ],
+          [
+            "api endpoint",
+            13
+          ],
+          [
+            "api entegrasyon",
+            13
+          ],
+          [
+            "route handler",
+            13
+          ],
+          [
+            "server action",
+            13
+          ],
+          [
+            "backend yaz",
+            13
+          ],
+          [
+            "backend duzelt",
+            13
+          ],
+          [
+            "arka uc",
+            10
+          ],
+          [
+            "sunucu tarafi",
+            12
+          ],
+          [
+            "odeme entegrasyon",
+            13
+          ],
+          [
+            "giris sistemi",
+            12
+          ],
+          [
+            "uyelik sistemi",
+            12
+          ],
+          [
+            "login calismiyor",
+            12
+          ],
+          [
+            "giris calismiyor",
+            12
+          ],
+          [
+            "webhook ekle",
+            13
+          ],
+          [
+            "discord bot",
+            11
+          ],
+          [
+            "telegram bot",
+            11
+          ],
+          [
+            "webhook istegi",
+            12
+          ],
+          [
+            "api route",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "backend",
+            8
+          ],
+          [
+            "api",
+            5
+          ],
+          [
+            "endpoint",
+            7
+          ],
+          [
+            "webhook",
+            7
+          ],
+          [
+            "middleware",
+            6
+          ],
+          [
+            "express",
+            5
+          ],
+          [
+            "fastapi",
+            8
+          ],
+          [
+            "entegrasyon",
+            4
+          ],
+          [
+            "oturum",
+            3
+          ],
+          [
+            "odeme",
+            5
+          ],
+          [
+            "stripe",
+            6
+          ]
+        ],
+        "excludeTerms": []
+      },
+      "autoSkill": "contract-first",
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "code_mapper",
+        "root_cause_debugger"
+      ],
+      "companions": {
+        "agents": [
+          "backend-gelistirici"
+        ],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "database-engineering",
+      "match": {
+        "priority": 78,
+        "phrases": [
+          [
+            "veritabani tablo",
+            14
+          ],
+          [
+            "veritabanina tablo",
+            14
+          ],
+          [
+            "tablo ekle",
+            12
+          ],
+          [
+            "tablo olustur",
+            12
+          ],
+          [
+            "veri tabani",
+            10
+          ],
+          [
+            "row level security",
+            14
+          ],
+          [
+            "rls politikasi",
+            14
+          ],
+          [
+            "migration yaz",
+            12
+          ],
+          [
+            "migration ekle",
+            13
+          ],
+          [
+            "slow query",
+            13
+          ],
+          [
+            "yavas sorgu",
+            13
+          ],
+          [
+            "sorgu yavas",
+            13
+          ],
+          [
+            "sql yaz",
+            12
+          ],
+          [
+            "sql sorgu",
+            12
+          ],
+          [
+            "kolon ekle",
+            12
+          ],
+          [
+            "sutun ekle",
+            12
+          ],
+          [
+            "index ekle",
+            12
+          ],
+          [
+            "database schema",
+            12
+          ],
+          [
+            "veritabani hata",
+            13
+          ],
+          [
+            "migration hazirla",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "supabase",
+            8
+          ],
+          [
+            "postgres",
+            9
+          ],
+          [
+            "postgresql",
+            9
+          ],
+          [
+            "rls",
+            9
+          ],
+          [
+            "migration",
+            7
+          ],
+          [
+            "veritabani",
+            8
+          ],
+          [
+            "sql",
+            7
+          ],
+          [
+            "sorgu",
+            5
+          ],
+          [
+            "prisma",
+            7
+          ],
+          [
+            "mysql",
+            8
+          ],
+          [
+            "sqlite",
+            7
+          ],
+          [
+            "tablo",
+            4
+          ]
+        ],
+        "excludeTerms": [
+          "soyagaci",
+          "lineage",
+          "katalog"
+        ]
+      },
+      "autoSkill": "database-migrations",
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "code_mapper",
+        "root_cause_debugger"
+      ],
+      "companions": {
+        "agents": [
+          "veritabani-uzmani"
+        ],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "server-operations",
+      "match": {
+        "priority": 72,
+        "phrases": [
+          [
+            "sunucu coktu",
+            14
+          ],
+          [
+            "sunucu cokuyor",
+            14
+          ],
+          [
+            "sunucu calismiyor",
+            14
+          ],
+          [
+            "sunucuya baglan",
+            14
+          ],
+          [
+            "sunucu bak",
+            12
+          ],
+          [
+            "sunucu kur",
+            13
+          ],
+          [
+            "sunucu yavas",
+            13
+          ],
+          [
+            "site acilmiyor",
+            12
+          ],
+          [
+            "ssl sertifika",
+            13
+          ],
+          [
+            "nginx ayar",
+            13
+          ],
+          [
+            "disk doldu",
+            13
+          ],
+          [
+            "server down",
+            13
+          ],
+          [
+            "502 hatasi",
+            12
+          ],
+          [
+            "sunucu loglari",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "hetzner",
+            12
+          ],
+          [
+            "nginx",
+            10
+          ],
+          [
+            "caddy",
+            9
+          ],
+          [
+            "systemd",
+            10
+          ],
+          [
+            "systemctl",
+            10
+          ],
+          [
+            "ubuntu",
+            7
+          ],
+          [
+            "debian",
+            7
+          ],
+          [
+            "ufw",
+            9
+          ],
+          [
+            "ssh",
+            7
+          ],
+          [
+            "vps",
+            9
+          ],
+          [
+            "sunucu",
+            6
+          ],
+          [
+            "linux",
+            4
+          ],
+          [
+            "certbot",
+            9
+          ],
+          [
+            "docker",
+            5
+          ]
+        ],
+        "excludeTerms": [
+          "mcp"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "root_cause_debugger"
+      ],
+      "companions": {
+        "agents": [
+          "sunucu-yoneticisi"
+        ],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "windows-automation",
+      "match": {
+        "priority": 68,
+        "phrases": [
+          [
+            "powershell betik",
+            14
+          ],
+          [
+            "powershell betigi",
+            14
+          ],
+          [
+            "powershell script",
+            14
+          ],
+          [
+            "zamanlanmis gorev",
+            14
+          ],
+          [
+            "scheduled task",
+            13
+          ],
+          [
+            "gorev zamanlayici",
+            14
+          ],
+          [
+            "kayit defteri",
+            13
+          ],
+          [
+            "windows servisi",
+            13
+          ],
+          [
+            "bat dosyasi",
+            12
+          ],
+          [
+            "betik yaz",
+            12
+          ],
+          [
+            "script yaz",
+            10
+          ],
+          [
+            "otomasyon yaz",
+            12
+          ],
+          [
+            "diski temizle",
+            13
+          ],
+          [
+            "disk temizle",
+            13
+          ],
+          [
+            "diskte yer",
+            12
+          ],
+          [
+            "yer ac",
+            12
+          ],
+          [
+            "yer acalim",
+            12
+          ],
+          [
+            "disk doldu",
+            12
+          ],
+          [
+            "tmp temizle",
+            13
+          ],
+          [
+            "temp temizle",
+            13
+          ],
+          [
+            "bellek kaldi",
+            12
+          ],
+          [
+            "bellek bosalt",
+            13
+          ],
+          [
+            "bellek doldu",
+            13
+          ],
+          [
+            "ram bosalt",
+            13
+          ],
+          [
+            "ram doldu",
+            13
+          ],
+          [
+            "bilgisayari temizle",
+            13
+          ],
+          [
+            "pc temizle",
+            13
+          ],
+          [
+            "bilgisayar yavas",
+            12
+          ],
+          [
+            "gereksiz dosya",
+            10
+          ],
+          [
+            "gereksiz surec",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "powershell",
+            10
+          ],
+          [
+            "ps1",
+            9
+          ],
+          [
+            "psm1",
+            9
+          ],
+          [
+            "pester",
+            10
+          ],
+          [
+            "betik",
+            6
+          ],
+          [
+            "winget",
+            8
+          ],
+          [
+            "registry",
+            5
+          ],
+          [
+            "otomasyon",
+            5
+          ]
+        ],
+        "excludeTerms": []
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "code_mapper",
+        "root_cause_debugger"
+      ],
+      "companions": {
+        "agents": [
+          "otomasyon-muhendisi"
+        ],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "performance-tuning",
+      "match": {
+        "priority": 66,
+        "phrases": [
+          [
+            "site yavas",
+            14
+          ],
+          [
+            "siteyi hizlandir",
+            14
+          ],
+          [
+            "yavas aciliyor",
+            14
+          ],
+          [
+            "cok yavas",
+            10
+          ],
+          [
+            "sayfa yavas",
+            14
+          ],
+          [
+            "performans iyilestir",
+            14
+          ],
+          [
+            "performans sorunu",
+            14
+          ],
+          [
+            "optimize et",
+            11
+          ],
+          [
+            "build yavas",
+            13
+          ],
+          [
+            "cok kasiyor",
+            11
+          ],
+          [
+            "bundle size",
+            13
+          ],
+          [
+            "memory leak",
+            13
+          ],
+          [
+            "bellek sizintisi",
+            13
+          ],
+          [
+            "page speed",
+            12
+          ],
+          [
+            "daha hizli",
+            8
+          ],
+          [
+            "hızlandırma şeyleri",
+            13
+          ],
+          [
+            "fps düşüyor",
+            13
+          ],
+          [
+            "fps düşüyo",
+            13
+          ],
+          [
+            "fps düşecek",
+            13
+          ],
+          [
+            "fps düştü",
+            13
+          ],
+          [
+            "performansı artır",
+            13
+          ],
+          [
+            "hızlandırma yap",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "yavas",
+            7
+          ],
+          [
+            "hizlandir",
+            10
+          ],
+          [
+            "performans",
+            9
+          ],
+          [
+            "performance",
+            8
+          ],
+          [
+            "optimize",
+            6
+          ],
+          [
+            "latency",
+            8
+          ],
+          [
+            "slow",
+            6
+          ],
+          [
+            "kasiyor",
+            5
+          ]
+        ],
+        "excludeTerms": [
+          "godot",
+          "oyun"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "performance_auditor",
+        "code_mapper"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "performance-audit"
+        ],
+        "mcp": []
+      }
+    },
+    {
+      "id": "animation-motion",
+      "match": {
+        "priority": 64,
+        "phrases": [
+          [
+            "animasyon takiliyor",
+            14
+          ],
+          [
+            "animasyon ekle",
+            14
+          ],
+          [
+            "animasyon yap",
+            13
+          ],
+          [
+            "animasyon calismiyor",
+            14
+          ],
+          [
+            "gecis efekti",
+            13
+          ],
+          [
+            "hover efekti",
+            13
+          ],
+          [
+            "scroll animasyon",
+            14
+          ],
+          [
+            "page transition",
+            13
+          ],
+          [
+            "framer motion",
+            14
+          ],
+          [
+            "three js",
+            13
+          ],
+          [
+            "parallax efekt",
+            13
+          ],
+          [
+            "hareket tasarimi",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "animasyon",
+            9
+          ],
+          [
+            "animation",
+            8
+          ],
+          [
+            "gsap",
+            12
+          ],
+          [
+            "lottie",
+            12
+          ],
+          [
+            "rive",
+            10
+          ],
+          [
+            "threejs",
+            12
+          ],
+          [
+            "easing",
+            9
+          ],
+          [
+            "keyframe",
+            8
+          ],
+          [
+            "parallax",
+            8
+          ]
+        ],
+        "excludeTerms": [
+          "godot",
+          "oyun"
+        ]
+      },
+      "autoSkill": "motion-foundations",
+      "autoSkillMode": "load",
+      "verifier": "frontend_verifier",
+      "autoVerify": false,
+      "agents": [
+        "design_reviewer",
+        "frontend_verifier"
+      ],
+      "companions": {
+        "agents": [
+          "frontend-gelistirici"
+        ],
+        "skills": [
+          "animasyon-rehberi"
+        ],
+        "mcp": []
+      }
+    },
+    {
+      "id": "work-planning",
+      "match": {
+        "priority": 48,
+        "phrases": [
+          [
+            "plan yap",
+            12
+          ],
+          [
+            "plan yaz",
+            13
+          ],
+          [
+            "plan cikar",
+            13
+          ],
+          [
+            "plan hazirla",
+            13
+          ],
+          [
+            "yol haritasi",
+            13
+          ],
+          [
+            "implementation plan",
+            13
+          ],
+          [
+            "mimari tasarla",
+            13
+          ],
+          [
+            "mimariyi tasarla",
+            13
+          ],
+          [
+            "adim adim planla",
+            13
+          ],
+          [
+            "once planla",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "planla",
+            9
+          ],
+          [
+            "planlama",
+            6
+          ],
+          [
+            "roadmap",
+            9
+          ],
+          [
+            "plan",
+            4
+          ]
+        ],
+        "excludeTerms": [
+          "video",
+          "youtube",
+          "icerik"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "code_reviewer",
+      "autoVerify": false,
+      "agents": [
+        "engineering_planner",
+        "code_mapper"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "writing-plans"
+        ],
+        "mcp": []
+      }
+    },
+    {
+      "id": "native-game-client",
+      "match": {
+        "priority": 73,
+        "phrases": [
+          [
+            "c++ client",
+            13
+          ],
+          [
+            "webgl render",
+            14
+          ],
+          [
+            "emscripten build",
+            14
+          ],
+          [
+            "wasm build",
+            13
+          ],
+          [
+            "web assembly",
+            12
+          ],
+          [
+            "shader derle",
+            12
+          ],
+          [
+            "game server",
+            12
+          ],
+          [
+            "oyun sunucusu",
+            13
+          ],
+          [
+            "oyun istemcisi",
+            13
+          ],
+          [
+            "client derle",
+            11
+          ],
+          [
+            "cmake hata",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "emscripten",
+            13
+          ],
+          [
+            "webgl",
+            11
+          ],
+          [
+            "wasm",
+            8
+          ],
+          [
+            "webassembly",
+            10
+          ],
+          [
+            "cmake",
+            9
+          ],
+          [
+            "cpp",
+            8
+          ],
+          [
+            "directx",
+            10
+          ],
+          [
+            "granny",
+            8
+          ],
+          [
+            "metin2",
+            8
+          ]
+        ],
+        "excludeTerms": [
+          "godot"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "code_mapper",
+        "root_cause_debugger"
+      ],
+      "companions": {
+        "agents": [
+          "oyun-motoru-muhendisi"
+        ],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "localization",
+      "match": {
+        "priority": 63,
+        "phrases": [
+          [
+            "turkceye cevir",
+            14
+          ],
+          [
+            "ingilizceye cevir",
+            14
+          ],
+          [
+            "metinleri cevir",
+            14
+          ],
+          [
+            "ceviri yap",
+            13
+          ],
+          [
+            "ceviri dosya",
+            13
+          ],
+          [
+            "dil destegi",
+            14
+          ],
+          [
+            "dil ekle",
+            12
+          ],
+          [
+            "turkce karakter",
+            13
+          ],
+          [
+            "coklu dil",
+            13
+          ],
+          [
+            "language support",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "i18n",
+            12
+          ],
+          [
+            "ceviri",
+            8
+          ],
+          [
+            "cevir",
+            7
+          ],
+          [
+            "lokalizasyon",
+            12
+          ],
+          [
+            "localization",
+            11
+          ],
+          [
+            "translation",
+            8
+          ],
+          [
+            "translate",
+            7
+          ]
+        ],
+        "excludeTerms": [
+          "video",
+          "kurgu"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "docs_author",
+        "qa_lead"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "verification-run",
+      "match": {
+        "priority": 60,
+        "phrases": [
+          [
+            "testleri calistir",
+            13
+          ],
+          [
+            "testleri kos",
+            13
+          ],
+          [
+            "test calistir",
+            12
+          ],
+          [
+            "lint calistir",
+            13
+          ],
+          [
+            "build calistir",
+            12
+          ],
+          [
+            "build sonucunu",
+            12
+          ],
+          [
+            "lint ve build",
+            13
+          ],
+          [
+            "tum testler",
+            12
+          ],
+          [
+            "testler geciyor mu",
+            13
+          ],
+          [
+            "typecheck yap",
+            13
+          ],
+          [
+            "calistigini dogrula",
+            12
+          ],
+          [
+            "run the tests",
+            13
+          ],
+          [
+            "run tests",
+            13
+          ],
+          [
+            "run lint",
+            13
+          ],
+          [
+            "run the build",
+            12
+          ],
+          [
+            "run typecheck",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "lint",
+            5
+          ],
+          [
+            "typecheck",
+            6
+          ],
+          [
+            "smoke",
+            4
+          ]
+        ],
+        "excludeTerms": [
+          "yaz",
+          "write",
+          "ekle"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "test_verifier"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "product-requirements",
+      "match": {
+        "priority": 60,
+        "phrases": [
+          [
+            "prd yaz",
+            14
+          ],
+          [
+            "prd hazirla",
+            14
+          ],
+          [
+            "write a prd",
+            14
+          ],
+          [
+            "product requirements",
+            14
+          ],
+          [
+            "gereksinim yaz",
+            13
+          ],
+          [
+            "gereksinimleri cikar",
+            14
+          ],
+          [
+            "gereksinim listesi",
+            13
+          ],
+          [
+            "fikri plana dok",
+            14
+          ],
+          [
+            "urun fikri",
+            12
+          ],
+          [
+            "kapsam belirle",
+            12
+          ],
+          [
+            "kapsami belirle",
+            12
+          ],
+          [
+            "prd lazim",
+            14
+          ],
+          [
+            "prd cikar",
+            14
+          ],
+          [
+            "gereksinimleri yaz",
+            14
+          ],
+          [
+            "gereksinimleri belirle",
+            14
+          ],
+          [
+            "gereksinimlerini",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "prd",
+            10
+          ],
+          [
+            "gereksinim",
+            8
+          ],
+          [
+            "moscow",
+            6
+          ]
+        ],
+        "excludeTerms": []
+      },
+      "autoSkill": "prp-prd",
+      "autoSkillMode": "load",
+      "verifier": "engineering_planner",
+      "autoVerify": false,
+      "agents": [
+        "spec_author",
+        "product_strategist"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "content-writing",
+      "match": {
+        "priority": 58,
+        "phrases": [
+          [
+            "tweet yaz",
+            14
+          ],
+          [
+            "tweet hazirla",
+            14
+          ],
+          [
+            "blog yaz",
+            14
+          ],
+          [
+            "blog yazisi",
+            14
+          ],
+          [
+            "bulten yaz",
+            14
+          ],
+          [
+            "bulten hazirla",
+            14
+          ],
+          [
+            "sosyal medya yaz",
+            14
+          ],
+          [
+            "sosyal medya metni",
+            14
+          ],
+          [
+            "linkedin yazisi",
+            14
+          ],
+          [
+            "linkedin icin",
+            10
+          ],
+          [
+            "instagram metni",
+            13
+          ],
+          [
+            "paylasim metni",
+            13
+          ],
+          [
+            "blog post",
+            12
+          ],
+          [
+            "social post",
+            13
+          ],
+          [
+            "newsletter",
+            12
+          ],
+          [
+            "tanitim metni",
+            13
+          ],
+          [
+            "tweet olarak",
+            14
+          ],
+          [
+            "tweet at",
+            12
+          ],
+          [
+            "blog icin",
+            12
+          ],
+          [
+            "bloga yazi",
+            13
+          ],
+          [
+            "blog a yazi",
+            13
+          ],
+          [
+            "duyuru yaz",
+            13
+          ],
+          [
+            "duyuru metni",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "tweet",
+            8
+          ],
+          [
+            "bulten",
+            8
+          ],
+          [
+            "blog",
+            5
+          ],
+          [
+            "linkedin",
+            6
+          ]
+        ],
+        "excludeTerms": [
+          "api",
+          "endpoint",
+          "component"
+        ]
+      },
+      "autoSkill": "content-engine",
+      "autoSkillMode": "load",
+      "verifier": "product_strategist",
+      "autoVerify": false,
+      "agents": [
+        "docs_author"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "competitor-analysis",
+      "match": {
+        "priority": 68,
+        "phrases": [
+          [
+            "rakip analizi",
+            15
+          ],
+          [
+            "rakipleri analiz",
+            15
+          ],
+          [
+            "rakipleri arastir",
+            15
+          ],
+          [
+            "rakipleri karsilastir",
+            15
+          ],
+          [
+            "rakip arastir",
+            15
+          ],
+          [
+            "rakipler kim",
+            14
+          ],
+          [
+            "rakiplere gore",
+            12
+          ],
+          [
+            "pazar boslugu",
+            14
+          ],
+          [
+            "competitor analysis",
+            15
+          ],
+          [
+            "competitive analysis",
+            15
+          ],
+          [
+            "compare competitors",
+            15
+          ]
+        ],
+        "terms": [
+          [
+            "rakip",
+            9
+          ],
+          [
+            "rakipler",
+            9
+          ],
+          [
+            "competitor",
+            9
+          ],
+          [
+            "competitors",
+            9
+          ]
+        ],
+        "excludeTerms": [
+          "kod",
+          "oyun ici",
+          "mac",
+          "maci",
+          "takim"
+        ]
+      },
+      "autoSkill": "competitive-analysis",
+      "autoSkillMode": "load",
+      "verifier": "code_reviewer",
+      "autoVerify": false,
+      "agents": [
+        "product_strategist",
+        "docs_researcher"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "diagram-drawing",
+      "match": {
+        "priority": 62,
+        "phrases": [
+          [
+            "diyagram ciz",
+            15
+          ],
+          [
+            "diyagram yap",
+            15
+          ],
+          [
+            "diyagrami ciz",
+            15
+          ],
+          [
+            "diyagramini ciz",
+            15
+          ],
+          [
+            "akis semasi",
+            15
+          ],
+          [
+            "akis diyagrami",
+            15
+          ],
+          [
+            "mimari sema",
+            14
+          ],
+          [
+            "semasini ciz",
+            14
+          ],
+          [
+            "sema ciz",
+            13
+          ],
+          [
+            "mermaid",
+            12
+          ],
+          [
+            "excalidraw",
+            13
+          ],
+          [
+            "draw a diagram",
+            15
+          ],
+          [
+            "flow chart",
+            12
+          ],
+          [
+            "flowchart",
+            12
+          ],
+          [
+            "sequence diagram",
+            13
+          ],
+          [
+            "architecture diagram",
+            14
+          ]
+        ],
+        "terms": [
+          [
+            "diyagram",
+            10
+          ],
+          [
+            "diagram",
+            9
+          ]
+        ],
+        "excludeTerms": []
+      },
+      "autoSkill": "offline-diagram-triplet",
+      "autoSkillMode": "load",
+      "verifier": "code_reviewer",
+      "autoVerify": false,
+      "agents": [
+        "docs_author",
+        "context_architect"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "slide-deck",
+      "match": {
+        "priority": 62,
+        "phrases": [
+          [
+            "sunum hazirla",
+            14
+          ],
+          [
+            "sunum yap",
+            14
+          ],
+          [
+            "sunumu hazirla",
+            14
+          ],
+          [
+            "slayt hazirla",
+            15
+          ],
+          [
+            "slayt yap",
+            15
+          ],
+          [
+            "slaytlari",
+            12
+          ],
+          [
+            "slide deck",
+            15
+          ],
+          [
+            "html slides",
+            14
+          ],
+          [
+            "urun tanitim kaydi",
+            14
+          ],
+          [
+            "product demo",
+            13
+          ],
+          [
+            "demo kaydi",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "sunum",
+            8
+          ],
+          [
+            "slayt",
+            10
+          ],
+          [
+            "slides",
+            9
+          ],
+          [
+            "slide",
+            7
+          ]
+        ],
+        "excludeTerms": []
+      },
+      "autoSkill": "frontend-slides-ui-demo",
+      "autoSkillMode": "load",
+      "verifier": "design_reviewer",
+      "autoVerify": false,
+      "agents": [
+        "frontend_verifier"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "agent-loop-design",
+      "match": {
+        "priority": 64,
+        "phrases": [
+          [
+            "ajan dongusu",
+            15
+          ],
+          [
+            "sonsuz dongu",
+            13
+          ],
+          [
+            "donguye girdi",
+            12
+          ],
+          [
+            "dongu kur",
+            12
+          ],
+          [
+            "dongu tasarla",
+            13
+          ],
+          [
+            "otonom dongu",
+            14
+          ],
+          [
+            "agent loop",
+            14
+          ],
+          [
+            "autonomous loop",
+            14
+          ],
+          [
+            "loop design",
+            14
+          ],
+          [
+            "ralph loop",
+            14
+          ]
+        ],
+        "terms": [
+          [
+            "dongusu",
+            5
+          ],
+          [
+            "otonom",
+            5
+          ]
+        ],
+        "excludeTerms": [
+          "react",
+          "useeffect",
+          "godot"
+        ]
+      },
+      "autoSkill": "loop-design-check",
+      "autoSkillMode": "load",
+      "verifier": "code_reviewer",
+      "autoVerify": false,
+      "agents": [
+        "context_architect"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "site-perimeter-audit",
+      "match": {
+        "priority": 92,
+        "phrases": [
+          [
+            "sitemi tara",
+            16
+          ],
+          [
+            "siteyi tara",
+            15
+          ],
+          [
+            "sitenin guvenligi",
+            17
+          ],
+          [
+            "site guvenligi",
+            17
+          ],
+          [
+            "site guvenligini",
+            17
+          ],
+          [
+            "sitemin guvenligi",
+            17
+          ],
+          [
+            "web sitesi guvenlik",
+            16
+          ],
+          [
+            "acikta dosya",
+            13
+          ],
+          [
+            "guvenlik basliklari",
+            15
+          ],
+          [
+            "security headers",
+            15
+          ],
+          [
+            "cors ayari",
+            12
+          ],
+          [
+            "owasp",
+            13
+          ],
+          [
+            "sitemi disaridan",
+            16
+          ],
+          [
+            "siteyi disaridan",
+            16
+          ],
+          [
+            "sitede acik var mi",
+            15
+          ],
+          [
+            "sitemde acik",
+            15
+          ],
+          [
+            "acik dosya var",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "cors",
+            6
+          ],
+          [
+            "owasp",
+            9
+          ]
+        ],
+        "excludeTerms": []
+      },
+      "autoSkill": "web-perimeter-owasp",
+      "autoSkillMode": "load",
+      "verifier": "security_auditor",
+      "autoVerify": false,
+      "agents": [
+        "security_auditor"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
         "mcp": []
       }
     }

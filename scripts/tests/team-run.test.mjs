@@ -834,6 +834,62 @@ test('serialized owners inherit prior patches and integrate without worker commi
   await waitForSupervisorStopped(state, run.runId, t);
 });
 
+// Runs a two-step plan to the end of both workers and returns the collected run plus the second worker's prompt.
+async function runChain(t, { name, workers, extraEnv = {}, planArgs = [] }) {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), `team-${name}-`));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'), prompts = path.join(temp, 'prompts');
+  fs.mkdirSync(prompts); initRepo(repo); writeBoard(state);
+  const { run, env } = planRun({ temp, state, repo, runId: `R-${name}`, workers, planArgs, extraEnv: { FAKE_CODEX_PROMPT_DIR: prompts, FAKE_CODEX_FILE_BY_TASK: '1', ...extraEnv } });
+  validApproval(state, run.runId, 'baslat', run.plannedAt);
+  const started = runCli(state, 'start', ['--run', run.runId], env); assert.equal(started.status, 0, started.stderr || started.stdout);
+  const deadline = Date.now() + scaledTimeout(30000); let current;
+  while (Date.now() < deadline) {
+    current = readRun(state, run.runId);
+    if (current.workers.every(w => ['finished', 'collected', 'failed'].includes(w.status))) break;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  const collected = runCli(state, 'collect', ['--run', run.runId], env);
+  await waitForSupervisorStopped(state, run.runId, t);
+  return { run, current, collected, prompt: id => fs.readFileSync(path.join(prompts, `${id}.txt`), 'utf8') };
+}
+const writer = (taskId, extra = {}) => ({ taskId, role: 'docs_author', briefFile: 'brief.md', writeScope: [`src/${taskId}/`], ...extra });
+
+test('a declared dependency orders the run and hands over the earlier result', async t => {
+  const { run, current, collected, prompt } = await runChain(t, { name: 'declared', workers: [writer('TASK-LATER', { dependsOn: ['TASK-EARLY'] }), writer('TASK-EARLY')] });
+  assert.deepEqual(run.workers.map(w => w.taskId), ['TASK-EARLY', 'TASK-LATER']);
+  assert.deepEqual(run.workers.map(w => w.dependsOn), [[], ['TASK-EARLY']]);
+  assert.deepEqual(current.workers.map(w => w.error || null), [null, null]);
+  assert.equal(collected.status, 0, collected.stderr || collected.stdout);
+  assert.doesNotMatch(prompt('TASK-EARLY'), /Results of the tasks you build on/);
+  assert.match(prompt('TASK-LATER'), /## Results of the tasks you build on[\s\S]*### TASK-EARLY \(docs_author\)\nOutcome: /);
+  assert.match(prompt('TASK-LATER'), /Changed: src\/TASK-EARLY\/change\.txt/);
+});
+
+test('a predecessor that changed nothing does not fail the task that follows it', async t => {
+  const { current, collected } = await runChain(t, { name: 'noop', workers: [writer('TASK-EARLY'), writer('TASK-LATER', { dependsOn: ['TASK-EARLY'] })], extraEnv: { FAKE_CODEX_SCENARIO_BY_TASK: JSON.stringify({ 'TASK-EARLY': 'noop-pass' }) } });
+  assert.deepEqual(current.workers.map(w => w.error || null), [null, null]);
+  assert.equal(collected.status, 0, collected.stderr || collected.stdout);
+});
+
+test('a read-only reviewer that inherits a patch is not charged with it', async t => {
+  const { current, collected } = await runChain(t, { name: 'reader', workers: [writer('TASK-EARLY'), { taskId: 'TASK-LATER', role: 'code_reviewer', briefFile: 'brief.md', dependsOn: ['TASK-EARLY'] }], extraEnv: { FAKE_CODEX_SCENARIO_BY_TASK: JSON.stringify({ 'TASK-LATER': 'read-only' }) } });
+  assert.deepEqual(current.workers.map(w => w.error || null), [null, null]);
+  assert.equal(collected.status, 0, collected.stderr || collected.stdout);
+  assert.deepEqual(collected.json.run.workers[1].changedPaths || [], []);
+});
+
+test('a declared dependency orders overlapping scopes without --serialize-overlaps', t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-declared-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'); initRepo(repo); writeBoard(state);
+  const workers = dependsOn => [{ taskId: 'TASK-FIRST' }, { taskId: 'TASK-SECOND', ...(dependsOn && { dependsOn }) }].map(w => ({ role: 'docs_author', briefFile: 'brief.md', writeScope: ['src/'], ...w }));
+  const refused = planRun({ temp, state, repo, runId: 'R-undeclared', workers: workers(), allowFailure: true });
+  assert.match(JSON.stringify(refused), /Write scopes overlap/);
+  const { run } = planRun({ temp, state, repo, runId: 'R-declared', workers: workers(['TASK-FIRST']) });
+  assert.deepEqual(run.workers[1].dependsOn, ['TASK-FIRST']);
+});
+
 test('serialized workers cannot inherit an unrelated active card overlap', t => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-unrelated-overlap-'));
   t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));

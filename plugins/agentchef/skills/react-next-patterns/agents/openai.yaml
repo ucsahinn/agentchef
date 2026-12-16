@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $react-next-patterns to review the React or Next.js code for waterfalls, state placement, Server Action authorization, env prefix exposure, and test setup."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

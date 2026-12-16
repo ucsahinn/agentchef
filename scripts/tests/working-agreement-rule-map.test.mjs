@@ -24,7 +24,7 @@ const rulesOf = (text) => text.split("\n").filter((entry) => /^(?:- |\d+\. )/.te
 
 // Old bullet prefix -> anchors that must all be in the new agreement (or a reference).
 const merged = new Map([
-  ["Ask before destructive operations", ["Approval gates: ask before destructive operations", "installs or upgrades", "credential changes or secret rotation", "account or database writes", "production or external writes", "commit, push, merge, release, publish, or deploy"]],
+  ["Ask before destructive operations", ["Approval gates: ask before destructive operations", "system-wide installs, new or upgraded dependencies", "credential changes or secret rotation", "account or database writes", "production or external writes", "commit, push, merge, release, publish, or deploy"]],
   ["Do not commit, push, publish, deploy, rotate secrets, or stop user processes", ["Approval gates:", "secret rotation", "stopping user processes", "commit, push, merge, release, publish, or deploy", "do none of these unless explicitly requested"]],
   ["Do not commit or push unless explicitly requested", ["do none of these unless explicitly requested"]],
   ["Ordinary implementation is complete", ["Ordinary implementation is complete when the requested behavior works"]],
@@ -44,7 +44,7 @@ const merged = new Map([
   ["The installed ", ["holds the deferred routing ID catalog, specialist ownership map"]],
   ["Catalogs and validators are canonical", ["catalogs and validators are canonical"]],
   ["Detailed guidance is loaded only when selected", ["Detailed guidance loads only when selected"]],
-  ["Wait for requested agents", ["Wait for requested agents unless the user explicitly asks for background work"]],
+  ["Wait for requested agents", ["Keep working on independent parts while agents run", "wait for a result before reporting anything that depends on it", "Never poll with `sleep`"]],
   ["Close completed agent threads", ["Close completed agent threads when the runtime exposes that operation"]],
   ["Use `rg` or `rg --files` first", ["Use `rg` or `rg --files` first"]],
   ["If an obvious route is skipped", ["If an obvious route is skipped, state the concrete reason once"]],
@@ -58,8 +58,8 @@ const merged = new Map([
   ["When a request matches a routing profile", ["When a request matches a routing profile", "load the profile's auto-skill first", "explicit-only, suggest it instead", "run that verifier before reporting done"]],
   ["Start at most", ["Start at most", "agents per task without the user naming them", "the live capacity limit still applies", "The routing-hint line is advice"]],
   ["Keep write-heavy implementation", ["Keep write-heavy implementation in the main thread", "give them non-overlapping files", "reruns every Done-when check"]],
-  ["Use one compact initial line", ["Use one compact initial line, `Routing plan:`"]],
-  ["Use one compact final table", ["Use one compact final table or line, `Routing result:`"]],
+  ["Use one compact initial line", ["use one compact initial line, `Routing plan:`"]],
+  ["Use one compact final table", ["one compact final table or line, `Routing result:`"]],
   ["Do not emit separate lifecycle messages", ["No per-agent, skill, or MCP lifecycle messages unless the user asks for verbose routing telemetry"]],
   ["Use high autonomy for reversible local reads", ["Use high autonomy for reversible local reads, edits, lint, tests, builds, browser evidence, skills, and bounded read-heavy tools"]],
   ["Treat repository-controlled package scripts", ["Treat repository package scripts as code execution: inspect the exact script and honor command-policy prompts even when the task authorizes local verification"]],
@@ -73,7 +73,7 @@ for (const target of ["codex", "claude"]) {
     const current = renderWorkingAgreement(read("templates/shared/working-agreement.md"), target, tokens);
     const missing = [];
     // A clause found only in a reference counts only if the agreement points at that reference.
-    const located = (clause) => current.includes(clause) || Object.entries(references).some(([name, ref]) => ref.text.includes(clause) && (current.includes(ref.pointer) || missing.push(`${clause.slice(0, 40)} -> no pointer to ${name}`) || true));
+    const located = (clause) => current.includes(clause) || Object.entries(references).some(([name, ref]) => ref.text.includes(clause) && (current.includes(ref.pointer) || Boolean(missing.push(`${clause.slice(0, 40)} -> no pointer to ${name}`))));
     const oldRules = rulesOf(old);
     assert.ok(oldRules.length > 60, `expected the full 1.11.0 rule list, got ${oldRules.length}`);
     for (const rule of oldRules) {
@@ -90,7 +90,7 @@ test("the agreement names the references it defers to, adds the specialist rules
   const claude = read("templates/claude/rules/agentchef-working-agreement.md");
   assert.match(claude, /references\/board-rules\.md/);
   assert.match(claude, /references\/context-surface-placement\.md/);
-  assert.match(claude, /Prefer the matching specialist over `general-purpose`.*pass a model explicitly/);
+  assert.match(claude, /Prefer the matching specialist over `general-purpose`.*spawn `general-purpose` only when none fits/);
   assert.match(claude, /`oyun-gelistirici`/);
   const old = renderWorkingAgreement(read("scripts/tests/fixtures/working-agreement-1.11.0.md"), "claude", tokens);
   assert.ok(Buffer.byteLength(claude) < Buffer.byteLength(old) * 0.9, "the Claude agreement must shrink by at least 10%");

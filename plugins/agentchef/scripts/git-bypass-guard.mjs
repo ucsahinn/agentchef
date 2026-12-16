@@ -52,6 +52,22 @@ function withoutMessages(text) {
     .replace(/(?:^|\s)(?:-m|--message)(?:=|\s+)(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|]+)/g, (match) => (/\$\(|`/.test(match) ? match.replace(/^\s*(?:-m|--message)(?:=|\s+)/, " ") : " "));
 }
 
+// Printing or searching for a command does not run it: the quoted arguments of
+// a leading echo/printf/grep/rg are dropped. Anything that could still run the
+// text (a substitution, eval, a pipe into something other than a text filter, a
+// redirect to a file) keeps the whole command checked.
+const TEXT_FILTER = /^\s*(?:head|tail|wc|grep|egrep|rg|sort|uniq|cut|nl|Select-String|Select-Object|Measure-Object)\b/i;
+function withoutPrintedText(text) {
+  if (/\$\(|`|\\["']|[<>]\(|\b(?:eval|iex|Invoke-Expression|xargs)\b/i.test(text)) return text;
+  // rg can start a program of its own for every file it reads.
+  if (/\brg\b[^;&|\n]*--(?:pre|hostname-bin)\b/i.test(text)) return text;
+  const unquoted = text.replace(/"[^"\n]*"|'[^'\n]*'/g, "''");
+  if (/>/.test(unquoted.replace(/\d?>\s*(?:&\d|\/dev\/null|\$null)/g, ""))) return text;
+  if (unquoted.replace(/\|\|/g, ";").split("|").slice(1).some((part) => !TEXT_FILTER.test(part))) return text;
+  return text.replace(/(^|[;&|\n])(\s*(?:echo|printf|grep|egrep|rg|Write-Output|Write-Host|Select-String)\b)((?:"[^"\n]*"|'[^'\n]*'|[^;&|\n"'])*)/gi,
+    (match, lead, head, rest) => lead + head + rest.replace(/"[^"\n]*"|'[^'\n]*'/g, "''"));
+}
+
 // "git", then global options (-C dir, -c key=value, --flags), then the verb.
 function gitVerb(segment, verb) {
   return segment.match(new RegExp(String.raw`\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+\S+|--[\w-]+(?:=\S+)?|-[a-zA-Z]+))*\s+` + verb + String.raw`\b(.*)$`, "i"));
@@ -102,7 +118,7 @@ export function decide(input, env = process.env) {
   const raw = commandText(input.tool_input);
   if (!raw) return null;
   const text = normalize([raw, ...decodedPayloads(raw)].join("\n"));
-  const checked = withoutMessages(text);
+  const checked = withoutPrintedText(withoutMessages(text));
   const block = (what) => `agentchef git guard: blocked ${what}. Git hooks, including the pre-commit secret scan, must run. If you really mean to skip them, run the command yourself in your own terminal.`;
 
   // Git accepts any unambiguous prefix of a long option, so --no-ve and
