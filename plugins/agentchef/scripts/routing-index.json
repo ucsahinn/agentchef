@@ -67,6 +67,38 @@
           [
             "cagri yolunu",
             12
+          ],
+          [
+            "projeyi anlat",
+            13
+          ],
+          [
+            "bu projeyi anlat",
+            14
+          ],
+          [
+            "kod ne ise yariyor",
+            14
+          ],
+          [
+            "dosya ne ise yariyor",
+            14
+          ],
+          [
+            "nasil calisiyor anlat",
+            13
+          ],
+          [
+            "kodu acikla",
+            13
+          ],
+          [
+            "kodu anlat",
+            13
+          ],
+          [
+            "projenin yapisini",
+            12
           ]
         ],
         "terms": [
@@ -175,6 +207,42 @@
           [
             "guncel dokuman",
             13
+          ],
+          [
+            "dokuman bak",
+            13
+          ],
+          [
+            "dokumani oku",
+            13
+          ],
+          [
+            "dokumantasyona bak",
+            13
+          ],
+          [
+            "son surumu ne",
+            12
+          ],
+          [
+            "son surum ne",
+            12
+          ],
+          [
+            "en son surum",
+            12
+          ],
+          [
+            "nasil kullanilir arastir",
+            12
+          ],
+          [
+            "dokumaninda nasil",
+            14
+          ],
+          [
+            "dokumantasyonunda nasil",
+            14
           ]
         ],
         "terms": [
@@ -337,6 +405,46 @@
           ],
           [
             "arastir gel",
+            12
+          ],
+          [
+            "hangisi arastir",
+            13
+          ],
+          [
+            "en iyisi hangisi",
+            10
+          ],
+          [
+            "alternatifleri arastir",
+            14
+          ],
+          [
+            "hangi kutuphaneyi",
+            13
+          ],
+          [
+            "hangi frameworku",
+            13
+          ],
+          [
+            "hangisini kullanalim",
+            13
+          ],
+          [
+            "hangi teknolojiyi",
+            13
+          ],
+          [
+            "derinlemesine arastir",
+            15
+          ],
+          [
+            "derinlemesine incele",
+            12
+          ],
+          [
+            "en iyi hangisi",
             12
           ]
         ],
@@ -509,6 +617,134 @@
       "autoSkill": "prompt-architect",
       "autoSkillMode": "load",
       "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "context_architect",
+        "prompt_architect"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "skill-agent-authoring",
+      "match": {
+        "priority": 60,
+        "phrases": [
+          [
+            "skill olustur",
+            14
+          ],
+          [
+            "skill yaz",
+            14
+          ],
+          [
+            "skill ekle",
+            13
+          ],
+          [
+            "skill yap",
+            13
+          ],
+          [
+            "yeni skill",
+            12
+          ],
+          [
+            "beceri olustur",
+            13
+          ],
+          [
+            "beceri yaz",
+            13
+          ],
+          [
+            "yeni ajan",
+            13
+          ],
+          [
+            "ajan ekle",
+            13
+          ],
+          [
+            "ajan olustur",
+            13
+          ],
+          [
+            "ajan yaz",
+            12
+          ],
+          [
+            "subagent yaz",
+            13
+          ],
+          [
+            "claude md yaz",
+            14
+          ],
+          [
+            "claude md olustur",
+            14
+          ],
+          [
+            "claude md hazirla",
+            14
+          ],
+          [
+            "agents md yaz",
+            14
+          ],
+          [
+            "create a skill",
+            14
+          ],
+          [
+            "write a skill",
+            14
+          ],
+          [
+            "create an agent",
+            13
+          ],
+          [
+            "bir skill hazirla",
+            20
+          ],
+          [
+            "skill hazirla",
+            16
+          ],
+          [
+            "ajanin aciklamasini",
+            13
+          ],
+          [
+            "skillin aciklamasini",
+            13
+          ],
+          [
+            "ajan aciklamasini",
+            13
+          ],
+          [
+            "skill aciklamasini",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "subagent",
+            5
+          ]
+        ],
+        "excludeTerms": []
+      },
+      "autoSkill": "ai-skill-create",
+      "autoSkillMode": "load",
+      "verifier": "code_reviewer",
       "autoVerify": false,
       "agents": [
         "context_architect",
@@ -748,6 +984,74 @@
           [
             "buga giriyo",
             12
+          ],
+          [
+            "beyaz ekran",
+            14
+          ],
+          [
+            "bembeyaz",
+            9
+          ],
+          [
+            "acilmiyor",
+            9
+          ],
+          [
+            "yuklenmiyor",
+            9
+          ],
+          [
+            "kaydetmiyor",
+            11
+          ],
+          [
+            "bozuldu duzelt",
+            12
+          ],
+          [
+            "sey olmuyor",
+            13
+          ],
+          [
+            "site coktu",
+            13
+          ],
+          [
+            "mail alamiyor",
+            13
+          ],
+          [
+            "mail gitmiyor",
+            13
+          ],
+          [
+            "mail gelmiyor",
+            13
+          ],
+          [
+            "giris yapamiyor",
+            13
+          ],
+          [
+            "actions patladi",
+            12
+          ],
+          [
+            "ci patladi",
+            13
+          ],
+          [
+            "kirmizi yazi",
+            12
+          ],
+          [
+            "kirmizi yazilar",
+            12
+          ],
+          [
+            "konsolda kirmizi",
+            12
           ]
         ],
         "terms": [
@@ -925,6 +1229,26 @@
           [
             "ozellik yap",
             12
+          ],
+          [
+            "test yaz",
+            12
+          ],
+          [
+            "testleri yaz",
+            13
+          ],
+          [
+            "testlerini yaz",
+            13
+          ],
+          [
+            "testini yaz",
+            13
+          ],
+          [
+            "unit test",
+            11
           ]
         ],
         "terms": [
@@ -1004,6 +1328,170 @@
       }
     },
     {
+      "id": "dependency-upgrade",
+      "match": {
+        "priority": 58,
+        "phrases": [
+          [
+            "paketleri guncelle",
+            14
+          ],
+          [
+            "paketleri yukselt",
+            14
+          ],
+          [
+            "bagimliliklari guncelle",
+            14
+          ],
+          [
+            "bagimliliklari yukselt",
+            14
+          ],
+          [
+            "surumunu yukselt",
+            14
+          ],
+          [
+            "surumune gec",
+            13
+          ],
+          [
+            "surumune yukselt",
+            14
+          ],
+          [
+            "upgrade dependencies",
+            14
+          ],
+          [
+            "update dependencies",
+            14
+          ],
+          [
+            "npm outdated",
+            12
+          ],
+          [
+            "npm paketleri",
+            10
+          ],
+          [
+            "paketler eski",
+            13
+          ],
+          [
+            "bump packages",
+            13
+          ],
+          [
+            "bump all packages",
+            13
+          ],
+          [
+            "bump dependencies",
+            14
+          ],
+          [
+            "surumunu yukari cikar",
+            12
+          ],
+          [
+            "react surumunu",
+            12
+          ],
+          [
+            "next surumunu",
+            12
+          ],
+          [
+            "node surumunu",
+            12
+          ],
+          [
+            "paketleri son surume",
+            14
+          ],
+          [
+            "npm packages",
+            10
+          ],
+          [
+            "upgrade packages",
+            13
+          ],
+          [
+            "son surume gecir",
+            15
+          ],
+          [
+            "son surume yukselt",
+            15
+          ],
+          [
+            "son surume cikar",
+            14
+          ],
+          [
+            "yeni surume gecir",
+            15
+          ],
+          [
+            "kutuphaneleri yenile",
+            13
+          ],
+          [
+            "kutuphaneleri guncelle",
+            14
+          ],
+          [
+            "paketleri yenile",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "bagimlilik",
+            7
+          ],
+          [
+            "dependency",
+            6
+          ],
+          [
+            "dependencies",
+            7
+          ],
+          [
+            "upgrade",
+            6
+          ],
+          [
+            "yukselt",
+            4
+          ]
+        ],
+        "excludeTerms": [
+          "agentchef",
+          "beyin",
+          "changelog"
+        ]
+      },
+      "autoSkill": "dependency-upgrade",
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "docs_researcher",
+        "test_verifier"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [],
+        "mcp": []
+      }
+    },
+    {
       "id": "data-systems",
       "match": {
         "priority": 75,
@@ -1023,6 +1511,34 @@
           [
             "source evidence",
             14
+          ],
+          [
+            "veriler silinmis",
+            12
+          ],
+          [
+            "veriler silindi",
+            12
+          ],
+          [
+            "geri getir",
+            12
+          ],
+          [
+            "yedekten don",
+            12
+          ],
+          [
+            "yedek al",
+            12
+          ],
+          [
+            "yedek alalim",
+            12
+          ],
+          [
+            "veri kalitesi",
+            15
           ]
         ],
         "terms": [
@@ -1044,7 +1560,7 @@
           ],
           [
             "quality",
-            8
+            3
           ],
           [
             "evidence",
@@ -1068,7 +1584,7 @@
           ],
           [
             "kalite",
-            8
+            3
           ],
           [
             "kanit",
@@ -1215,6 +1731,134 @@
           [
             "bilesen yaz",
             12
+          ],
+          [
+            "giris ekrani",
+            13
+          ],
+          [
+            "kayit ekrani",
+            13
+          ],
+          [
+            "uye ol sayfasi",
+            14
+          ],
+          [
+            "giris sayfasi",
+            13
+          ],
+          [
+            "iletisim sayfasi",
+            13
+          ],
+          [
+            "ana sayfa yenile",
+            14
+          ],
+          [
+            "ana sayfayi yenile",
+            14
+          ],
+          [
+            "daha modern",
+            9
+          ],
+          [
+            "daha guzel gorunsun",
+            12
+          ],
+          [
+            "sayfa yap",
+            12
+          ],
+          [
+            "ekran yap",
+            12
+          ],
+          [
+            "web sitesi yap",
+            14
+          ],
+          [
+            "site yap",
+            12
+          ],
+          [
+            "telefonda kayiyor",
+            13
+          ],
+          [
+            "panel yap",
+            10
+          ],
+          [
+            "dashboard yap",
+            12
+          ],
+          [
+            "buton yap",
+            12
+          ],
+          [
+            "butonu yap",
+            12
+          ],
+          [
+            "karanlik mod",
+            14
+          ],
+          [
+            "koyu tema",
+            13
+          ],
+          [
+            "mobil uygulama yap",
+            14
+          ],
+          [
+            "react native",
+            12
+          ],
+          [
+            "menu yap",
+            10
+          ],
+          [
+            "arama cubugu",
+            10
+          ],
+          [
+            "yazi tipi",
+            10
+          ],
+          [
+            "ana sayfa",
+            10
+          ],
+          [
+            "cirkin duruyor",
+            10
+          ],
+          [
+            "kayma var",
+            10
+          ],
+          [
+            "tasma var",
+            10
+          ],
+          [
+            "siralama butonu",
+            10
+          ],
+          [
+            "buton koy",
+            10
+          ],
+          [
+            "butonu koy",
+            10
           ]
         ],
         "terms": [
@@ -1413,9 +2057,61 @@
           [
             "tailwind",
             7
+          ],
+          [
+            "footer",
+            6
+          ],
+          [
+            "header",
+            6
+          ],
+          [
+            "renk",
+            6
+          ],
+          [
+            "renkleri",
+            6
+          ],
+          [
+            "resim",
+            6
+          ],
+          [
+            "logo",
+            6
+          ],
+          [
+            "ikon",
+            6
+          ],
+          [
+            "popup",
+            6
+          ],
+          [
+            "slider",
+            6
+          ],
+          [
+            "font",
+            6
+          ],
+          [
+            "mobil gorunum",
+            6
+          ],
+          [
+            "pwa",
+            6
           ]
         ],
-        "excludeTerms": []
+        "excludeTerms": [
+          "oyuna",
+          "oyunda",
+          "oyunun"
+        ]
       },
       "autoSkill": "frontend-design",
       "autoSkillMode": "load",
@@ -1502,6 +2198,26 @@
           [
             "acik var mi",
             8
+          ],
+          [
+            "anahtari sizdi",
+            15
+          ],
+          [
+            "token sizdi",
+            15
+          ],
+          [
+            "sifre sizdi",
+            15
+          ],
+          [
+            "key sizdi",
+            15
+          ],
+          [
+            "sir sizdi",
+            13
           ]
         ],
         "terms": [
@@ -1604,6 +2320,10 @@
           [
             "anahtari",
             4
+          ],
+          [
+            "sizdi",
+            8
           ]
         ],
         "excludeTerms": []
@@ -1822,6 +2542,14 @@
           [
             "birlestirmeden once",
             12
+          ],
+          [
+            "kodumu gozden gecir",
+            13
+          ],
+          [
+            "yazdiklarimi incele",
+            11
           ]
         ],
         "terms": [
@@ -1862,7 +2590,13 @@
           "gpt pro",
           "external review",
           "second model",
-          "dis inceleme"
+          "dis inceleme",
+          "apk",
+          "apkyi",
+          "exe",
+          "dll",
+          "rakip",
+          "rakipleri"
         ]
       },
       "autoSkill": null,
@@ -1876,6 +2610,355 @@
       "companions": {
         "agents": [],
         "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "code-cleanup",
+      "match": {
+        "priority": 52,
+        "phrases": [
+          [
+            "kodu temizle",
+            14
+          ],
+          [
+            "kodu sadelestir",
+            14
+          ],
+          [
+            "kodu duzenle",
+            12
+          ],
+          [
+            "kod tekrarini",
+            12
+          ],
+          [
+            "tekrar eden kodu",
+            13
+          ],
+          [
+            "olu kodu",
+            13
+          ],
+          [
+            "kullanilmayan kodu",
+            13
+          ],
+          [
+            "refactor et",
+            14
+          ],
+          [
+            "refactor yap",
+            14
+          ],
+          [
+            "refactor this",
+            13
+          ],
+          [
+            "clean up the code",
+            13
+          ],
+          [
+            "dosyayi bol",
+            12
+          ],
+          [
+            "spagetti",
+            9
+          ],
+          [
+            "kullanilmayan kod",
+            13
+          ],
+          [
+            "kullanilmayan dosya",
+            12
+          ],
+          [
+            "kullanilmayan fonksiyon",
+            13
+          ],
+          [
+            "olu kod",
+            13
+          ],
+          [
+            "tekrar eden kod",
+            13
+          ],
+          [
+            "tekrar eden fonksiyon",
+            13
+          ],
+          [
+            "dead code",
+            13
+          ],
+          [
+            "cok karisik sadelestir",
+            13
+          ],
+          [
+            "dosyayi sadelestir",
+            13
+          ],
+          [
+            "fonksiyonu sadelestir",
+            13
+          ],
+          [
+            "dosyayi parcala",
+            12
+          ],
+          [
+            "dosyasini parcala",
+            12
+          ],
+          [
+            "parcalara bol",
+            11
+          ],
+          [
+            "importlari kaldir",
+            13
+          ],
+          [
+            "importlari temizle",
+            13
+          ],
+          [
+            "gereksiz importlari",
+            10
+          ],
+          [
+            "gereksiz kodlari",
+            13
+          ],
+          [
+            "split this file",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "refactor",
+            9
+          ],
+          [
+            "sadelestir",
+            7
+          ]
+        ],
+        "excludeTerms": [
+          "arayuz",
+          "tasarim"
+        ]
+      },
+      "autoSkill": "inherit-legacy-style",
+      "autoSkillMode": "load",
+      "verifier": "code_reviewer",
+      "autoVerify": false,
+      "agents": [
+        "code_mapper",
+        "code_reviewer",
+        "test_verifier"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "simplify"
+        ],
+        "mcp": []
+      }
+    },
+    {
+      "id": "commit-and-push",
+      "match": {
+        "priority": 94,
+        "phrases": [
+          [
+            "push origin",
+            12
+          ],
+          [
+            "open pr",
+            12
+          ],
+          [
+            "pr ac",
+            12
+          ],
+          [
+            "commit at",
+            12
+          ],
+          [
+            "commit et",
+            12
+          ],
+          [
+            "commitle pushla",
+            14
+          ],
+          [
+            "pushla",
+            10
+          ],
+          [
+            "githuba gonder",
+            14
+          ],
+          [
+            "githuba at",
+            13
+          ],
+          [
+            "githuba yukle",
+            13
+          ],
+          [
+            "pr olustur",
+            12
+          ],
+          [
+            "commitle",
+            10
+          ],
+          [
+            "push et",
+            12
+          ],
+          [
+            "degisiklikleri kaydet",
+            12
+          ],
+          [
+            "degisiklikleri gonder",
+            12
+          ],
+          [
+            "kodu gonder",
+            12
+          ],
+          [
+            "commit and push",
+            14
+          ],
+          [
+            "commit the changes",
+            12
+          ],
+          [
+            "branch ac",
+            13
+          ],
+          [
+            "yeni branch",
+            12
+          ],
+          [
+            "dal ac",
+            12
+          ],
+          [
+            "commiti geri al",
+            14
+          ],
+          [
+            "commit geri al",
+            14
+          ],
+          [
+            "merge conflict",
+            14
+          ],
+          [
+            "conflict cikti",
+            13
+          ],
+          [
+            "cakismayi coz",
+            13
+          ],
+          [
+            "branch degistir",
+            12
+          ],
+          [
+            "stash",
+            8
+          ],
+          [
+            "branchleri sil",
+            12
+          ],
+          [
+            "branch sil",
+            12
+          ],
+          [
+            "dali sil",
+            12
+          ],
+          [
+            "githuba yolla",
+            14
+          ],
+          [
+            "repoya gonder",
+            14
+          ],
+          [
+            "repoya yolla",
+            14
+          ],
+          [
+            "repoya at",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "commit",
+            8
+          ],
+          [
+            "push",
+            9
+          ]
+        ],
+        "excludeTerms": [
+          "surum",
+          "release",
+          "yayin",
+          "yayinla",
+          "publish",
+          "deploy",
+          "tag",
+          "etiket",
+          "canliya",
+          "godot",
+          "gdscript"
+        ]
+      },
+      "autoSkill": "git-workflow-and-versioning",
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "code_reviewer",
+        "test_verifier"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "git-hygiene",
+          "open-pr"
+        ],
         "mcp": []
       }
     },
@@ -1897,19 +2980,7 @@
             14
           ],
           [
-            "push origin",
-            12
-          ],
-          [
-            "open pr",
-            12
-          ],
-          [
             "merge pr",
-            12
-          ],
-          [
-            "pr ac",
             12
           ],
           [
@@ -1927,22 +2998,6 @@
           [
             "etiket olustur",
             14
-          ],
-          [
-            "commit at",
-            12
-          ],
-          [
-            "commit et",
-            12
-          ],
-          [
-            "commitle pushla",
-            14
-          ],
-          [
-            "pushla",
-            10
           ],
           [
             "yeni surum",
@@ -1977,34 +3032,54 @@
             14
           ],
           [
-            "githuba gonder",
-            12
-          ],
-          [
-            "githuba at",
-            12
-          ],
-          [
-            "githuba yukle",
-            12
-          ],
-          [
-            "pr olustur",
-            12
-          ],
-          [
             "cut a release",
             14
+          ],
+          [
+            "vercel at",
+            14
+          ],
+          [
+            "vercel yukle",
+            14
+          ],
+          [
+            "vercel deploy",
+            14
+          ],
+          [
+            "netlify at",
+            14
+          ],
+          [
+            "markete yukle",
+            13
+          ],
+          [
+            "play store yukle",
+            14
+          ],
+          [
+            "yeni versiyon bas",
+            13
+          ],
+          [
+            "npm e yayinla",
+            13
+          ],
+          [
+            "versiyon cikar",
+            12
           ]
         ],
         "terms": [
           [
             "commit",
-            8
+            4
           ],
           [
             "push",
-            9
+            4
           ],
           [
             "tag",
@@ -2044,7 +3119,7 @@
           ],
           [
             "gonder",
-            7
+            4
           ],
           [
             "yayinla",
@@ -2056,12 +3131,16 @@
           ],
           [
             "birlestir",
-            6
+            3
           ]
         ],
         "excludeTerms": [
           "godot",
-          "gdscript"
+          "gdscript",
+          "paketleri",
+          "bagimliliklari",
+          "surumune",
+          "surumunu yukselt"
         ]
       },
       "autoSkill": "shipping-and-launch",
@@ -2134,6 +3213,50 @@
           [
             "indekslenmiyor",
             10
+          ],
+          [
+            "googleda cikmiyoruz",
+            14
+          ],
+          [
+            "googleda gorunmuyor",
+            14
+          ],
+          [
+            "googleda ust siralar",
+            14
+          ],
+          [
+            "googleda uste",
+            14
+          ],
+          [
+            "googleda ust",
+            13
+          ],
+          [
+            "google siralamasi",
+            14
+          ],
+          [
+            "googleda yuksel",
+            14
+          ],
+          [
+            "google da uste",
+            14
+          ],
+          [
+            "google da ust siralar",
+            14
+          ],
+          [
+            "google da cikmiyor",
+            13
+          ],
+          [
+            "google da gorunmuyor",
+            14
           ]
         ],
         "terms": [
@@ -2370,6 +3493,26 @@
           [
             "rehberi guncelle",
             12
+          ],
+          [
+            "dokumante et",
+            13
+          ],
+          [
+            "rehberi yaz",
+            14
+          ],
+          [
+            "rehber yaz",
+            14
+          ],
+          [
+            "kilavuzu yaz",
+            14
+          ],
+          [
+            "rehberi hazirla",
+            14
           ]
         ],
         "terms": [
@@ -2948,6 +4091,94 @@
           [
             "oyun menu",
             12
+          ],
+          [
+            "oyuna yeni bolum",
+            14
+          ],
+          [
+            "yeni bolum ekle",
+            11
+          ],
+          [
+            "oyunda fps",
+            14
+          ],
+          [
+            "fps dusuyor",
+            11
+          ],
+          [
+            "oyuna muzik",
+            13
+          ],
+          [
+            "oyuna ses",
+            13
+          ],
+          [
+            "oyuna ana menu",
+            14
+          ],
+          [
+            "oyuna menu",
+            14
+          ],
+          [
+            "oyuna dusman",
+            14
+          ],
+          [
+            "dusman yapay zekasi",
+            13
+          ],
+          [
+            "oyuna karakter",
+            13
+          ],
+          [
+            "oyuna silah",
+            13
+          ],
+          [
+            "oyunu derle",
+            12
+          ],
+          [
+            "oyunu disa aktar",
+            12
+          ],
+          [
+            "kaydetme sistemi",
+            12
+          ],
+          [
+            "duvarin icinden",
+            12
+          ],
+          [
+            "karakter duvar",
+            12
+          ],
+          [
+            "bolum ekle",
+            12
+          ],
+          [
+            "ses efekti",
+            12
+          ],
+          [
+            "haritasina sandik",
+            11
+          ],
+          [
+            "haritaya sandik",
+            11
+          ],
+          [
+            "haritasina koy",
+            9
           ]
         ],
         "terms": [
@@ -3133,6 +4364,30 @@
           [
             "klibi kes",
             13
+          ],
+          [
+            "videonun sesi",
+            12
+          ],
+          [
+            "videonun sesini",
+            12
+          ],
+          [
+            "ses duzelt",
+            12
+          ],
+          [
+            "turkce kurgula",
+            26
+          ],
+          [
+            "videosunu kurgula",
+            16
+          ],
+          [
+            "klibi tek video",
+            13
           ]
         ],
         "terms": [
@@ -3175,7 +4430,8 @@
         ],
         "excludeTerms": [
           "youtube seo",
-          "thumbnail"
+          "thumbnail",
+          "npc"
         ]
       },
       "autoSkill": null,
@@ -3249,6 +4505,38 @@
           [
             "video aciklamasi",
             12
+          ],
+          [
+            "thumbnail yap",
+            13
+          ],
+          [
+            "thumbnail hazirla",
+            13
+          ],
+          [
+            "kapak resmi yap",
+            3
+          ],
+          [
+            "kanal icin",
+            6
+          ],
+          [
+            "kapak yazisi",
+            10
+          ],
+          [
+            "ne videosu",
+            13
+          ],
+          [
+            "video takvimi",
+            13
+          ],
+          [
+            "hangi videoyu cekelim",
+            13
           ]
         ],
         "terms": [
@@ -3319,6 +4607,147 @@
       }
     },
     {
+      "id": "visual-asset-design",
+      "match": {
+        "priority": 54,
+        "phrases": [
+          [
+            "logo tasarla",
+            14
+          ],
+          [
+            "logo yap",
+            14
+          ],
+          [
+            "logo ciz",
+            14
+          ],
+          [
+            "afis yap",
+            13
+          ],
+          [
+            "afis hazirla",
+            13
+          ],
+          [
+            "afis tasarla",
+            14
+          ],
+          [
+            "banner yap",
+            13
+          ],
+          [
+            "banner tasarla",
+            14
+          ],
+          [
+            "kapak tasarla",
+            13
+          ],
+          [
+            "ikon tasarla",
+            13
+          ],
+          [
+            "sosyal medya gorseli",
+            14
+          ],
+          [
+            "instagram gorseli",
+            14
+          ],
+          [
+            "gorsel hazirla",
+            12
+          ],
+          [
+            "gorsel tasarla",
+            13
+          ],
+          [
+            "design a logo",
+            14
+          ],
+          [
+            "logo hazirla",
+            15
+          ],
+          [
+            "logosu hazirla",
+            15
+          ],
+          [
+            "logo lazim",
+            13
+          ],
+          [
+            "kapak resmi",
+            13
+          ],
+          [
+            "kapak gorseli",
+            14
+          ],
+          [
+            "kapak hazirla",
+            13
+          ],
+          [
+            "ikon ciz",
+            15
+          ],
+          [
+            "icin ikon",
+            8
+          ],
+          [
+            "banner lazim",
+            13
+          ],
+          [
+            "ikon seti",
+            13
+          ]
+        ],
+        "terms": [
+          [
+            "logo",
+            5
+          ],
+          [
+            "afis",
+            6
+          ],
+          [
+            "banner",
+            5
+          ]
+        ],
+        "excludeTerms": [
+          "duzelt",
+          "kayiyor",
+          "bozuk"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "design_reviewer",
+      "autoVerify": false,
+      "agents": [
+        "design_reviewer"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "gorsel-tasarim"
+        ],
+        "mcp": []
+      }
+    },
+    {
       "id": "reverse-engineering",
       "match": {
         "priority": 75,
@@ -3354,6 +4783,42 @@
           [
             "exe nin icinde",
             12
+          ],
+          [
+            "apk incele",
+            14
+          ],
+          [
+            "dll incele",
+            14
+          ],
+          [
+            "apk ac",
+            12
+          ],
+          [
+            "apkyi incele",
+            14
+          ],
+          [
+            "apk dosyasini",
+            12
+          ],
+          [
+            "exe dosyasini incele",
+            14
+          ],
+          [
+            "dllyi incele",
+            14
+          ],
+          [
+            "apk nin icinde",
+            14
+          ],
+          [
+            "dll in icinde",
+            14
           ]
         ],
         "terms": [
@@ -3631,6 +5096,62 @@
           [
             "api route",
             12
+          ],
+          [
+            "odeme sistemi",
+            13
+          ],
+          [
+            "google ile giris",
+            14
+          ],
+          [
+            "google login",
+            13
+          ],
+          [
+            "sifre sifirlama",
+            13
+          ],
+          [
+            "web scraper",
+            13
+          ],
+          [
+            "scraper yaz",
+            13
+          ],
+          [
+            "mail gonderme ekle",
+            13
+          ],
+          [
+            "cron job",
+            12
+          ],
+          [
+            "bot yaz",
+            11
+          ],
+          [
+            "bot yap",
+            11
+          ],
+          [
+            "kullanici rolleri",
+            10
+          ],
+          [
+            "kullanici rollerini",
+            10
+          ],
+          [
+            "eposta gonder",
+            10
+          ],
+          [
+            "mail gonder",
+            10
           ]
         ],
         "terms": [
@@ -3664,7 +5185,7 @@
           ],
           [
             "entegrasyon",
-            4
+            6
           ],
           [
             "oturum",
@@ -3676,6 +5197,18 @@
           ],
           [
             "stripe",
+            6
+          ],
+          [
+            "scraper",
+            8
+          ],
+          [
+            "bildirim",
+            6
+          ],
+          [
+            "analytics",
             6
           ]
         ],
@@ -3744,11 +5277,11 @@
           ],
           [
             "yavas sorgu",
-            13
+            16
           ],
           [
             "sorgu yavas",
-            13
+            16
           ],
           [
             "sql yaz",
@@ -3781,6 +5314,42 @@
           [
             "migration hazirla",
             12
+          ],
+          [
+            "veritabani yedekle",
+            14
+          ],
+          [
+            "veritabani yedegi",
+            14
+          ],
+          [
+            "veritabani baglan",
+            12
+          ],
+          [
+            "sorgu cok uzun",
+            13
+          ],
+          [
+            "sorgu uzun suruyor",
+            13
+          ],
+          [
+            "sorgu cok yavas",
+            20
+          ],
+          [
+            "sorguyu hizlandir",
+            18
+          ],
+          [
+            "yeni tablo ac",
+            13
+          ],
+          [
+            "tablo ac",
+            10
           ]
         ],
         "terms": [
@@ -3915,6 +5484,78 @@
           [
             "sunucu loglari",
             13
+          ],
+          [
+            "domain bagla",
+            14
+          ],
+          [
+            "alan adi bagla",
+            14
+          ],
+          [
+            "dns ayar",
+            14
+          ],
+          [
+            "dns kaydi",
+            13
+          ],
+          [
+            "sunucuya baglanamiyorum",
+            14
+          ],
+          [
+            "sunucuya baglanamiyor",
+            14
+          ],
+          [
+            "ssh baglanamiyorum",
+            14
+          ],
+          [
+            "sunucu doldu",
+            16
+          ],
+          [
+            "sunucuda yer",
+            15
+          ],
+          [
+            "ssl suresi",
+            14
+          ],
+          [
+            "sertifika suresi",
+            14
+          ],
+          [
+            "docker ile ayaga",
+            14
+          ],
+          [
+            "docker kur",
+            12
+          ],
+          [
+            "docker compose",
+            12
+          ],
+          [
+            "container",
+            8
+          ],
+          [
+            "sitesini tasi",
+            10
+          ],
+          [
+            "siteyi tasi",
+            10
+          ],
+          [
+            "sunucuya tasi",
+            10
           ]
         ],
         "terms": [
@@ -3973,6 +5614,14 @@
           [
             "docker",
             5
+          ],
+          [
+            "dns",
+            8
+          ],
+          [
+            "domain",
+            6
           ]
         ],
         "excludeTerms": [
@@ -4118,6 +5767,38 @@
           [
             "gereksiz surec",
             12
+          ],
+          [
+            "bilgisayar acilinca",
+            14
+          ],
+          [
+            "bilgisayar acildiginda",
+            14
+          ],
+          [
+            "windows acilinca",
+            14
+          ],
+          [
+            "kisayol koy",
+            13
+          ],
+          [
+            "kisayol olustur",
+            13
+          ],
+          [
+            "kisayol yap",
+            13
+          ],
+          [
+            "masaustune kisayol",
+            14
+          ],
+          [
+            "eski loglari temizle",
+            13
           ]
         ],
         "terms": [
@@ -4154,7 +5835,12 @@
             5
           ]
         ],
-        "excludeTerms": []
+        "excludeTerms": [
+          "sunucu",
+          "sunucuda",
+          "vps",
+          "hetzner"
+        ]
       },
       "autoSkill": null,
       "autoSkillMode": "load",
@@ -4264,6 +5950,50 @@
           [
             "hızlandırma yap",
             13
+          ],
+          [
+            "gec aciliyor",
+            13
+          ],
+          [
+            "sayfa agir",
+            11
+          ],
+          [
+            "cok ram",
+            12
+          ],
+          [
+            "ram yiyor",
+            12
+          ],
+          [
+            "islemci yiyor",
+            12
+          ],
+          [
+            "sayfa hizi",
+            13
+          ],
+          [
+            "site hizi",
+            13
+          ],
+          [
+            "acilis hizi",
+            12
+          ],
+          [
+            "gec yukleniyor",
+            13
+          ],
+          [
+            "yavas yukleniyor",
+            13
+          ],
+          [
+            "yuklenmesi uzun",
+            13
           ]
         ],
         "terms": [
@@ -4302,7 +6032,8 @@
         ],
         "excludeTerms": [
           "godot",
-          "oyun"
+          "oyun",
+          "sorgu"
         ]
       },
       "autoSkill": null,
@@ -4372,6 +6103,14 @@
           ],
           [
             "hareket tasarimi",
+            13
+          ],
+          [
+            "yumusak gecis",
+            13
+          ],
+          [
+            "yumusakca acilsin",
             13
           ]
         ],
@@ -4480,6 +6219,34 @@
           [
             "once planla",
             12
+          ],
+          [
+            "yeni ozellik planla",
+            24
+          ],
+          [
+            "ozellik planla",
+            13
+          ],
+          [
+            "sifirdan site",
+            12
+          ],
+          [
+            "yeni site",
+            10
+          ],
+          [
+            "yeni projeye",
+            11
+          ],
+          [
+            "projeye baslayalim",
+            13
+          ],
+          [
+            "yeni proje baslat",
+            13
           ]
         ],
         "terms": [
@@ -4570,6 +6337,26 @@
           [
             "cmake hata",
             13
+          ],
+          [
+            "wasm derleme",
+            16
+          ],
+          [
+            "shader hata",
+            13
+          ],
+          [
+            "wasm hata",
+            13
+          ],
+          [
+            "metin2 istemcisi",
+            16
+          ],
+          [
+            "metin2 client",
+            16
           ]
         ],
         "terms": [
@@ -4674,6 +6461,38 @@
           [
             "language support",
             12
+          ],
+          [
+            "oyunu ispanyolcaya",
+            12
+          ],
+          [
+            "oyunu ingilizceye",
+            12
+          ],
+          [
+            "oyunu almancaya",
+            12
+          ],
+          [
+            "ispanyolcaya cevir",
+            14
+          ],
+          [
+            "almancaya cevir",
+            14
+          ],
+          [
+            "fransizcaya cevir",
+            14
+          ],
+          [
+            "ruscaya cevir",
+            14
+          ],
+          [
+            "arapcaya cevir",
+            14
           ]
         ],
         "terms": [
@@ -4687,7 +6506,7 @@
           ],
           [
             "cevir",
-            7
+            5
           ],
           [
             "lokalizasyon",
@@ -4793,6 +6612,22 @@
           [
             "run typecheck",
             13
+          ],
+          [
+            "testleri gecir",
+            12
+          ],
+          [
+            "derle ve test",
+            13
+          ],
+          [
+            "derle ve testleri",
+            13
+          ],
+          [
+            "projeyi derle",
+            12
           ]
         ],
         "terms": [
@@ -4896,6 +6731,30 @@
           [
             "gereksinimlerini",
             12
+          ],
+          [
+            "gereksinim dokumani",
+            20
+          ],
+          [
+            "gereksinim belgesi",
+            20
+          ],
+          [
+            "uygulama fikrim",
+            12
+          ],
+          [
+            "kapsamini netlestir",
+            13
+          ],
+          [
+            "kapsami netlestir",
+            13
+          ],
+          [
+            "bir fikrim var",
+            8
           ]
         ],
         "terms": [
@@ -4975,11 +6834,11 @@
           ],
           [
             "instagram metni",
-            13
+            14
           ],
           [
             "paylasim metni",
-            13
+            15
           ],
           [
             "blog post",
@@ -5024,6 +6883,14 @@
           [
             "duyuru metni",
             13
+          ],
+          [
+            "gonderi metni",
+            15
+          ],
+          [
+            "gonderi yaz",
+            14
           ]
         ],
         "terms": [
@@ -5111,6 +6978,22 @@
           [
             "compare competitors",
             15
+          ],
+          [
+            "rakip ne yap",
+            12
+          ],
+          [
+            "rakipler ne yap",
+            14
+          ],
+          [
+            "rakip siteleri",
+            13
+          ],
+          [
+            "rakip site",
+            12
           ]
         ],
         "terms": [

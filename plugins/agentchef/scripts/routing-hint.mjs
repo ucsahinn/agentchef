@@ -31,7 +31,7 @@ const MIN_PROMPT_TOKENS = 2;
 // hint, so the same profile may be hinted again after this many prompts.
 const REHINT_AFTER_PROMPTS = 12;
 // Two profiles that both reach this score are named together instead of neither.
-const STRONG_SCORE = 12;
+const STRONG_SCORE = 11;
 // A pasted hook error names guards, agents, and tools; it is not the task.
 const HOOK_ERROR_LINE = /\bhook (?:blocking )?error\b|\bhook \[[^\]]*\]?/i;
 // A prompt that starts like one of these is a synthetic turn (a tool result,
@@ -43,6 +43,14 @@ const SYNTHETIC_PREFIXES = [
   "<system-reminder", "[subagent hand-back]", "[system notification", "<cross-session-message",
   "another claude session sent a message"
 ];
+// Everyday game talk ("npc ekle") does not say which engine it is about, so the
+// working folder decides between the two game profiles.
+const GODOT_PROFILE = "game-dev-godot";
+const GENERAL_PROFILE = "bounded-feature";
+const NATIVE_GAME_PROFILE = "native-game-client";
+const GODOT_WORDS = /\bgodot|\bgdscript|\.(?:tscn|tres|gd)\b/i;
+const NATIVE_PROJECT_FILE = /^cmakelists\.txt$|\.(?:sln|vcxproj)$/i;
+const PROJECT_FOLDER_LIMIT = 40;
 const COMMAND_PREFIXES = ["/", "$", "!"];
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -222,17 +230,68 @@ export function resolveTarget(argv = process.argv.slice(2), env = process.env) {
   return "claude";
 }
 
-// Pure decision: the line to print, or null, plus the counter to bump.
-export function decide(input, index, state, { target = "claude" } = {}) {
+// "godot", "native", or null when the folder does not tell. Looks at file names
+// only: the folder, its parents up to the home folder, and two levels below.
+// A drive root, the home folder, and network paths are never searched, because
+// they hold many projects or answer slowly.
+export function gameProjectKind(cwd, home = os.homedir()) {
+  if (typeof cwd !== "string" || !path.isAbsolute(cwd) || /^[\\/]{2}/.test(cwd)) return null;
+  const start = path.resolve(cwd);
+  const isShared = (folder) => folder === path.dirname(folder) || path.relative(path.resolve(home), folder) === "";
+  if (isShared(start)) return null;
+  const inspect = (folder) => {
+    let entries;
+    try { entries = fs.readdirSync(folder, { withFileTypes: true }); } catch { return { kind: null, folders: [] }; }
+    const files = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+    const kind = files.includes("project.godot") ? "godot" : files.some((name) => NATIVE_PROJECT_FILE.test(name)) ? "native" : null;
+    const folders = entries.filter((entry) => entry.isDirectory() && !/^\.|^node_modules$/.test(entry.name)).map((entry) => path.join(folder, entry.name));
+    return { kind, folders };
+  };
+  let level = [];
+  for (let folder = start, depth = 0; depth < 6 && !isShared(folder); folder = path.dirname(folder), depth += 1) {
+    const found = inspect(folder);
+    if (found.kind) return found.kind;
+    if (depth === 0) level = found.folders;
+  }
+  for (let depth = 0; depth < 2; depth += 1) {
+    const inspected = level.slice(0, PROJECT_FOLDER_LIMIT).map(inspect);
+    const kinds = new Set(inspected.map((entry) => entry.kind).filter(Boolean));
+    if (kinds.size) return kinds.size === 1 ? [...kinds][0] : null;
+    level = inspected.flatMap((entry) => entry.folders);
+  }
+  return null;
+}
+
+// Pure decision: the line to print, or null, plus the counter to bump. The
+// caller passes `projectKind`, which is asked only for game talk that names no
+// engine and for a general feature request ("ejderha markası ekle"), where the
+// folder says whether the feature belongs to a game.
+export function decide(input, index, state, { target = "claude", projectKind = () => null } = {}) {
   if (!input || typeof input !== "object") return { line: null, skipped: null };
   if (input.hook_event_name !== "UserPromptSubmit" || typeof input.prompt !== "string") return { line: null, skipped: null };
   const reason = skipReason(input, input.prompt);
   if (reason) return { line: null, skipped: reason };
   const text = input.prompt.split(/\r?\n/).filter((line) => !HOOK_ERROR_LINE.test(line)).join("\n");
-  const [top, second] = recommendProfiles(index.profiles, text, 2);
+  let [top, second] = recommendProfiles(index.profiles, text, 2);
   const tied = Boolean(top && second) && top.confidence !== "high" && top.score >= STRONG_SCORE && second.score >= STRONG_SCORE;
   // A short prompt still counts when it names the work ("PR aç"); "devam" does not.
   if (!top || (top.confidence !== "high" && !tied)) return { line: null, skipped: isShort(text) ? "short" : "low" };
+  let alternative = tied ? second.profile.id : null;
+  if (top.profile.id === GODOT_PROFILE && !GODOT_WORDS.test(text)) {
+    const native = index.profiles.find((entry) => entry.id === NATIVE_GAME_PROFILE);
+    const kind = projectKind();
+    if (native && kind === "native") {
+      top = { ...top, profile: native };
+      if (alternative === NATIVE_GAME_PROFILE) alternative = null;
+    } else if (native && kind !== "godot") alternative ??= NATIVE_GAME_PROFILE;
+  } else if (top.profile.id === GENERAL_PROFILE) {
+    const wanted = { godot: GODOT_PROFILE, native: NATIVE_GAME_PROFILE }[projectKind()];
+    const game = wanted && index.profiles.find((entry) => entry.id === wanted);
+    if (game) {
+      top = { ...top, profile: game };
+      if (alternative === wanted) alternative = null;
+    }
+  }
   if (recentlyHinted(state, top.profile.id)) return { line: null, skipped: "dedupe" };
   const profile = top.profile;
   const line = formatRoutingHint({
@@ -244,7 +303,7 @@ export function decide(input, index, state, { target = "claude" } = {}) {
     autoVerify: profile.autoVerify,
     agents: profile.agents,
     companions: profile.companions,
-    alternative: tied ? second.profile.id : null
+    alternative
   }, { version: index.pluginVersion, cap: index.cap, target });
   if (/^[\[{]/.test(line)) return { line: null, skipped: "low" };
   return { line, skipped: null, profileId: profile.id };
@@ -265,7 +324,7 @@ async function main() {
   stateForRun = handle;
   let outcome;
   try {
-    outcome = decide(input, index, handle?.state ?? null, { target: resolveTarget() });
+    outcome = decide(input, index, handle?.state ?? null, { target: resolveTarget(), projectKind: () => gameProjectKind(input?.cwd) });
   } catch {
     if (handle) { handle.state.errors += 1; saveState(handle); }
     return;

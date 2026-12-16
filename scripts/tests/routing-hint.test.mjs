@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { decide, resolveTarget } from "../../plugins/agentchef/scripts/routing-hint.mjs";
+import { decide, gameProjectKind, resolveTarget } from "../../plugins/agentchef/scripts/routing-hint.mjs";
 import { ROUTING_HINT_MAX_LENGTH, formatRoutingHint } from "../../plugins/agentchef/scripts/routing-recommendation.mjs";
 import { spawnAdvice as guard } from "../../plugins/agentchef/scripts/agent-spawn-guard.mjs";
 
@@ -49,7 +49,11 @@ test("a profile is not repeated while its hint is recent, and returns after twel
 });
 
 test("short everyday requests are routed, short chat is not", () => {
-  assert.equal(decide(prompt("PR aç"), index, null).profileId, "release-or-publish");
+  assert.equal(decide(prompt("PR aç"), index, null).profileId, "commit-and-push");
+  // An everyday commit must not pull in the required release verifier.
+  const commit = decide(prompt("commit at"), index, null);
+  assert.equal(commit.profileId, "commit-and-push");
+  assert.doesNotMatch(commit.line, /required/);
   assert.equal(decide(prompt("deploy et"), index, null).profileId, "release-or-publish");
   for (const chat of ["devam", "tamam", "bittimi", "evet yap", "noldu yani"]) assert.equal(decide(prompt(chat), index, null).line, null, chat);
 });
@@ -66,6 +70,34 @@ test("two strong candidates are both named instead of staying silent", () => {
   const profile = (id, weight) => ({ ...index.profiles.find((entry) => entry.id === "code-review"), id, match: { ...index.profiles.find((entry) => entry.id === "code-review").match, phrases: [["ortak kelime", weight]], terms: [], excludeTerms: [] } });
   const tied = { ...index, profiles: [profile("code-review", 14), profile("docs-and-adrs", 13)] };
   assert.match(decide(prompt("ortak kelime geçen istek"), tied, null).line, /^AgentChef route [^|]+: code-review \(medium\) .*\| ikinci aday: docs-and-adrs \|/);
+});
+
+test("a feature request takes the game route only inside a game project", () => {
+  const route = (text, kind) => decide(prompt(text), index, null, { projectKind: () => kind }).profileId;
+  const feature = "ejderha markası da ekle";
+  assert.equal(route(feature, null), "bounded-feature");
+  assert.equal(route(feature, "godot"), "game-dev-godot");
+  assert.equal(route(feature, "native"), "native-game-client");
+  // A named engine wins over the folder, and other work never asks for it.
+  assert.equal(route("Godot sahnesine yeni düşman ekle", "native"), "game-dev-godot");
+  decide(prompt("commit at"), index, null, { projectKind: () => assert.fail("folder was searched") });
+});
+
+test("the project kind comes from file names near the folder, never from shared folders", () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-kind-"));
+  const file = (...parts) => { const target = path.join(base, ...parts); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, ""); };
+  file("g", "project.godot"); file("g", "scenes", "main.tscn");
+  file("n", "server", "CMakeLists.txt"); file("n", "web", "index.html");
+  file("w", "package.json");
+  const kind = (...parts) => gameProjectKind(path.join(base, ...parts), base);
+  assert.equal(kind("g"), "godot");
+  assert.equal(kind("g", "scenes"), "godot");
+  assert.equal(kind("n"), "native");
+  assert.equal(kind("w"), null);
+  assert.equal(kind(), null, "the home folder is not searched");
+  assert.equal(gameProjectKind(path.parse(base).root, base), null);
+  for (const odd of [undefined, "", "relative", "//server/share", "\\\\server\\share"]) assert.equal(gameProjectKind(odd, base), null);
+  fs.rmSync(base, { recursive: true, force: true });
 });
 
 test("every profile's hint fits the line limit for both runtimes, with and without a second candidate", () => {

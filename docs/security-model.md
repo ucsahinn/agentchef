@@ -654,6 +654,11 @@ these promises:
   verifier, roles, spawn cap, plugin version), at most 400 characters. When
   two candidates are both strong but close, the line names both. The line
   is advice; the model still judges whether the work needs an agent.
+- For a game or a general feature request it also looks at file names, never
+  file contents, in the working folder, up to five folders above it and two
+  levels below, to tell a Godot project from a native game client. It skips the
+  home folder, drive roots, and network paths, and stores none of what it saw.
+  Available after 1.13.1.
 - Its only state is a per-session file of profile identifiers, a prompt count, and skip counters
   under the user's plugin-data or temporary directory, named by the SHA-256 of
   the session id. It is written with exclusive-create and rename, and the

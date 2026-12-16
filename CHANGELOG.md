@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Routing: an everyday commit, push or pull request has its own light profile,
+  `commit-and-push`. It suggests a check instead of requiring the release
+  verifier; tag, release, publish and deploy requests still take the release
+  route. Plain competitor questions ("rakiplerimiz ne yapıyor") get a hint.
+- Routing: new profiles `dependency-upgrade`, `code-cleanup`,
+  `skill-agent-authoring` and `visual-asset-design`, and many everyday Turkish
+  and English ways of asking for work the catalog already covered.
+- Routing: the matcher now reads the sentence, not only its words. A reported
+  fault takes the debugging route, a plain request needs less evidence, and a
+  report of finished work ("deploy iyi gitmişti"), a refusal ("testleri
+  çalıştırma şimdi") or an approval ("evet ekle") no longer gets a confident
+  hint.
+- Routing hint: for a game or a general feature request the hook looks at file
+  names in the working folder, so "ejderha markası ekle" takes the game route
+  inside a Godot or native game project.
 - Repository validation no longer fails in CI on `results.sarif`, the report the
   Gitleaks step leaves in the repository root; the file is also git-ignored.
 - Team runs: `fix --run <runId>` carries out the fix round that a failed

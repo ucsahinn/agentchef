@@ -650,6 +650,11 @@ Tasarım ve tehditler
   skill, verifier, roller, spawn tavanı, plugin sürümü) üretilir, en fazla 400
   karakterdir. İki aday da güçlü ama birbirine yakınsa satır ikisini de adlandırır. Satır tavsiyedir; işin agent gerektirip gerektirmediğine model
   yine kendisi karar verir.
+- Oyun ya da genel özellik isteğinde, Godot projesini yerel oyun istemcisinden
+  ayırmak için çalışma klasöründeki, en fazla beş üst klasördeki ve iki alt
+  seviyedeki dosya adlarına da bakar; dosya içeriğini okumaz. Ev klasörünü,
+  sürücü köklerini ve ağ yollarını atlar, gördüklerini saklamaz. 1.13.1
+  sonrasında gelir.
 - Tek durumu, kullanıcının plugin-data veya geçici dizini altında, oturum
   kimliğinin SHA-256 değeriyle adlandırılmış, profil tanımlayıcıları, prompt
   sayısı ve atlama sayaçları içeren oturum başına bir dosyadır. Exclusive-create ve rename ile

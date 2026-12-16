@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -96,4 +97,14 @@ test("at most two filler words may stand between the parts of a phrase", () => {
   assert.ok(fires("siteyi tara", "siteyi bana bir tara"));
   assert.ok(!fires("siteyi tara", "siteyi bana bir hele tara"));
   assert.ok(!fires("siteyi tara", "siteyi kapat tara"));
+});
+
+test("the sentence decides: faults, requests, news, refusals, and approvals", () => {
+  const profiles = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8")).profiles;
+  const top = (text) => recommendProfiles(profiles, text)[0];
+  const high = (text) => (top(text)?.confidence === "high" ? top(text).profile.id : null);
+  assert.equal(high("testleri çalıştır"), "verification-run");
+  assert.equal(high("menüye arama özelliği ekle"), "bounded-feature");
+  assert.equal(high("uygulama açılınca çöküyor"), "bug-root-cause");
+  for (const text of ["testleri çalıştırma şimdi", "testleri çalıştırma", "dünkü deploy iyi gitmişti", "evet ekle hallet", "tamam ekle olur"]) assert.equal(high(text), null, text);
 });

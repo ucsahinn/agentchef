@@ -70,6 +70,9 @@ const VERB_ENDING = whole(VERB);
 const FORBIDDING = whole(`m${V}(?:s${I}n|y${I}n|y${V}l${I}m)?`);
 const LONG_FORBIDDING = whole(`m${V}(?:s${I}n|y${I}n|y${V}l${I}m|d${V}n)`);
 const BARE_REFUSAL = whole(`m${V}`);
+// Words that may still follow a refusal at the end of a sentence: "testleri
+// çalıştırma şimdi".
+const CLOSERS = new Set("simdi henuz artik daha lutfen kanka sakin bosver".split(" "));
 const REPORTING = whole(`(?:[dt]${I}(?:m|n|k|n${I}z|l${V}r)?|m${I}s(?:${I}m|s${I}n|${I}z|l${V}r)?)`);
 
 // Words people drop between the parts of a phrase: "siteyi bi tara".
@@ -80,7 +83,7 @@ const MAX_FILLERS = 2;
 function isNoRequest(token, stem, nextWord) {
   if (!LONG_VERBS.has(stem) || !token.startsWith(stem)) return false;
   const ending = token.slice(stem.length);
-  return REPORTING.test(ending) || LONG_FORBIDDING.test(ending) || (nextWord === undefined && BARE_REFUSAL.test(ending));
+  return REPORTING.test(ending) || LONG_FORBIDDING.test(ending) || ((nextWord === undefined || CLOSERS.has(nextWord)) && BARE_REFUSAL.test(ending));
 }
 
 // null: not one of the short verbs, so the general rule decides.
@@ -197,16 +200,99 @@ export function confidenceFor(score, nextScore) {
   return "low";
 }
 
+// Phrase lists cannot spell out every sentence, so three signals are read from
+// the grammar instead. They only settle what the lists left open: a clear match
+// from the lists is never replaced by the first two.
+//
+// 1. A fault report: "gelmiyor", "açılmıyor", "giremiyorum". Verbs of wish,
+//    knowledge and feeling take the same ending but describe the speaker.
+const FAULT_PROFILE = "bug-root-cause";
+const FAULT_WEIGHT = 9;
+const FAULT_RIVAL = 11;
+const FAULT = whole(`[a-z]{2,}m${I}yo(?:r(?:l${V}r)?)?|[a-z]{2,}${V}m${I}yo(?:ru[mz])?`);
+const SPEAKER = /^(?:iste|bil|gerek|anla|sev|inan|hatirla|dusun|uyu|merak|begen|hosla|tani|katil|acik|yetis|farket|konus|ilgilen)/;
+// 2. A request: an action verb in the imperative, "-alım", "-sana", "-ır mısın",
+//    "-mak lazım". It turns one lone subject word into a clear match. "ekle"
+//    and "yap" also feed the general feature profile, so that profile yields to
+//    any subject ("menü ekle" is interface work) and wins only without one.
+const REQUEST = whole(`(?:y?${I}n(?:${I}z)?|s${V}n${V}|y?${V}l${I}m|y?${I}ver(?:s${V}n${V})?|(?:${I}l|n)?s${I}n)?`);
+const ASKED = whole(`(?:[aeiu]?r|y?${V}b${I}l${I}r|m${V}[km]|m${V}m${I}z|m${V}n)`);
+const ASKING = /^(?:m[iu](?:s[iu]n(?:[iu]z)?|y[iu]z)?|lazim|gerek|gerekiyor|istiyorum|isterim|istiyoruz)$/;
+const REQUEST_LEAD = 3;
+// One weak word (weight 5: "izin", "harita") next to a verb is not a subject.
+const REQUEST_MINIMUM = 6;
+const GENERAL_PROFILE = "bounded-feature";
+// "evet ekle" answers a question the session asked; it starts no new work.
+const APPROVAL = new Set("evet tamam tamamdir olur ok okay aynen onay onayliyorum yes yep".split(" "));
+// Everyday words that only look like a verb plus an imperative ending.
+const LOOKALIKES = new Set("kesin sorun yazin gelin kurun".split(" "));
+// 3. Finished work told as news ("dün bitirdik, güzel oldu") asks for nothing.
+const DONE = /^(?:bitir|hallet|tamamla|yap)[dt][iu][mk]$/;
+const PRAISE = /^(?:guzel|iyi|harika|super|efsane|mukemmel|sahane)$/;
+
+function isRequest(words) {
+  return words.some((word, position) => {
+    if (LOOKALIKES.has(word)) return false;
+    for (const verbs of [SHORT_VERBS, LONG_VERBS]) {
+      for (const stem of verbs) {
+        if (!word.startsWith(stem)) continue;
+        const ending = word.slice(stem.length);
+        if (REQUEST.test(ending) || (ASKED.test(ending) && ASKING.test(words[position + 1] ?? ""))) return true;
+      }
+    }
+    return false;
+  });
+}
+
+const isFault = (words) => words.some((word) => FAULT.test(word) && !SPEAKER.test(word));
+const isNews = (words) => words.some((word, position) => words[position + 1]?.match(/^m[iu]$/) ? false : DONE.test(word) || (PRAISE.test(word) && /^(?:ol(?:du|mus|mustu)|git(?:ti|mis|misti)|gec(?:ti|mis|misti))$/.test(words[position + 1] ?? "")));
+
+const byRank = (left, right) => right.score - left.score || right.priority - left.priority || left.catalogIndex - right.catalogIndex;
+const withConfidence = (entry, position, all) => ({ ...entry, confidence: confidenceFor(entry.score, all[position + 1]?.score) });
+
+function applySentenceSignals(ranked, scored, words) {
+  const request = isRequest(words);
+  const fault = isFault(words);
+  if (!request && !fault && isNews(words)) {
+    return ranked.map((entry) => (entry.confidence === "high" ? { ...entry, confidence: "medium" } : entry));
+  }
+  const faultFirst = fault && ranked[0]?.profile.id === FAULT_PROFILE;
+  if (ranked[0]?.confidence === "high" && !faultFirst) return ranked;
+  if (fault) {
+    const raised = faultFirst && ranked[0].confidence === "high" ? ranked : scored
+      .map((entry) => (entry.profile.id === FAULT_PROFILE && !entry.excludedTerms.length ? { ...entry, score: entry.score + FAULT_WEIGHT } : entry))
+      .filter((entry) => entry.score > 0)
+      .sort(byRank)
+      .map(withConfidence);
+    // A light subject ("resimler") only says where it breaks, so it is no rival.
+    // A strong one ("butona tıklayınca") is work of its own: neither is certain,
+    // and the hint names both.
+    if (raised[0]?.profile.id === FAULT_PROFILE) {
+      if ((raised[1]?.score ?? 0) < FAULT_RIVAL) return [{ ...raised[0], confidence: "high" }, ...raised.slice(1)];
+      return raised.map((entry) => (entry.confidence === "high" ? { ...entry, confidence: "medium" } : entry));
+    }
+  }
+  if (!request) return ranked;
+  const strong = ranked.filter((entry) => entry.score >= (entry.profile.id === GENERAL_PROFILE ? REQUEST_MINIMUM - 1 : REQUEST_MINIMUM));
+  const subjects = ranked.filter((entry) => entry.profile.id !== GENERAL_PROFILE);
+  const chosen = strong.find((entry) => entry.profile.id !== GENERAL_PROFILE) ?? strong[0];
+  if (!chosen) return ranked;
+  const rival = subjects.find((entry) => entry !== chosen);
+  if (chosen.profile.id === GENERAL_PROFILE && words.slice(0, 2).some((word) => APPROVAL.has(word))) return ranked;
+  if (chosen.score - (rival?.score ?? 0) < (chosen.profile.id === GENERAL_PROFILE ? 1 : REQUEST_LEAD)) return ranked;
+  return [{ ...chosen, confidence: "high" }, ...ranked.filter((entry) => entry !== chosen)];
+}
+
 export function recommendProfiles(profiles, task, limit = 3) {
   const index = taskIndex(normalize(task));
   // Confidence is judged against the whole ranking, not only the entries that
   // survive the limit, so the last shown entry is not "high" by default.
-  const ranked = profiles
-    .map((profile, catalogIndex) => scoreProfile(profile, index, catalogIndex))
+  const scored = profiles.map((profile, catalogIndex) => scoreProfile(profile, index, catalogIndex));
+  const ranked = scored
     .filter((entry) => entry.score > 0)
-    .sort((left, right) => right.score - left.score || right.priority - left.priority || left.catalogIndex - right.catalogIndex)
-    .map((entry, index, all) => ({ ...entry, confidence: confidenceFor(entry.score, all[index + 1]?.score) }));
-  return ranked.slice(0, limit);
+    .sort(byRank)
+    .map(withConfidence);
+  return applySentenceSignals(ranked, scored, index.words).slice(0, limit);
 }
 
 function identifier(value, label) {

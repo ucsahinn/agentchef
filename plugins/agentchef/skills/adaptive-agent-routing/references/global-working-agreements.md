@@ -21,13 +21,17 @@ Rendered from `catalog/routing-profiles.json` by `scripts/render-target-artifact
 - `current-docs-research`: agents `docs_researcher`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 - `evidence-backed-research`: agents `docs_researcher`, `product_strategist`; skills `evidence-research`, `context-budget-planner`; auto-skill `evidence-research`; verifier `test_verifier` (suggested).
 - `context-surface-decision`: agents `context_architect`, `prompt_architect`; skills `ai-project-starter`, `ai-skill-create`, `prompt-architect`; auto-skill `prompt-architect`; verifier `test_verifier` (suggested).
+- `skill-agent-authoring`: agents `context_architect`, `prompt_architect`; skills `ai-skill-create`, `prompt-architect`; auto-skill `ai-skill-create`; verifier `code_reviewer` (suggested).
 - `bug-root-cause`: agents `root_cause_debugger`, `qa_lead`, `test_verifier`; skills `systematic-debugging`, `test-driven-development`, `gh-fix-ci`; auto-skill `systematic-debugging`; verifier `test_verifier` (suggested).
 - `bounded-feature`: agents `spec_author`, `engineering_planner`, `test_verifier`, `code_reviewer`; skills `test-driven-development`, `documentation-and-adrs`, `dependency-upgrade`, `inherit-legacy-style`; auto-skill `test-driven-development`; verifier `code_reviewer` (suggested).
+- `dependency-upgrade`: agents `docs_researcher`, `test_verifier`; skills `dependency-upgrade`; auto-skill `dependency-upgrade`; verifier `test_verifier` (suggested).
 - `data-systems`: agents `docs_researcher`; skills `evidence-research`; auto-skill none; verifier `test_verifier` (required after file changes). Cross-domain: `devops_coordinator` via parent-routed-handoff when The task needs database performance measurement, runtime health, or operational diagnostics.
 - `frontend-ui`: agents `design_reviewer`, `frontend_verifier`, `performance_auditor`; skills `frontend-design`, `webapp-testing`, `accessibility`, `web-quality-audit`, `react-next-patterns`, `vite-patterns`; auto-skill `frontend-design`; verifier `frontend_verifier` (required after file changes).
 - `security-sensitive`: agents `security_auditor`, `code_reviewer`; skills `security-best-practices`, `security-threat-model`; auto-skill `security-best-practices`; verifier `security_auditor` (required after file changes).
 - `mcp-connector-change`: agents `mcp_integrator`, `security_auditor`; skills `mcp-builder`; auto-skill `mcp-builder`; verifier `security_auditor` (required after file changes).
 - `code-review`: agents `code_reviewer`, `test_verifier`; skills none; auto-skill none; verifier `test_verifier` (suggested).
+- `code-cleanup`: agents `code_mapper`, `code_reviewer`, `test_verifier`; skills `inherit-legacy-style`; auto-skill `inherit-legacy-style`; verifier `code_reviewer` (suggested).
+- `commit-and-push`: agents `code_reviewer`, `test_verifier`; skills `git-workflow-and-versioning`; auto-skill `git-workflow-and-versioning`; verifier `test_verifier` (suggested).
 - `release-or-publish`: agents `release_verifier`, `test_verifier`, `security_auditor`; skills `shipping-and-launch`, `git-workflow-and-versioning`; auto-skill `shipping-and-launch`; verifier `release_verifier` (required after file changes).
 - `seo-web-quality`: agents `google_seo_auditor`, `performance_auditor`, `frontend_verifier`; skills `seo`, `web-quality-audit`, `accessibility`; auto-skill `seo`; verifier `test_verifier` (suggested).
 - `onboarding-support`: agents `devex_auditor`; skills none; auto-skill none; verifier `test_verifier` (suggested).
@@ -39,6 +43,7 @@ Rendered from `catalog/routing-profiles.json` by `scripts/render-target-artifact
 - `game-dev-godot`: agents `code_mapper`, `root_cause_debugger`; skills `godot-patterns`; auto-skill `godot-patterns`; verifier `test_verifier` (suggested).
 - `video-edit-render`: agents `qa_lead`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 - `youtube-channel`: agents `product_strategist`; skills none; auto-skill none; verifier `test_verifier` (suggested).
+- `visual-asset-design`: agents `design_reviewer`; skills none; auto-skill none; verifier `design_reviewer` (suggested).
 - `reverse-engineering`: agents `code_mapper`, `security_auditor`; skills `reverse-engineering-safe`; auto-skill none; verifier `code_reviewer` (suggested).
 - `beyin-memory`: agents `codex_doctor`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 - `backend-api`: agents `code_mapper`, `root_cause_debugger`; skills `contract-first`, `fastapi-patterns`; auto-skill `contract-first`; verifier `test_verifier` (suggested).
