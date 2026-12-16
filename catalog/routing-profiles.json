@@ -386,6 +386,14 @@
           [
             "latest version how",
             12
+          ],
+          [
+            "docs changed",
+            12
+          ],
+          [
+            "son surumde",
+            5
           ]
         ],
         "terms": [
@@ -623,6 +631,14 @@
           [
             "kaynak gostererek",
             13
+          ],
+          [
+            "kaynaklariyla karsilastir",
+            16
+          ],
+          [
+            "find sources",
+            14
           ]
         ],
         "terms": [
@@ -1070,6 +1086,10 @@
           [
             "talimat dosyam",
             12
+          ],
+          [
+            "write me a skill",
+            18
           ]
         ],
         "terms": [
@@ -1448,6 +1468,26 @@
           [
             "sebebini bul",
             10
+          ],
+          [
+            "iki kere ekleniyor",
+            12
+          ],
+          [
+            "iki kere eklenio",
+            12
+          ],
+          [
+            "hala gorunuyor",
+            8
+          ],
+          [
+            "kok sebebi",
+            13
+          ],
+          [
+            "kok sebep",
+            13
           ]
         ],
         "terms": [
@@ -1985,6 +2025,14 @@
           [
             "breaking changes",
             12
+          ],
+          [
+            "surumu cok eski",
+            14
+          ],
+          [
+            "surumu eski kalmis",
+            13
           ]
         ],
         "terms": [
@@ -2145,6 +2193,14 @@
           ],
           [
             "veri nereden nereye",
+            14
+          ],
+          [
+            "hangi kolon neyi",
+            14
+          ],
+          [
+            "document the schema",
             14
           ]
         ],
@@ -2517,6 +2573,10 @@
           ],
           [
             "metni ortala",
+            12
+          ],
+          [
+            "kontrast sorunu",
             12
           ]
         ],
@@ -3349,6 +3409,14 @@
           [
             "looks risky",
             6
+          ],
+          [
+            "gozumden kacan",
+            14
+          ],
+          [
+            "gozden kacan",
+            10
           ]
         ],
         "terms": [
@@ -3631,6 +3699,22 @@
           [
             "into smaller functions",
             12
+          ],
+          [
+            "dedupe",
+            12
+          ],
+          [
+            "dagit toparla",
+            12
+          ],
+          [
+            "cok sismis",
+            11
+          ],
+          [
+            "no behavior change",
+            10
           ]
         ],
         "terms": [
@@ -4435,6 +4519,14 @@
           [
             "sifirdan baslayan",
             13
+          ],
+          [
+            "rehberi anlasilmiyor",
+            20
+          ],
+          [
+            "rehber anlasilmiyor",
+            20
           ]
         ],
         "terms": [
@@ -5124,6 +5216,10 @@
           [
             "claude setup",
             12
+          ],
+          [
+            "codex ayarlari",
+            13
           ]
         ],
         "terms": [
@@ -5661,6 +5757,10 @@
           [
             "speed it up",
             2
+          ],
+          [
+            "edit this clip",
+            13
           ]
         ],
         "terms": [
@@ -6423,6 +6523,10 @@
           [
             "beyin notlari",
             12
+          ],
+          [
+            "vault saglik",
+            20
           ]
         ],
         "terms": [
@@ -7381,6 +7485,14 @@
           [
             "eski loglari temizle",
             13
+          ],
+          [
+            "bulk rename",
+            13
+          ],
+          [
+            "toplu yeniden adlandir",
+            13
           ]
         ],
         "terms": [
@@ -7640,6 +7752,30 @@
           [
             "bundle kucult",
             14
+          ],
+          [
+            "saniyede aciliyor",
+            14
+          ],
+          [
+            "saniyede yukleniyor",
+            14
+          ],
+          [
+            "gec geliyor",
+            12
+          ],
+          [
+            "takes forever",
+            13
+          ],
+          [
+            "speed it up",
+            13
+          ],
+          [
+            "speed up",
+            10
           ]
         ],
         "terms": [
@@ -7819,6 +7955,14 @@
           [
             "sert aciliyor",
             11
+          ],
+          [
+            "gecis cok sert",
+            13
+          ],
+          [
+            "gecisi yumusat",
+            13
           ]
         ],
         "terms": [
@@ -8370,6 +8514,18 @@
           [
             "locale files",
             12
+          ],
+          [
+            "dil dosyasi",
+            12
+          ],
+          [
+            "dil dosyasinda",
+            14
+          ],
+          [
+            "eksik anahtar",
+            10
           ]
         ],
         "terms": [
@@ -9548,6 +9704,18 @@
           [
             "retries until",
             8
+          ],
+          [
+            "ajan donusu",
+            13
+          ],
+          [
+            "sonsuza girmesin",
+            13
+          ],
+          [
+            "sonsuz donguye girmesin",
+            13
           ]
         ],
         "terms": [

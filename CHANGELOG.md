@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Routing: work that is left for later ("yarın bakarız"), taken back
+  ("vazgeçtim") or only mentioned in passing ("by the way") no longer gets a
+  hint, while a real request in the same sentence still does. Forty-two more
+  everyday phrases were added, and the corpus grew by 130 requests and
+  47 chat lines.
 - Routing: a general "add a feature" match no longer speaks with full
   confidence when a specific subject is also clear; the hint names both.
   Postponed work ("sonra bakarım") and passing remarks about price or taste

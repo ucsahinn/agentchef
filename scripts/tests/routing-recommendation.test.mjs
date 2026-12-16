@@ -192,6 +192,27 @@ test("postponed work and passing remarks stay quiet, and a general route yields 
   assert.notEqual(first?.confidence, "high");
 });
 
+test("work that is put off or taken back stays quiet, and work asked for now does not", () => {
+  const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
+  const speaks = (task) => {
+    const [first] = recommendProfiles(profiles, task);
+    return Boolean(first && !first.quiet);
+  };
+  for (const task of [
+    "let's park the refactor for now",
+    "commit işini iptal et, vazgeçtim",
+    "seo konusunu ben halledeceğim, sen karışma",
+    "the login page is broken by the way",
+  ]) assert.equal(speaks(task), false, task);
+  for (const task of [
+    "butonu düzelt, backend'e karışma",
+    "yarın demo var, login hatasını düzelt",
+    "vazgeçtim, onun yerine readme yaz",
+    "btw can you fix the login bug",
+    "sonra testleri çalıştır ve pushla",
+  ]) assert.equal(speaks(task), true, task);
+});
+
 test("reading stays fast on a very long pasted prompt", () => {
   const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
   const start = performance.now();

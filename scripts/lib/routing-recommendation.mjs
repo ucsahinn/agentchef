@@ -421,17 +421,34 @@ const isTurnedDown = (words) => words.slice(-4).some((word) => /^istem(?:iyor(?:
 // "neyse sonra bakarım", "bir düşüneceğim", "biraz dinleneyim", "not asking for
 // anything": the speaker puts it off, even when the sentence names a fault.
 const PUT_OFF = /^(?:dusune(?:ce[gk]im|cem|yim)|dinlen(?:eyim|ecegim|cem))$/;
+// "yarın sunucuya bakarız", "push'u sonraya bırakalım", "let's park it for now".
+const LATER = /^(?:sonra(?:ya)?|yarin(?:a)?|haftaya|aksam(?:a)?|park|shelve|postpone)$/;
+const LEFT_FOR_LATER = /^(?:bakar(?:im|iz)|hallederi[mz]|ugrasiri[mz]|birak(?:alim|tim|tik|iyorum|iyoruz)|ertele(?:yelim|dim|dik)|kalsin|now|later)$/;
 const isPutOff = (words) => words.slice(-4).some((word, position, tail) => PUT_OFF.test(word)
   || (word === "sonra" && /^(?:bakar(?:im|iz)|hallederi[mz]|ugrasiri[mz])$/.test(tail[position + 1] ?? "")))
-  || words.some((word, position) => word === "not" && words[position + 1] === "asking");
+  || words.some((word, position) => word === "not" && words[position + 1] === "asking")
+  || words.some((word, position) => LATER.test(word) && words.slice(position + 1, position + 4).some((other) => LEFT_FOR_LATER.test(other)));
 // "çok ucuz ya", "algoritması çok saçma": a remark about price or taste.
 const REMARK = /^(?:ucuz|pahali|sacma|berbat)$/;
 const REMARK_WORDS = 8;
 const isRemark = (words) => words.length <= REMARK_WORDS && words.some((word) => REMARK.test(word)) && words.some((word) => /^(?:ya|yaw|yav|be|valla|gercekten)$/.test(word));
 
+// "vazgeçtim", "ben halledeceğim, sen karışma": the speaker takes the work back,
+// even when the sentence carries an imperative ("commit işini iptal et, vazgeçtim").
+// "backend'e karışma" alone only limits a request and takes nothing back.
+const OWN_WORK = /^(?:halled|yap|bak|ugras)[a-z]*(?:[ae]c[ae][gk]im|[iu]cam|[iu]cem|icam|icem)$/;
+const isTakenBack = (words) => /^vazgec(?:tim|tik)$/.test(words.at(-1) ?? "")
+  || (/^karisma(?:yin)?$/.test(words.at(-1) ?? "") && words.some((word) => OWN_WORK.test(word)))
+  || (words.slice(-2).join(" ") === "for now" && words.slice(0, 3).some((word) => /^(?:park|shelve|skip|leave)$/.test(word)));
+// "the server is on hetzner by the way", "yesterday's deploy went fine": told in passing.
+const ENGLISH_ASK = /^(?:can|could|would|please|should|fix|why|how|what|but)$/;
+const isAside = (words) => !words.some((word) => ENGLISH_ASK.test(word))
+  && (words.at(-1) === "btw" || words.slice(-3).join(" ") === "by the way"
+    || words.some((word, position) => word === "went" && /^(?:fine|well|great|ok|okay|smoothly)$/.test(words[position + 1] ?? "")));
+
 function asksNothing(task, topId) {
   const { words } = task;
-  if (isWordTalk(words) || isTurnedDown(words) || isRemark(words)) return true;
+  if (isWordTalk(words) || isTurnedDown(words) || isRemark(words) || isAside(words)) return true;
   if (isNews(words) || isPraise(words) || isFine(words) || words.some((_, position) => isNotNeeded(words, position))) return true;
   if (words.some((word, position) => isRefusal(word, task.after(position), task.before(position)))) return true;
   // "sorun nedir" and "hatayı düzelttim" still talk about a fault.
@@ -449,7 +466,7 @@ function applySentenceSignals(ranked, scored, task) {
   const { words } = task;
   const request = isRequest(task);
   const fault = isFault(task);
-  if (!request && (isPutOff(words) || (!fault && asksNothing(task, ranked[0]?.profile.id)))) {
+  if (isTakenBack(words) || (!request && (isPutOff(words) || (!fault && asksNothing(task, ranked[0]?.profile.id))))) {
     return ranked.map((entry) => ({ ...entry, quiet: true, confidence: entry.confidence === "high" ? "medium" : entry.confidence }));
   }
   const faultFirst = fault && ranked[0]?.profile.id === FAULT_PROFILE;
@@ -484,6 +501,7 @@ function applySentenceSignals(ranked, scored, task) {
 // about. The hint asks this when only the project folder names the subject.
 export function asksForWork(text) {
   const task = taskIndex(text);
+  if (isTakenBack(task.words)) return false;
   return isRequest(task) || (isFault(task) && !isPutOff(task.words) && !asksNothing(task));
 }
 
