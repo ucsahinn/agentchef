@@ -156,6 +156,22 @@ test("work that is not needed, not done, or not about software gets no confident
   }
 });
 
+test("talk about a word and work that is turned down stay quiet", () => {
+  const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
+  const first = (task) => recommendProfiles(profiles, task)[0];
+  for (const task of ["seo kelimesi bana hep sihir gibi geliyor", "sql injection ismi ne komik", "yeni özellik istemiyorum şimdilik"]) {
+    assert.notEqual(first(task)?.confidence, "high", task);
+  }
+  for (const [task, id] of [
+    ["seo kelimesini başlığa ekle", "seo-web-quality"],
+    ["siteyi seo için düzenle, anahtar kelimesi eksik", "seo-web-quality"],
+    ["eski arayüzü istemiyorum yeni arayüz tasarla", "frontend-ui"],
+  ]) {
+    assert.equal(first(task)?.profile.id, id, task);
+    assert.equal(first(task)?.confidence, "high", task);
+  }
+});
+
 test("reading stays fast on a very long pasted prompt", () => {
   const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
   const start = performance.now();

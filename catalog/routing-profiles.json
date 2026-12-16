@@ -140,6 +140,38 @@
           [
             "klasor yapisi ve",
             10
+          ],
+          [
+            "nerelere dokunur",
+            14
+          ],
+          [
+            "nereye dokunur",
+            12
+          ],
+          [
+            "nereleri etkiler",
+            12
+          ],
+          [
+            "neleri etkiler",
+            9
+          ],
+          [
+            "what depends on",
+            12
+          ],
+          [
+            "every place it's used",
+            12
+          ],
+          [
+            "nerelerde kullaniliyor",
+            12
+          ],
+          [
+            "hicbir sey yazma",
+            6
           ]
         ],
         "terms": [
@@ -306,6 +338,26 @@
           [
             "dokumanina gore",
             12
+          ],
+          [
+            "son surumde degismis",
+            14
+          ],
+          [
+            "hala destekleniyor mu",
+            12
+          ],
+          [
+            "still supported",
+            10
+          ],
+          [
+            "current answer",
+            10
+          ],
+          [
+            "did they drop",
+            8
           ]
         ],
         "terms": [
@@ -527,6 +579,18 @@
           [
             "en iyi hangisi",
             12
+          ],
+          [
+            "with sources",
+            12
+          ],
+          [
+            "kanit goster",
+            10
+          ],
+          [
+            "kaynak goster",
+            10
           ]
         ],
         "terms": [
@@ -584,6 +648,10 @@
           ],
           [
             "karsilastir",
+            4
+          ],
+          [
+            "compare",
             4
           ]
         ],
@@ -695,6 +763,14 @@
           [
             "hook mu",
             11
+          ],
+          [
+            "global talimat",
+            12
+          ],
+          [
+            "her projede gecerli",
+            12
           ]
         ],
         "terms": [
@@ -926,6 +1002,26 @@
           [
             "skill tanimi",
             15
+          ],
+          [
+            "skill aciklamasi",
+            14
+          ],
+          [
+            "skill in aciklamasi",
+            14
+          ],
+          [
+            "skill description",
+            12
+          ],
+          [
+            "subagent definition",
+            12
+          ],
+          [
+            "agent definition",
+            12
           ]
         ],
         "terms": [
@@ -1280,6 +1376,22 @@
           [
             "iki kere cekiyor",
             13
+          ],
+          [
+            "nobody knows why",
+            10
+          ],
+          [
+            "actual cause",
+            12
+          ],
+          [
+            "silently stops",
+            10
+          ],
+          [
+            "silently fails",
+            12
           ]
         ],
         "terms": [
@@ -1521,6 +1633,14 @@
           [
             "grafigi ekle",
             11
+          ],
+          [
+            "csv indirme",
+            10
+          ],
+          [
+            "excel indirme",
+            10
           ]
         ],
         "terms": [
@@ -1769,6 +1889,22 @@
           [
             "major surumunu",
             14
+          ],
+          [
+            "what breaks",
+            6
+          ],
+          [
+            "latest major",
+            10
+          ],
+          [
+            "nelerin kirilacagini",
+            10
+          ],
+          [
+            "neler kirilir",
+            10
           ]
         ],
         "terms": [
@@ -1882,6 +2018,22 @@
           [
             "tabloyu geri getir",
             13
+          ],
+          [
+            "which tables feed",
+            14
+          ],
+          [
+            "hangi tablolar besliyor",
+            14
+          ],
+          [
+            "data warehouse",
+            10
+          ],
+          [
+            "the warehouse",
+            6
           ]
         ],
         "terms": [
@@ -2663,6 +2815,18 @@
           [
             "guvenlik acisindan",
             16
+          ],
+          [
+            "php shell",
+            10
+          ],
+          [
+            "web shell",
+            10
+          ],
+          [
+            "upload handler",
+            8
           ]
         ],
         "terms": [
@@ -2868,6 +3032,10 @@
           [
             "mcp yaz",
             13
+          ],
+          [
+            "mcp yi ekle",
+            12
           ]
         ],
         "terms": [
@@ -3057,6 +3225,18 @@
           [
             "pr a bak",
             13
+          ],
+          [
+            "my last commit",
+            6
+          ],
+          [
+            "son commiti incele",
+            12
+          ],
+          [
+            "looks risky",
+            6
           ]
         ],
         "terms": [
@@ -3323,6 +3503,22 @@
           [
             "kopya fonksiyon",
             13
+          ],
+          [
+            "same behavior",
+            8
+          ],
+          [
+            "line function",
+            6
+          ],
+          [
+            "into smaller pieces",
+            6
+          ],
+          [
+            "into smaller functions",
+            12
           ]
         ],
         "terms": [
@@ -3710,6 +3906,14 @@
           ],
           [
             "musterilere dagit",
+            12
+          ],
+          [
+            "yayinlamadan once",
+            10
+          ],
+          [
+            "ready to ship",
             12
           ]
         ],
@@ -4253,6 +4457,14 @@
           [
             "rehberi hazirla",
             14
+          ],
+          [
+            "write release notes",
+            12
+          ],
+          [
+            "surum notlarini yaz",
+            12
           ]
         ],
         "terms": [
@@ -5119,7 +5331,7 @@
           "oyun-gelistirici"
         ],
         "skills": [
-          "game-development",
+          "godot-kurallari",
           "game-designer"
         ],
         "mcp": []
@@ -5249,6 +5461,22 @@
           [
             "klibi tek video",
             13
+          ],
+          [
+            "bu klibi",
+            10
+          ],
+          [
+            "the mp4",
+            8
+          ],
+          [
+            "trim the first",
+            8
+          ],
+          [
+            "speed it up",
+            2
           ]
         ],
         "terms": [
@@ -5418,6 +5646,18 @@
           [
             "hangi videoyu cekelim",
             13
+          ],
+          [
+            "ne yukleyecegimi",
+            14
+          ],
+          [
+            "ne yukleyeyim",
+            12
+          ],
+          [
+            "kanal durgun",
+            8
           ]
         ],
         "terms": [
@@ -5639,6 +5879,18 @@
           [
             "gorsel uret",
             13
+          ],
+          [
+            "character sheet",
+            14
+          ],
+          [
+            "karakter sayfasi",
+            12
+          ],
+          [
+            "my mascot",
+            8
           ]
         ],
         "terms": [
@@ -7142,6 +7394,18 @@
           [
             "performans acisindan",
             14
+          ],
+          [
+            "profile it",
+            8
+          ],
+          [
+            "p95",
+            10
+          ],
+          [
+            "p99",
+            10
           ]
         ],
         "terms": [
@@ -7520,6 +7784,18 @@
           [
             "once neyi yap",
             12
+          ],
+          [
+            "adimlara bol",
+            14
+          ],
+          [
+            "ordered steps",
+            14
+          ],
+          [
+            "once ne sonra ne",
+            10
           ]
         ],
         "terms": [
@@ -7812,6 +8088,22 @@
           [
             "arapcaya cevir",
             14
+          ],
+          [
+            "dil dosyalari",
+            12
+          ],
+          [
+            "eksik ceviri",
+            12
+          ],
+          [
+            "language files",
+            12
+          ],
+          [
+            "locale files",
+            12
           ]
         ],
         "terms": [
@@ -7867,7 +8159,9 @@
       "autoSkill": null,
       "companions": {
         "agents": [],
-        "skills": [],
+        "skills": [
+          "ceviri-lokalizasyon"
+        ],
         "mcp": []
       },
       "evidence": [
@@ -8194,6 +8488,14 @@
           [
             "olmazsa olmaz",
             9
+          ],
+          [
+            "vague idea",
+            10
+          ],
+          [
+            "into requirements",
+            14
           ]
         ],
         "terms": [
@@ -8501,6 +8803,18 @@
           [
             "fiyatlarini karsilastir",
             13
+          ],
+          [
+            "compare us with",
+            14
+          ],
+          [
+            "urunun bosluklari",
+            12
+          ],
+          [
+            "compare us to",
+            14
           ]
         ],
         "terms": [
@@ -8876,6 +9190,18 @@
           [
             "ajan donguye girdi",
             20
+          ],
+          [
+            "agent that retries",
+            14
+          ],
+          [
+            "agent that loops",
+            14
+          ],
+          [
+            "retries until",
+            8
           ]
         ],
         "terms": [
@@ -9001,6 +9327,18 @@
           [
             "acik dosya var",
             12
+          ],
+          [
+            "my own website",
+            8
+          ],
+          [
+            "exposed files",
+            12
+          ],
+          [
+            "weak headers",
+            8
           ]
         ],
         "terms": [

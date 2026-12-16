@@ -655,6 +655,9 @@ Tasarım ve tehditler
   seviyedeki dosya adlarına da bakar; dosya içeriğini okumaz. Ev klasörünü,
   sürücü köklerini ve ağ yollarını atlar, gördüklerini saklamaz. 1.13.1
   sonrasında gelir.
+- Kullanıcının kendi skill veya agent'ını adlandırmadan önce, dosyanın
+  kullanıcının ya da projenin skill ve agent klasörlerinde bulunduğunu kontrol
+  eder. Dosyayı açmaz. 1.13.1 sonrasında gelir.
 - Tek durumu, kullanıcının plugin-data veya geçici dizini altında, oturum
   kimliğinin SHA-256 değeriyle adlandırılmış, profil tanımlayıcıları, prompt
   sayısı ve atlama sayaçları içeren oturum başına bir dosyadır. Exclusive-create ve rename ile

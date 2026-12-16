@@ -301,8 +301,24 @@ export function gameProjectKind(cwd, home = os.homedir()) {
   return kind === "native" && sawGameFolder ? "native-game" : kind;
 }
 
+// Companions are the user's own skills and agents, so another machine may not
+// have them: a first step that names a missing skill only wastes a turn. Looks
+// at the standard folders, names only. A plugin skill ("plugin:skill") and the
+// skills built into Claude Code have no such folder and are kept.
+const BUILT_IN_SKILLS = new Set(["simplify"]);
+export function companionInstalled(kind, name, { target = "claude", cwd = null, home = os.homedir(), env = process.env } = {}) {
+  const claude = target === "claude";
+  if (name.includes(":") || (claude && kind === "skills" && BUILT_IN_SKILLS.has(name))) return true;
+  const roots = claude
+    ? [env.CLAUDE_CONFIG_DIR || path.join(home, ".claude")]
+    : [env.AGENTS_HOME || path.join(home, ".agents"), env.CODEX_HOME || path.join(home, ".codex")];
+  if (typeof cwd === "string" && path.isAbsolute(cwd) && !/^[\\/]{2}/.test(cwd)) roots.push(path.join(cwd, claude ? ".claude" : ".agents"));
+  const entry = kind === "agents" ? `${name}.md` : path.join(name, "SKILL.md");
+  return roots.some((root) => fs.existsSync(path.join(root, kind, entry)));
+}
+
 // Pure decision: the line to print, or null, plus the counter to bump. The
-// caller passes `projectKind`, which is asked only for game talk that names no
+// caller passes `installed`, which says whether a companion exists here, and `projectKind`, which is asked only for game talk that names no
 // engine and for a general feature request ("ejderha markası ekle"), where the
 // folder says whether the feature belongs to a game.
 // "bineklerin hızını ayarla" names no known subject: inside a game folder the
@@ -322,7 +338,7 @@ function gameFromFolder(text, top, index, projectKind) {
   return profile ? { profile, confidence: "high", score: 0 } : null;
 }
 
-export function decide(input, index, state, { target = "claude", projectKind = () => null } = {}) {
+export function decide(input, index, state, { target = "claude", projectKind = () => null, installed = () => true } = {}) {
   if (!input || typeof input !== "object") return { line: null, skipped: null };
   if (input.hook_event_name !== "UserPromptSubmit" || typeof input.prompt !== "string") return { line: null, skipped: null };
   const reason = skipReason(input, input.prompt);
@@ -360,7 +376,11 @@ export function decide(input, index, state, { target = "claude", projectKind = (
     verifier: profile.verifier,
     autoVerify: profile.autoVerify,
     agents: profile.agents,
-    companions: profile.companions,
+    companions: {
+      ...profile.companions,
+      skills: (profile.companions?.skills || []).filter((name) => installed("skills", name)),
+      agents: (profile.companions?.agents || []).filter((name) => installed("agents", name))
+    },
     alternative
   }, { version: index.pluginVersion, cap: index.cap, target });
   if (/^[\[{]/.test(line)) return { line: null, skipped: "low" };
@@ -382,7 +402,12 @@ async function main() {
   stateForRun = handle;
   let outcome;
   try {
-    outcome = decide(input, index, handle?.state ?? null, { target: resolveTarget(), projectKind: () => gameProjectKind(input?.cwd) });
+    const target = resolveTarget();
+    outcome = decide(input, index, handle?.state ?? null, {
+      target,
+      projectKind: () => gameProjectKind(input?.cwd),
+      installed: (kind, name) => companionInstalled(kind, name, { target, cwd: input?.cwd })
+    });
   } catch {
     if (handle) { handle.state.errors += 1; saveState(handle); }
     return;

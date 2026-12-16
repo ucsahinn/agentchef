@@ -6,7 +6,7 @@ import test from "node:test";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
-import { decide, gameProjectKind, resolveTarget } from "../../plugins/agentchef/scripts/routing-hint.mjs";
+import { companionInstalled, decide, gameProjectKind, resolveTarget } from "../../plugins/agentchef/scripts/routing-hint.mjs";
 import { ROUTING_HINT_MAX_LENGTH, formatRoutingHint } from "../../plugins/agentchef/scripts/routing-recommendation.mjs";
 import { spawnAdvice as guard } from "../../plugins/agentchef/scripts/agent-spawn-guard.mjs";
 
@@ -362,4 +362,30 @@ test("beyin-memory needs a second signal and never takes team-run, board, capaci
   }
   assert.equal(decide(prompt("beyin hafıza vault bozuk, kontrol et"), index, null).profileId, "beyin-memory");
   assert.equal(decide(prompt("run beyin doktor on the vault"), index, null).profileId, "beyin-memory");
+});
+
+test("a companion is named only where it is installed", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-companion-"));
+  const cwd = path.join(home, "project");
+  const put = (...parts) => { const file = path.join(home, ...parts); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, "x"); };
+  put(".claude", "skills", "mine", "SKILL.md");
+  put("project", ".claude", "agents", "local.md");
+  put(".codex", "skills", "theirs", "SKILL.md");
+  const has = (kind, name, extra) => companionInstalled(kind, name, { home, cwd, env: {}, ...extra });
+  assert.equal(has("skills", "mine"), true);
+  assert.equal(has("skills", "theirs"), false);
+  assert.equal(has("skills", "theirs", { target: "codex" }), true);
+  assert.equal(has("agents", "local"), true);
+  for (const odd of [undefined, "", "relative", "//server/share"]) assert.equal(has("agents", "local", { cwd: odd }), false);
+  // Neither has a folder of its own to look for.
+  assert.equal(has("skills", "simplify"), true);
+  assert.equal(has("skills", "anthropic-skills:deep-research"), true);
+
+  const text = prompt("oyunun metinlerini ispanyolcaya çevir");
+  assert.match(decide(text, index, null).line, /ceviri-lokalizasyon/);
+  const without = decide(text, index, null, { installed: () => false });
+  assert.equal(without.profileId, "localization");
+  assert.doesNotMatch(without.line, /ceviri-lokalizasyon|İLK ADIM/);
+  const agentless = decide(prompt("supabase tablosuna yeni sütun ekle migration yaz"), index, null, { installed: () => false });
+  assert.match(agentless.line, /Agent: agentchef:code-mapper/);
 });

@@ -440,7 +440,30 @@
     ["son sürümde testler geçti, yayınla", "release-or-publish"],
     ["menüyü küçült, çok yer kaplıyor", "frontend-ui"],
     ["başlık yazılarını ortala, yazıları ortala", "frontend-ui"],
-    ["butonu büyüt ve rengini koyulaştır", "frontend-ui"]
+    ["butonu büyüt ve rengini koyulaştır", "frontend-ui"],
+    ["sepet modülünü değiştirirsem nereleri etkiler, önce çıkar", "repo-map-before-change"],
+    ["what depends on the Invoice class? list it before I touch anything", "repo-map-before-change"],
+    ["is getServerSideProps still supported in the current version", "current-docs-research"],
+    ["bun mı node mu, kaynak göster kararımı ona göre vereceğim", "evidence-backed-research"],
+    ["bu kural her projede geçerli olsun, nereye yazayım", "context-surface-decision"],
+    ["skill açıklaması çok genel olmuş, tetiklenecek şekilde düzelt", "skill-agent-authoring"],
+    ["the importer silently fails on big files, find the actual cause", "bug-root-cause"],
+    ["vue 2den 3e geçersek neler kırılır", "dependency-upgrade"],
+    ["hangi tablolar besliyor bu satış panosunu", "data-systems"],
+    ["son commiti incele riskli bir şey var mı", "code-review"],
+    ["break this giant class into smaller functions without changing behavior", "code-cleanup"],
+    ["npm'e yayınlamadan önce paketi son bir kontrol et", "release-or-publish"],
+    ["sürüm notlarını yaz, son etiketten beri ne değişti", "docs-and-adrs"],
+    ["bu klibi dikey yap başına yazı ekle", "video-edit-render"],
+    ["kanala bu ay ne yükleyeyim", "youtube-channel"],
+    ["maskotum için karakter sayfası hazırla", "visual-asset-design"],
+    ["p99 latency is terrible on the search endpoint, profile it", "performance-tuning"],
+    ["bunu adımlara böl, sırayla gidelim", "work-planning"],
+    ["dil dosyaları arasında eksik anahtar var mı kontrol et", "localization"],
+    ["kafamdaki fikri gereksinime çevir", "product-requirements"],
+    ["compare us to the two biggest players and find the gap", "competitor-analysis"],
+    ["write an agent that loops until lint is clean, with a hard stop", "agent-loop-design"],
+    ["check my own website for exposed files", "site-perimeter-audit"]
   ],
   "negatives": [
     "devam et",
@@ -607,6 +630,10 @@
     "toplantı notlarını ekibe dağıttım",
     "bu harita eski haritaydı",
     "ikinci sürümde konuşuruz bunu",
-    "skiller oyunda çok hızlı bitiyor"
+    "skiller oyunda çok hızlı bitiyor",
+    "deploy kelimesi kulağa çok havalı geliyor ya",
+    "migration teriminin türkçesi ne acaba",
+    "yeni sayfa istemiyorum şimdilik",
+    "bu testin ismi çok komik olmuş"
   ]
 }

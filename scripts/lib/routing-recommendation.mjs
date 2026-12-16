@@ -406,8 +406,20 @@ function isPraise(words) {
 }
 const isDefinition = (words) => words.some((word, position) => word === "ne" && words[position + 1] === "demek") || (/^(?:nedir|ne)$/.test(words.at(-1)) && /^fark[il]?/.test(words.at(-2) ?? "")) || (words.length <= DEFINITION_WORDS && words.at(-1) === "nedir");
 
+// "refactor kelimesinin türkçesi yok mu" talks about the word, not about the work.
+// "anahtar kelimesi" is a search keyword, which is work.
+const NAMED_WORD = /^(?:kelimesi|sozcugu|terimi)(?:n|ni|ne|nin|nden|nde)?$/;
+const ODD_NAME = /^(?:komik|tuhaf|garip|sacma|havali)$/;
+const isWordTalk = (words) => words.some((word, position) => (NAMED_WORD.test(word) && !words[position - 1]?.startsWith("anahtar"))
+  || (/^(?:ismi|adi)$/.test(word) && words.some((other) => ODD_NAME.test(other))));
+// "yeni özellik istemiyorum" turns the work down, unless it names what is wanted instead
+// or goes on at length ("eksik istemiyorum, hepsini bitirince yayına çıkar").
+const isTurnedDown = (words) => words.slice(-4).some((word) => /^istem(?:iyor(?:um|uz)|iyom|em|eyiz)$/.test(word))
+  && !words.some((word) => /^(?:olsun|olsunlar|olmali|istiyorum|istiyoruz|yerine)$/.test(word));
+
 function asksNothing(task, topId) {
   const { words } = task;
+  if (isWordTalk(words) || isTurnedDown(words)) return true;
   if (isNews(words) || isPraise(words) || isFine(words) || words.some((_, position) => isNotNeeded(words, position))) return true;
   if (words.some((word, position) => isRefusal(word, task.after(position), task.before(position)))) return true;
   // "sorun nedir" and "hatayı düzelttim" still talk about a fault.

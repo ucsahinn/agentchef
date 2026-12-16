@@ -659,6 +659,9 @@ these promises:
   levels below, to tell a Godot project from a native game client. It skips the
   home folder, drive roots, and network paths, and stores none of what it saw.
   Available after 1.13.1.
+- Before it names one of the user's own skills or agents, it checks that the
+  file exists in the user's or the project's skill and agent folders. It does
+  not open the file. Available after 1.13.1.
 - Its only state is a per-session file of profile identifiers, a prompt count, and skip counters
   under the user's plugin-data or temporary directory, named by the SHA-256 of
   the session id. It is written with exclusive-create and rename, and the

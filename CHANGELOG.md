@@ -14,6 +14,12 @@
   "sırala", "onar") count as a request for work, "güvenlik açısından" and
   "performans açısından" decide the route of a review, and menu or button work
   inside a game folder takes the game route unless the message names the web.
+- Routing: Godot work now names the `godot-kurallari` companion skill and text
+  translation names `ceviri-lokalizasyon`, each only when it is installed.
+- Routing: impact questions ("what depends on", "nereleri etkiler"), version
+  moves, ordered plans, language files and clip edits find their route, and talk
+  about a word ("refactor kelimesi") or turned-down work ("yeni özellik
+  istemiyorum") no longer triggers one.
 - Routing: new profiles `dependency-upgrade`, `code-cleanup`,
   `skill-agent-authoring` and `visual-asset-design`, and many everyday Turkish
   and English ways of asking for work the catalog already covered.
