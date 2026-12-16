@@ -72,18 +72,52 @@ const LONG_FORBIDDING = whole(`m${V}(?:s${I}n|y${I}n|y${V}l${I}m|d${V}n)`);
 const BARE_REFUSAL = whole(`m${V}`);
 // Words that may still follow a refusal at the end of a sentence: "testleri
 // çalıştırma şimdi".
-const CLOSERS = new Set("simdi henuz artik daha lutfen kanka sakin bosver".split(" "));
+const CLOSERS = new Set("simdi henuz artik daha lutfen kanka sakin bosver ben biz sadece once ama cunku bence zaten her sey yolunda sorunsuz tamam".split(" "));
 const REPORTING = whole(`(?:[dt]${I}(?:m|n|k|n${I}z|l${V}r)?|m${I}s(?:${I}m|s${I}n|${I}z|l${V}r)?)`);
 
 // Words people drop between the parts of a phrase: "siteyi bi tara".
 const FILLERS = new Set("bi bir bana bize hemen hele sunu bunu su bu de da".split(" "));
 const MAX_FILLERS = 2;
 
+// "uygula" is a verb, "uygulama" is the app: "uygulamayı aç" names a thing and
+// asks for no feature. Only the infinitive still reads as the verb.
+const APP_NOUN = /^uygulama(?!k)/;
+
+const closes = (nextWord) => nextWord === undefined || CLOSERS.has(nextWord);
+
+// "araştırma", "inceleme" and "güncelleme" are everyday nouns, so "kod inceleme"
+// names the work. They refuse only with an object: "paketleri güncelleme".
+const NOUN_VERBS = new Set("arastir degistir dogrula duzelt duzenle gelistir guncelle incele iyilestir karsilastir derle planla".split(" "));
+const OBJECT = /^(?:bunu|sunu|onu|[a-z]{2,}[^aeioul][iu])$/;
+const bareRefusal = (stem, ending, nextWord, previousWord) => closes(nextWord) && BARE_REFUSAL.test(ending) && (!NOUN_VERBS.has(stem) || OBJECT.test(previousWord ?? ""));
+
+// The speaker says they do not do it: "deploy etmiyorum", "push etmedik". The
+// form of ability ("deploy edemiyorum") is a fault and stays out, and so does
+// "etmem lazım".
+const NOT_DOING = whole(`m(?:${I}yoru[mz]|${V}d${I}[mk]|${V}m|${V}y${I}z|${V}y${V}c${V}(?:k|g${I}[mz]))`);
+
+// A plain "do not": "etme", "çalıştırmayın". The bare form is also a noun
+// ("deploy etme işi"), so it counts only where the clause ends. "vermesin" is
+// left out: "hata vermesin" asks for a fix.
+const REFUSING = whole(`m${V}(?:y${I}n|y${V}l${I}m)`);
+function isRefusal(word, nextWord, previousWord) {
+  for (const verbs of [SHORT_VERBS, LONG_VERBS]) {
+    for (const stem of verbs) {
+      const root = stem === "et" && word.startsWith("ed") ? "ed" : stem;
+      if (!word.startsWith(root)) continue;
+      const ending = word.slice(root.length);
+      if (REFUSING.test(ending) || bareRefusal(stem, ending, nextWord, previousWord)) return true;
+      if (NOT_DOING.test(ending) && !ASKING.test(nextWord ?? "")) return true;
+    }
+  }
+  return false;
+}
+
 // True when a longer verb stands in a form that asks for nothing.
-function isNoRequest(token, stem, nextWord) {
+function isNoRequest(token, stem, nextWord, previousWord) {
   if (!LONG_VERBS.has(stem) || !token.startsWith(stem)) return false;
   const ending = token.slice(stem.length);
-  return REPORTING.test(ending) || LONG_FORBIDDING.test(ending) || ((nextWord === undefined || CLOSERS.has(nextWord)) && BARE_REFUSAL.test(ending));
+  return REPORTING.test(ending) || LONG_FORBIDDING.test(ending) || (NOT_DOING.test(ending) && !ASKING.test(nextWord ?? "")) || bareRefusal(stem, ending, nextWord, previousWord);
 }
 
 // null: not one of the short verbs, so the general rule decides.
@@ -92,12 +126,15 @@ function isVerbForm(token, stem) {
   const softened = stem === "et" && token.startsWith("ed");
   if (!softened && !token.startsWith(stem)) return null;
   const ending = token.slice(stem.length);
-  if (FORBIDDING.test(ending) || REPORTING.test(ending)) return false;
+  if (FORBIDDING.test(ending) || REPORTING.test(ending) || (NOT_DOING.test(ending) && !/^m[ae]m$/.test(ending))) return false;
   return token.length <= stem.length + MAX_ENDING && VERB_ENDING.test(ending) ? true : null;
 }
 
 function isInflected(token, stem) {
   if (stem.length < MIN_STEM || token.length <= stem.length || token.length > stem.length + MAX_ENDING) return false;
+  if (stem === "uygula" && APP_NOUN.test(token)) return false;
+  // "özellikle" means "especially", not "with the feature".
+  if (token === "ozellikle") return false;
   const last = stem.at(-1);
   const vowel = /[aeiou]/.test(last);
   const long = stem.length >= LONG_STEM;
@@ -116,20 +153,60 @@ function isInflected(token, stem) {
   return /[ae]/.test(last) && stem.length > MIN_STEM && /^[iu]yor/.test(token.slice(stem.length - 1));
 }
 
-function taskIndex(normalizedTask) {
-  const words = normalizedTask.split(" ").filter(Boolean);
+// Punctuation is dropped from the words, but where a clause ends is kept: in
+// "testleri çalıştırma, ben bakarım" the comma is what makes it a refusal. A dot
+// inside a name ("next.js", "v1.2") ends nothing. The look-behind starts a run of
+// marks only once: without it 100,000 dots cost 21 seconds.
+const CLAUSE_END = /(?<![,;:!?.…])[,;:!?.…]+(?=\s|$)|\n+/;
+// A stack frame ("at run (build/deploy.js:3:4)") names files, not work. Only the
+// fact that there is one counts. The bounds keep a long line cheap.
+const STACK_FRAME = /^[ \t]{0,40}at [^\n]{1,300}:\d{1,7}(?::\d{1,7})?\)?[ \t]*$/gm;
+
+function taskIndex(task) {
+  const words = [];
+  const ends = new Set();
+  const source = String(task ?? "");
+  const plain = source.replace(/\r\n?/g, "\n").replace(STACK_FRAME, "");
+  for (const clause of plain.split(CLAUSE_END)) {
+    const found = tokens(clause);
+    if (!found.length) continue;
+    for (const word of found) words.push(word);
+    ends.add(words.length - 1);
+  }
   const byPrefix = new Map();
   words.forEach((word, position) => {
     const key = word.slice(0, MIN_STEM - 1);
     if (!byPrefix.has(key)) byPrefix.set(key, []);
     byPrefix.get(key).push(position);
   });
-  return { text: ` ${normalizedTask} `, words, byPrefix };
+  // The next word of the same clause; undefined where the clause ends.
+  const after = (position) => (ends.has(position) ? undefined : words[position + 1]);
+  const before = (position) => (ends.has(position - 1) ? undefined : words[position - 1]);
+  const hasTrace = plain.length < source.replace(/\r\n?/g, "\n").length;
+  return { text: ` ${words.join(" ")} `, words, byPrefix, ends, after, before, hasTrace };
+}
+
+// "görsel lazım değil", "deploy etmeye gerek yok"; "lazım değil mi" asks for it.
+const isNotNeeded = (words, position) => /^(?:lazim|gerek|gerekli|sart)$/.test(words[position] ?? "") && /^(?:degil|yok)$/.test(words[position + 1] ?? "") && !/^m[iu]$/.test(words[position + 2] ?? "");
+const NEEDED_VERB = /^[a-z]{2,}m[ae](?:[yn][ae]|n[iu]z[ae]|m[iu]z[ae]|m[ae])?$/;
+
+// True when the words at these positions are what the user refuses: "push etme",
+// "don't deploy", "deploy etmeye gerek yok". They then name no work.
+function isRefused(task, span) {
+  let position = span.at(-1);
+  for (let skipped = 0; skipped < MAX_FILLERS && FILLERS.has(task.after(position)); skipped += 1) position += 1;
+  const verb = task.after(position);
+  if (verb !== undefined && isRefusal(verb, task.after(position + 1), task.words[position])) return true;
+  if (verb !== undefined && (isNotNeeded(task.words, position + 1) || (NEEDED_VERB.test(verb) && task.after(position + 1) !== undefined && isNotNeeded(task.words, position + 2)))) return true;
+  const before = span[0] - 1;
+  if (before < 0 || task.ends.has(before)) return false;
+  const word = task.words[before];
+  return word === "dont" || ((word === "t" || word === "not") && /^(?:don|do)$/.test(task.words[before - 1] ?? ""));
 }
 
 // Returns the positions of every word the phrase covers: exact when the phrase
 // stands in the text as written, inflected when its words may carry endings.
-function findPhrase(task, phrase) {
+function findPhrase(task, phrase, wantedWork = false) {
   const wanted = normalize(phrase);
   if (!wanted) return null;
   const parts = wanted.split(" ");
@@ -147,9 +224,9 @@ function findPhrase(task, phrase) {
       const word = task.words[position];
       span.push(position);
       position += 1;
-      return word !== undefined && (word === part || (!exact && !isNoRequest(word, part, task.words[position]) && ((offset > 0 ? isVerbForm(word, part) : null) ?? isInflected(word, part))));
+      return word !== undefined && (word === part || (!exact && !isNoRequest(word, part, task.after(position - 1), task.before(position - 1)) && ((offset > 0 ? isVerbForm(word, part) : null) ?? isInflected(word, part))));
     });
-    if (fits) spans.push(span);
+    if (fits && !(wantedWork && isRefused(task, span))) spans.push(span);
   }
   return spans.length ? { exact, spans } : null;
 }
@@ -158,7 +235,7 @@ function findPhrase(task, phrase) {
 // no other entry of the same list already claimed that word, so a catalog that
 // spells out "hata" and "hatasi" does not score one word twice.
 function matchEntries(task, entries) {
-  const found = (entries || []).map(([text, weight]) => ({ text, weight, hit: findPhrase(task, text) })).filter((entry) => entry.hit);
+  const found = (entries || []).map(([text, weight]) => ({ text, weight, hit: findPhrase(task, text, true) })).filter((entry) => entry.hit);
   const claimed = new Set(found.filter((entry) => entry.hit.exact).flatMap((entry) => entry.hit.spans.flat()));
   const inflected = found.filter((entry) => !entry.hit.exact).sort((left, right) => right.weight - left.weight);
   const kept = new Set(found.filter((entry) => entry.hit.exact));
@@ -210,14 +287,25 @@ const FAULT_PROFILE = "bug-root-cause";
 const FAULT_WEIGHT = 9;
 const FAULT_RIVAL = 11;
 const FAULT = whole(`[a-z]{2,}m${I}yo(?:r(?:l${V}r)?)?|[a-z]{2,}${V}m${I}yo(?:ru[mz])?`);
-const SPEAKER = /^(?:iste|bil|gerek|anla|sev|inan|hatirla|dusun|uyu|merak|begen|hosla|tani|katil|acik|yetis|farket|konus|ilgilen)/;
+const SPEAKER = /^(?:iste|bil(?!d)|gerek|anla(?!sil)|sev|inan|hatirla|dusun|uyu(?!s)|merak|begen|hosla|tani(?!ml|n)|katil(?!amiyor$)|acik|yetis|farket|konus(?!muyor$)|ilgilen)/;
+// "param yetmiyor", "hoşuma gitmiyor": the owner of the trouble is the speaker.
+const PERSONAL = /^(?:param(?:iz)?|vaktim(?:iz)?|zamanim(?:iz)?|omrum|hosuma|canim|keyfim|aklim[ai]?|kafam|icim(?:den)?|moralim|sabrim)$/;
+// Told in the past, only verbs that describe software: "yüklenmedi" is a fault,
+// "gelmedi" may be a person.
+const PAST_FAULT = /^(?:calis|acil|yuklen|baglan|kaydedil|kaydol|guncellen|gonderil|silin|derlen|gorun|tamamlan|kurul)m[ae]d[iu](?:l[ae]r)?$/;
 // 2. A request: an action verb in the imperative, "-alım", "-sana", "-ır mısın",
 //    "-mak lazım". It turns one lone subject word into a clear match. "ekle"
 //    and "yap" also feed the general feature profile, so that profile yields to
 //    any subject ("menü ekle" is interface work) and wins only without one.
 const REQUEST = whole(`(?:y?${I}n(?:${I}z)?|s${V}n${V}|y?${V}l${I}m|y?${I}ver(?:s${V}n${V})?|(?:${I}l|n)?s${I}n)?`);
 const ASKED = whole(`(?:[aeiu]?r|y?${V}b${I}l${I}r|m${V}[km]|m${V}m${I}z|m${V}n)`);
-const ASKING = /^(?:m[iu](?:s[iu]n(?:[iu]z)?|y[iu]z)?|lazim|gerek|gerekiyor|istiyorum|isterim|istiyoruz)$/;
+const ASKING = /^(?:m[iu](?:s[iu]n(?:[iu]z)?|y[iu]z)|lazim|gerek|gerekiyor|istiyorum|isterim|istiyoruz)$/;
+// Verbs that ask for something but name no routed work of their own.
+const ASKING_VERBS = new Set((
+  "acikla anlat artir ayarla ayir azalt bagla baslat bitir buyut daralt degerlendir dondur donustur durdur dusur engelle filtrele genislet gizle "
+  + "goster grupla guclendir hallet hesapla hizala indir kapat karart kaydet kaydir kilitle kisalt kopyala kucult listele onar ortala "
+  + "parlat paylas renklendir sadelestir sec sifirla sinirla sirala tamamla tasi uzat yapistir yavaslat yenile"
+).split(" "));
 const REQUEST_LEAD = 3;
 // One weak word (weight 5: "izin", "harita") next to a verb is not a subject.
 const REQUEST_MINIMUM = 6;
@@ -226,14 +314,37 @@ const GENERAL_PROFILE = "bounded-feature";
 const APPROVAL = new Set("evet tamam tamamdir olur ok okay aynen onay onayliyorum yes yep".split(" "));
 // Everyday words that only look like a verb plus an imperative ending.
 const LOOKALIKES = new Set("kesin sorun yazin gelin kurun".split(" "));
-// 3. Finished work told as news ("dün bitirdik, güzel oldu") asks for nothing.
+// "at" is also an English preposition: "look at the page".
+const ENGLISH_AFTER_AT = /^(?:the|an?|this|that|my|our|least|all|first|once)$/;
+// 3. A sentence that asks for nothing: finished work told as news ("dün
+//    bitirdik, güzel oldu"), a refusal ("push etme"), a report ("deploy ettik"),
+//    a definition ("deploy nedir") or praise ("godot güzel motor ya").
 const DONE = /^(?:bitir|hallet|tamamla|yap)[dt][iu][mk]$/;
 const PRAISE = /^(?:guzel|iyi|harika|super|efsane|mukemmel|sahane)$/;
 
-function isRequest(words) {
+// "geç", "yaz", "kur" and "at" are also "late", "summer", "rate" and "horse":
+// the bare stem asks for something only at either end of its clause.
+const HOMOGRAPHS = new Set("at gec kur yaz".split(" "));
+const DEGREE = /^(?:cok|daha|en|biraz|bu)$/;
+function isBareNoun(task, position) {
+  const word = task.words[position];
+  if (!HOMOGRAPHS.has(word)) return false;
+  const previous = task.before(position);
+  if (previous !== undefined && DEGREE.test(previous)) return true;
+  return previous !== undefined && !closes(task.after(position)) && task.after(position) !== "ve";
+}
+
+// "bak, dün deploy ettik": an opening "look" only calls for attention. With an
+// object before it ("loglara bak") it is the work.
+const isOpener = (task, position) => task.words[position] === "bak" && task.before(position) === undefined;
+
+function isRequest(task) {
+  const { words } = task;
   return words.some((word, position) => {
-    if (LOOKALIKES.has(word)) return false;
-    for (const verbs of [SHORT_VERBS, LONG_VERBS]) {
+    if (isNotNeeded(words, position)) return false;
+    if (isBareNoun(task, position) || isOpener(task, position)) return false;
+    if (LOOKALIKES.has(word) || (word === "at" && ENGLISH_AFTER_AT.test(words[position + 1] ?? ""))) return false;
+    for (const verbs of [SHORT_VERBS, LONG_VERBS, ASKING_VERBS]) {
       for (const stem of verbs) {
         if (!word.startsWith(stem)) continue;
         const ending = word.slice(stem.length);
@@ -244,17 +355,74 @@ function isRequest(words) {
   });
 }
 
-const isFault = (words) => words.some((word) => FAULT.test(word) && !SPEAKER.test(word));
+// "hata vermiyor" is good news. Nearly every other "-mıyor" in a coding session
+// reports a fault ("eşyalar satılmıyo"), so only verbs of living things and of the
+// mind ("kedim yemek yemiyor"), and opinions ("bence olmuyor"), stay out.
+const TROUBLE = /^(?:hata|sorun|uyari|problem|bug|error)(?:si|i|lar|ler|lari)?$/;
+// People also "do not use" a feature and "do not come" to a meeting.
+const NOT_SOFTWARE = /^(?:(?:ye|sus|kullan)m[iu]yo|yapam|karar)/;
+const ATTENDED = /^(?:toplanti|is|okul|ev|ders|ofis|yan[iu]m|randevu)(?:y?[ae]|[ae])$/;
+const isFault = (task) => task.hasTrace || task.words.some((word, position) => {
+  const { words } = task;
+  if (PAST_FAULT.test(word)) return !/^m[iu]$/.test(words[position + 1] ?? "");
+  if (!FAULT.test(word) || SPEAKER.test(word) || PERSONAL.test(words[position - 1] ?? "") || ATTENDED.test(words[position - 1] ?? "") || words[position - 1] === "karar" || TROUBLE.test(words[position - 1] ?? "")) return false;
+  return !NOT_SOFTWARE.test(word) && !words.includes("bence");
+});
 const isNews = (words) => words.some((word, position) => words[position + 1]?.match(/^m[iu]$/) ? false : DONE.test(word) || (PRAISE.test(word) && /^(?:ol(?:du|mus|mustu)|git(?:ti|mis|misti)|gec(?:ti|mis|misti))$/.test(words[position + 1] ?? "")));
+
+const REPORT = whole(`[dt]${I}[mk]`);
+// "gördüm", "buldum", "aldım" usually open a story that still wants an answer.
+const STORY_VERBS = new Set(["al", "gor", "bul"]);
+// Finished work without a speaker: "deploy edildi", "pr birleştirildi", "hepsi
+// bitti". "silindi" may be the trouble itself and stays out.
+const PASSIVE_REPORT = whole(`${I}?[ln](?:[dt]${I}|m${I}s)`);
+const FINISHED = /^(?:bitti|bitmis|tamamlandi|tamamlanmis|halloldu|gecti)$/;
+function isReportWord(word) {
+  if (DONE.test(word) || FINISHED.test(word)) return true;
+  return [...SHORT_VERBS, ...LONG_VERBS].some((stem) => {
+    if (STORY_VERBS.has(stem) || stem === "sil") return false;
+    const root = stem === "et" && word.startsWith("ed") ? "ed" : stem;
+    if (!word.startsWith(root)) return false;
+    const ending = word.slice(root.length);
+    return REPORT.test(ending) || PASSIVE_REPORT.test(ending);
+  });
+}
+// Any clause may carry the report: "dün deploy ettik, her şey yolunda".
+function endsWithReport(task) {
+  return [...task.ends].some((end) => {
+    let last = end;
+    while (last > 0 && !task.ends.has(last - 1) && CLOSERS.has(task.words[last])) last -= 1;
+    return isReportWord(task.words[last]);
+  });
+}
+// "hata vermiyor", "sorun yok": all is well, unless a "but" follows.
+const isFine = (words) => !words.some((word) => /^(?:ama|fakat|ancak|but)$/.test(word)) && words.some((word, position) => TROUBLE.test(word) && /^(?:yok|kalmadi|(?:ver|cik|al)mi?yor(?:um|uz)?)$/.test(words[position + 1] ?? ""));
+
+const PRAISE_WORDS = 5;
+const DEFINITION_WORDS = 3;
+function isPraise(words) {
+  if (words.length > PRAISE_WORDS || words.some((word) => ASKING.test(word) || /^(?:olsun|m[iu])$/.test(word))) return false;
+  return words.some((word, position) => PRAISE.test(word) && !/^bir?$/.test(words[position + 1] ?? ""));
+}
+const isDefinition = (words) => words.some((word, position) => word === "ne" && words[position + 1] === "demek") || (/^(?:nedir|ne)$/.test(words.at(-1)) && /^fark[il]?/.test(words.at(-2) ?? "")) || (words.length <= DEFINITION_WORDS && words.at(-1) === "nedir");
+
+function asksNothing(task, topId) {
+  const { words } = task;
+  if (isNews(words) || isPraise(words) || isFine(words) || words.some((_, position) => isNotNeeded(words, position))) return true;
+  if (words.some((word, position) => isRefusal(word, task.after(position), task.before(position)))) return true;
+  // "sorun nedir" and "hatayı düzelttim" still talk about a fault.
+  return topId !== FAULT_PROFILE && (endsWithReport(task) || isDefinition(words));
+}
 
 const byRank = (left, right) => right.score - left.score || right.priority - left.priority || left.catalogIndex - right.catalogIndex;
 const withConfidence = (entry, position, all) => ({ ...entry, confidence: confidenceFor(entry.score, all[position + 1]?.score) });
 
-function applySentenceSignals(ranked, scored, words) {
-  const request = isRequest(words);
-  const fault = isFault(words);
-  if (!request && !fault && isNews(words)) {
-    return ranked.map((entry) => (entry.confidence === "high" ? { ...entry, confidence: "medium" } : entry));
+function applySentenceSignals(ranked, scored, task) {
+  const { words } = task;
+  const request = isRequest(task);
+  const fault = isFault(task);
+  if (!request && !fault && asksNothing(task, ranked[0]?.profile.id)) {
+    return ranked.map((entry) => ({ ...entry, quiet: true, confidence: entry.confidence === "high" ? "medium" : entry.confidence }));
   }
   const faultFirst = fault && ranked[0]?.profile.id === FAULT_PROFILE;
   if (ranked[0]?.confidence === "high" && !faultFirst) return ranked;
@@ -283,8 +451,15 @@ function applySentenceSignals(ranked, scored, words) {
   return [{ ...chosen, confidence: "high" }, ...ranked.filter((entry) => entry !== chosen)];
 }
 
+// True when the text wants something done or reports a fault, whatever it is
+// about. The hint asks this when only the project folder names the subject.
+export function asksForWork(text) {
+  const task = taskIndex(text);
+  return isRequest(task) || (isFault(task) && !asksNothing(task));
+}
+
 export function recommendProfiles(profiles, task, limit = 3) {
-  const index = taskIndex(normalize(task));
+  const index = taskIndex(task);
   // Confidence is judged against the whole ranking, not only the entries that
   // survive the limit, so the last shown entry is not "high" by default.
   const scored = profiles.map((profile, catalogIndex) => scoreProfile(profile, index, catalogIndex));
@@ -292,7 +467,7 @@ export function recommendProfiles(profiles, task, limit = 3) {
     .filter((entry) => entry.score > 0)
     .sort(byRank)
     .map(withConfidence);
-  return applySentenceSignals(ranked, scored, index.words).slice(0, limit);
+  return applySentenceSignals(ranked, scored, index).slice(0, limit);
 }
 
 function identifier(value, label) {

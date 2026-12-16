@@ -15,12 +15,12 @@ import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { formatRoutingHint, isCompanionIdentifier, recommendProfiles, tokens } from "./routing-recommendation.mjs";
+import { asksForWork, formatRoutingHint, isCompanionIdentifier, recommendProfiles, tokens } from "./routing-recommendation.mjs";
 import { hookEnabled } from "./hook-flags.mjs";
 
 const IDENTIFIER = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
 const SESSION_HASH = /^[0-9a-f]{64}$/;
-const STATE_FILE = /^[0-9a-f]{64}\.json$/;
+const STATE_FILE = /^[0-9a-f]{64}\.(?:json|[0-9a-f-]{36}\.tmp)$/;
 const STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const STATE_GC_THRESHOLD = 200;
 const STDIN_LIMIT = 1_000_000;
@@ -32,8 +32,10 @@ const MIN_PROMPT_TOKENS = 2;
 const REHINT_AFTER_PROMPTS = 12;
 // Two profiles that both reach this score are named together instead of neither.
 const STRONG_SCORE = 11;
-// A pasted hook error names guards, agents, and tools; it is not the task.
-const HOOK_ERROR_LINE = /\bhook (?:blocking )?error\b|\bhook \[[^\]]*\]?/i;
+// A pasted hook error names guards, agents, and tools; it is not the task. The
+// pasted line has a colon, a command, or the event name; a request that only
+// mentions one ("routing hook error mesajını düzelt") has none of them.
+const HOOK_ERROR_LINE = /\bhook (?:blocking )?error(?: from command)?\s*[:[]|\b(?:(?:Pre|Post)ToolUse|UserPromptSubmit|Session(?:Start|End)|(?:Subagent)?Stop)\S{0,80} hook (?:blocking )?error\s*$|\bhook \[/i;
 // A prompt that starts like one of these is a synthetic turn (a tool result,
 // an agent report, a system notice, a message from another session), not
 // something the user typed. Claude Code wraps a peer session's message in a
@@ -48,9 +50,17 @@ const SYNTHETIC_PREFIXES = [
 const GODOT_PROFILE = "game-dev-godot";
 const GENERAL_PROFILE = "bounded-feature";
 const NATIVE_GAME_PROFILE = "native-game-client";
+const GAME_PROFILES = { godot: GODOT_PROFILE, "native-game": NATIVE_GAME_PROFILE };
 const GODOT_WORDS = /\bgodot|\bgdscript|\.(?:tscn|tres|gd)\b/i;
 const NATIVE_PROJECT_FILE = /^cmakelists\.txt$|\.(?:sln|vcxproj)$/i;
+// Another kind of project: what stands here says nothing about a game.
+const OTHER_PROJECT_FILE = /^(?:package\.json|pyproject\.toml|go\.mod|cargo\.toml)$|\.csproj$/i;
+const PROJECT_ROOT_ENTRY = /^(?:\.git|\.claude|claude\.md|agents\.md|readme(?:\.\w+)?)$/i;
+// A C++ project is only a game when its folders say so.
+const GAME_FOLDER = /^(?:game|gamelib|oyun|terrain|shaders?|textures?|sprites?)$|client-src$|webclient$/i;
 const PROJECT_FOLDER_LIMIT = 40;
+// Folders that hold unrelated projects. With a .git of their own they are one project.
+const CONTAINER_FOLDER = /^(?:desktop|masaüstü|documents|belgeler|downloads|indirilenler|projects|projeler|repos)$/iu;
 const COMMAND_PREFIXES = ["/", "$", "!"];
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -67,6 +77,8 @@ function readStdin() {
     const finish = (value) => {
       if (settled) return;
       settled = true;
+      // An open pipe keeps the process alive, so stop reading as well.
+      process.stdin.destroy();
       resolve(value);
     };
     const timer = setTimeout(() => finish(null), STDIN_DEADLINE_MS);
@@ -230,42 +242,86 @@ export function resolveTarget(argv = process.argv.slice(2), env = process.env) {
   return "claude";
 }
 
-// "godot", "native", or null when the folder does not tell. Looks at file names
-// only: the folder, its parents up to the home folder, and two levels below.
-// A drive root, the home folder, and network paths are never searched, because
-// they hold many projects or answer slowly.
+// "godot", "native-game", "native" (C++ or a solution file without a sign of a
+// game), or null when the folder does not tell. Looks at names only: the folder,
+// its parents up to the repository root, and two levels below that root. A drive
+// root, the home folder, and network paths are never searched, and neither is a
+// folder that only holds projects (the desktop, even with a README on it): they
+// answer slowly or for the wrong project.
 export function gameProjectKind(cwd, home = os.homedir()) {
   if (typeof cwd !== "string" || !path.isAbsolute(cwd) || /^[\\/]{2}/.test(cwd)) return null;
   const start = path.resolve(cwd);
   const isShared = (folder) => folder === path.dirname(folder) || path.relative(path.resolve(home), folder) === "";
   if (isShared(start)) return null;
+  // A mapped network drive looks local ("Z:\game") until it is resolved.
+  try { if (/^[\\/]{2}(?![?.])/.test(fs.realpathSync.native(start))) return null; } catch { return null; }
+  let sawGameFolder = false;
   const inspect = (folder) => {
     let entries;
-    try { entries = fs.readdirSync(folder, { withFileTypes: true }); } catch { return { kind: null, folders: [] }; }
+    try { entries = fs.readdirSync(folder, { withFileTypes: true }); } catch { entries = []; }
     const files = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
-    const kind = files.includes("project.godot") ? "godot" : files.some((name) => NATIVE_PROJECT_FILE.test(name)) ? "native" : null;
-    const folders = entries.filter((entry) => entry.isDirectory() && !/^\.|^node_modules$/.test(entry.name)).map((entry) => path.join(folder, entry.name));
-    return { kind, folders };
+    const folders = entries.filter((entry) => entry.isDirectory() && !/^\.|^node_modules$/.test(entry.name)).map((entry) => entry.name);
+    return {
+      hasGameFolder: folders.some((name) => GAME_FOLDER.test(name)),
+      kind: files.includes("project.godot") ? "godot" : files.some((name) => NATIVE_PROJECT_FILE.test(name)) ? "native" : null,
+      isOther: files.some((name) => OTHER_PROJECT_FILE.test(name)),
+      isRepository: entries.some((entry) => entry.name === ".git"),
+      isProject: entries.some((entry) => PROJECT_ROOT_ENTRY.test(entry.name)),
+      folders: folders.map((name) => path.join(folder, name))
+    };
   };
-  let level = [];
+  let kind = null;
+  let root = null;
   for (let folder = start, depth = 0; depth < 6 && !isShared(folder); folder = path.dirname(folder), depth += 1) {
     const found = inspect(folder);
-    if (found.kind) return found.kind;
-    if (depth === 0) level = found.folders;
+    const isContainer = !found.isRepository && CONTAINER_FOLDER.test(path.basename(folder));
+    if (isContainer && depth === 0) return null;
+    if (isContainer) break;
+    // A parent that is neither a repository nor a native project says nothing
+    // about this folder: its "textures" may belong to a neighbour.
+    if (depth === 0 || found.isRepository || found.kind === "native") sawGameFolder ||= found.hasGameFolder;
+    if (found.kind === "godot" && kind === null) return "godot";
+    kind ??= found.kind;
+    if (depth === 0 && kind === null && found.isOther) return null;
+    if (found.isRepository || (depth === 0 && found.isProject)) root = found;
+    if (found.isRepository) break;
   }
-  for (let depth = 0; depth < 2; depth += 1) {
+  let level = root && root.folders.length <= PROJECT_FOLDER_LIMIT ? root.folders : [];
+  for (let depth = 0; depth < 2 && !(kind && sawGameFolder); depth += 1) {
     const inspected = level.slice(0, PROJECT_FOLDER_LIMIT).map(inspect);
+    // A README or .claude next to separate repositories does not make them one project.
+    if (depth === 0 && !root?.isRepository && inspected.some((entry) => entry.isRepository)) break;
+    sawGameFolder ||= inspected.some((entry) => entry.hasGameFolder);
     const kinds = new Set(inspected.map((entry) => entry.kind).filter(Boolean));
-    if (kinds.size) return kinds.size === 1 ? [...kinds][0] : null;
+    if (kind === null && kinds.size > 1) return null;
+    kind ??= [...kinds][0] ?? null;
+    if (kind === "godot") return kind;
     level = inspected.flatMap((entry) => entry.folders);
   }
-  return null;
+  return kind === "native" && sawGameFolder ? "native-game" : kind;
 }
 
 // Pure decision: the line to print, or null, plus the counter to bump. The
 // caller passes `projectKind`, which is asked only for game talk that names no
 // engine and for a general feature request ("ejderha markası ekle"), where the
 // folder says whether the feature belongs to a game.
+// "bineklerin hızını ayarla" names no known subject: inside a game folder the
+// folder does. Messages that only say "go on, finish everything" stay silent.
+const GO_ON = /^(?:(?:devam|hepsi|hersey|bit|tamam|yap|hallet|eksik|kalan|yayin|guncelle|topar)[a-z]*|(?:isler|bun|oturum)[a-z]*|her|sey|tum|butun|is|isi|bana|sen|ben|biz|ve|de|da|bi|bir|o|bu|su|simdi|sonra|artik|falan|ver|et|ol|olsun|kanka|lutfen|evet)$/;
+const FOLDER_WORDS = 3;
+// A menu or panel inside a game project is the game's own interface, unless the
+// message speaks of the web.
+const INTERFACE_PROFILE = "frontend-ui";
+const WEB_WORDS = /(?<![a-z])(?:web|html|css|react|next\.?js|tailwind|site|landing|browser|tarayıcı|tarayici|component|frontend|dom)(?![a-z])|(?<![a-z])(?:site|web)(?:si|sin|ye|de|nin|yi)/i;
+const FOLDER_RIVAL = 6;
+function gameFromFolder(text, top, index, projectKind) {
+  if (isShort(text) || top?.quiet || (top && (top.confidence === "high" || top.score >= FOLDER_RIVAL))) return null;
+  if (tokens(text).filter((word) => !GO_ON.test(word)).length < FOLDER_WORDS || !asksForWork(text)) return null;
+  const wanted = GAME_PROFILES[projectKind()];
+  const profile = wanted && index.profiles.find((entry) => entry.id === wanted);
+  return profile ? { profile, confidence: "high", score: 0 } : null;
+}
+
 export function decide(input, index, state, { target = "claude", projectKind = () => null } = {}) {
   if (!input || typeof input !== "object") return { line: null, skipped: null };
   if (input.hook_event_name !== "UserPromptSubmit" || typeof input.prompt !== "string") return { line: null, skipped: null };
@@ -273,19 +329,21 @@ export function decide(input, index, state, { target = "claude", projectKind = (
   if (reason) return { line: null, skipped: reason };
   const text = input.prompt.split(/\r?\n/).filter((line) => !HOOK_ERROR_LINE.test(line)).join("\n");
   let [top, second] = recommendProfiles(index.profiles, text, 2);
-  const tied = Boolean(top && second) && top.confidence !== "high" && top.score >= STRONG_SCORE && second.score >= STRONG_SCORE;
+  const folderGame = gameFromFolder(text, top, index, projectKind);
+  if (folderGame) [top, second] = [folderGame, undefined];
+  const tied = Boolean(top && second) && !top.quiet && top.confidence !== "high" && top.score >= STRONG_SCORE && second.score >= STRONG_SCORE;
   // A short prompt still counts when it names the work ("PR aç"); "devam" does not.
   if (!top || (top.confidence !== "high" && !tied)) return { line: null, skipped: isShort(text) ? "short" : "low" };
   let alternative = tied ? second.profile.id : null;
   if (top.profile.id === GODOT_PROFILE && !GODOT_WORDS.test(text)) {
     const native = index.profiles.find((entry) => entry.id === NATIVE_GAME_PROFILE);
     const kind = projectKind();
-    if (native && kind === "native") {
+    if (native && (kind === "native" || kind === "native-game")) {
       top = { ...top, profile: native };
       if (alternative === NATIVE_GAME_PROFILE) alternative = null;
     } else if (native && kind !== "godot") alternative ??= NATIVE_GAME_PROFILE;
-  } else if (top.profile.id === GENERAL_PROFILE) {
-    const wanted = { godot: GODOT_PROFILE, native: NATIVE_GAME_PROFILE }[projectKind()];
+  } else if (top.profile.id === GENERAL_PROFILE || (top.profile.id === INTERFACE_PROFILE && !WEB_WORDS.test(text))) {
+    const wanted = GAME_PROFILES[projectKind()];
     const game = wanted && index.profiles.find((entry) => entry.id === wanted);
     if (game) {
       top = { ...top, profile: game };

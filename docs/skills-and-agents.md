@@ -309,7 +309,8 @@ and safety boundaries. They help Codex choose a sensible route; they do not
 silently run every matching surface.
 
 From 1.3.4, `catalog/routing-profiles.json` (version 0.4.0)
-has 19 profiles, including the new `code-review` profile. Each profile names a
+had 19 profiles, including the then-new `code-review` profile. Later releases
+add more; the catalog file is the current list. Each profile names a
 verifier and an auto-skill. The verifier is required for the five `autoVerify`
 profiles (`security-sensitive`, `release-or-publish`, `mcp-connector-change`,
 `frontend-ui`, `data-systems`) once files changed, and only suggested for the

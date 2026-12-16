@@ -157,7 +157,8 @@ advisory'dir. Bu rotalar veritabanı, customer-account veya production erişimi 
 ### Routing profilleri ve otomatik kullanım
 
 1.3.4 ile `catalog/routing-profiles.json` (sürüm 0.4.0)
-yeni `code-review` profili dahil 19 routing profili içerir. Her profil şunları
+o sürümde yeni olan `code-review` dahil 19 routing profili içeriyordu. Sonraki
+sürümler yenilerini ekledi; güncel liste katalog dosyasıdır. Her profil şunları
 belirtir:
 
 - bir **verifier**: işi bağımsız denetleyen rol. Beş `autoVerify` profilinde

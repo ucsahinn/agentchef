@@ -6,6 +6,14 @@
   `commit-and-push`. It suggests a check instead of requiring the release
   verifier; tag, release, publish and deploy requests still take the release
   route. Plain competitor questions ("rakiplerimiz ne yapıyor") get a hint.
+- Routing: the hint process now exits when the host leaves stdin open, a long
+  run of punctuation no longer stalls the matcher, and plain work typed inside
+  a game project folder takes that engine's route. Noun uses ("release date",
+  "tag filter") and a "later version" remark no longer look like a release.
+- Routing: some forty more everyday Turkish imperatives ("küçült", "gizle",
+  "sırala", "onar") count as a request for work, "güvenlik açısından" and
+  "performans açısından" decide the route of a review, and menu or button work
+  inside a game folder takes the game route unless the message names the web.
 - Routing: new profiles `dependency-upgrade`, `code-cleanup`,
   `skill-agent-authoring` and `visual-asset-design`, and many everyday Turkish
   and English ways of asking for work the catalog already covered.
@@ -14,6 +22,15 @@
   report of finished work ("deploy iyi gitmişti"), a refusal ("testleri
   çalıştırma şimdi") or an approval ("evet ekle") no longer gets a confident
   hint.
+- Routing: a refusal is read per clause, so "push etme önce testleri çalıştır"
+  still gets the test route while "testleri çalıştırma ben bakarım" stays
+  silent. Questions about a word, praise and small talk stay silent too.
+- Routing: work that is not needed ("deploy etmeye gerek yok testleri
+  çalıştır") leaves the route to the work that is, and a trouble of the speaker
+  ("karar veremiyorum") is no software fault. The routing corpus grows to 430
+  requests and 158 sentences that must stay silent, now also checked at the hook.
+- Routing hint: a C++ or CMake project counts as a game only with a game folder
+  in it, and a folder that merely holds several projects is never searched.
 - Routing hint: for a game or a general feature request the hook looks at file
   names in the working folder, so "ejderha markası ekle" takes the game route
   inside a Godot or native game project.

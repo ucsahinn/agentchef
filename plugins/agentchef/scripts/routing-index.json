@@ -99,6 +99,14 @@
           [
             "projenin yapisini",
             12
+          ],
+          [
+            "projeyi devraldim",
+            14
+          ],
+          [
+            "klasor yapisi ve",
+            10
           ]
         ],
         "terms": [
@@ -141,14 +149,6 @@
           [
             "sahiplik",
             4
-          ],
-          [
-            "haritasini",
-            5
-          ],
-          [
-            "haritasi",
-            5
           ],
           [
             "kod tabani",
@@ -243,6 +243,14 @@
           [
             "dokumantasyonunda nasil",
             14
+          ],
+          [
+            "dokumana gore",
+            12
+          ],
+          [
+            "dokumanina gore",
+            12
           ]
         ],
         "terms": [
@@ -548,6 +556,46 @@
           [
             "nereye yazilmali",
             10
+          ],
+          [
+            "nereye koymak",
+            12
+          ],
+          [
+            "nereye koyayim",
+            12
+          ],
+          [
+            "nereye koysam",
+            12
+          ],
+          [
+            "nereye yazayim",
+            12
+          ],
+          [
+            "acik mi tutayim",
+            12
+          ],
+          [
+            "where do i put",
+            10
+          ],
+          [
+            "kurala mi",
+            15
+          ],
+          [
+            "kural mi",
+            11
+          ],
+          [
+            "skill mi",
+            13
+          ],
+          [
+            "hook mu",
+            11
           ]
         ],
         "terms": [
@@ -610,6 +658,10 @@
           [
             "hafiza",
             4
+          ],
+          [
+            "ayarla",
+            1
           ]
         ],
         "excludeTerms": []
@@ -732,6 +784,14 @@
           [
             "skill aciklamasini",
             13
+          ],
+          [
+            "ajan tanimi",
+            16
+          ],
+          [
+            "skill tanimi",
+            15
           ]
         ],
         "terms": [
@@ -1052,6 +1112,30 @@
           [
             "konsolda kirmizi",
             12
+          ],
+          [
+            "sonsuz donguye",
+            14
+          ],
+          [
+            "donguye girdi",
+            12
+          ],
+          [
+            "donguye giriyor",
+            12
+          ],
+          [
+            "neden oluyor anlamadim",
+            13
+          ],
+          [
+            "iki kere para",
+            13
+          ],
+          [
+            "iki kere cekiyor",
+            13
           ]
         ],
         "terms": [
@@ -1176,7 +1260,9 @@
             7
           ]
         ],
-        "excludeTerms": []
+        "excludeTerms": [
+          "sendromu"
+        ]
       },
       "autoSkill": "systematic-debugging",
       "autoSkillMode": "load",
@@ -1248,6 +1334,26 @@
           ],
           [
             "unit test",
+            11
+          ],
+          [
+            "yukleme ekle",
+            13
+          ],
+          [
+            "yukleme ozelligi",
+            13
+          ],
+          [
+            "alani ekle",
+            9
+          ],
+          [
+            "alani eklesek",
+            12
+          ],
+          [
+            "grafigi ekle",
             11
           ]
         ],
@@ -1447,6 +1553,18 @@
           [
             "paketleri yenile",
             13
+          ],
+          [
+            "eski paketler",
+            13
+          ],
+          [
+            "paketler geride",
+            13
+          ],
+          [
+            "major surumunu",
+            14
           ]
         ],
         "terms": [
@@ -1522,7 +1640,7 @@
           ],
           [
             "geri getir",
-            12
+            5
           ],
           [
             "yedekten don",
@@ -1539,6 +1657,18 @@
           [
             "veri kalitesi",
             15
+          ],
+          [
+            "verileri geri getir",
+            13
+          ],
+          [
+            "kayitlari geri getir",
+            12
+          ],
+          [
+            "tabloyu geri getir",
+            13
           ]
         ],
         "terms": [
@@ -1859,6 +1989,30 @@
           [
             "butonu koy",
             10
+          ],
+          [
+            "looks off",
+            12
+          ],
+          [
+            "on tablets",
+            8
+          ],
+          [
+            "wrap weirdly",
+            12
+          ],
+          [
+            "yazilari ortala",
+            12
+          ],
+          [
+            "yaziyi ortala",
+            12
+          ],
+          [
+            "metni ortala",
+            12
           ]
         ],
         "terms": [
@@ -1956,11 +2110,11 @@
           ],
           [
             "menu",
-            5
+            6
           ],
           [
             "menuyu",
-            5
+            6
           ],
           [
             "hizasiz",
@@ -2110,7 +2264,10 @@
         "excludeTerms": [
           "oyuna",
           "oyunda",
-          "oyunun"
+          "oyunun",
+          "guvenlik acisindan",
+          "performans acisindan",
+          "seo acisindan"
         ]
       },
       "autoSkill": "frontend-design",
@@ -2218,6 +2375,22 @@
           [
             "sir sizdi",
             13
+          ],
+          [
+            "anahtari yanlislikla",
+            14
+          ],
+          [
+            "repoya girmis",
+            12
+          ],
+          [
+            "anahtari repoya",
+            14
+          ],
+          [
+            "guvenlik acisindan",
+            16
           ]
         ],
         "terms": [
@@ -2450,7 +2623,12 @@
             4
           ]
         ],
-        "excludeTerms": []
+        "excludeTerms": [
+          "connector line",
+          "sunucu baglantisi",
+          "internet baglantisi",
+          "veritabani baglantisi"
+        ]
       },
       "autoSkill": "mcp-builder",
       "autoSkillMode": "load",
@@ -2550,6 +2728,22 @@
           [
             "yazdiklarimi incele",
             11
+          ],
+          [
+            "pr a bi goz",
+            14
+          ],
+          [
+            "pr a goz at",
+            14
+          ],
+          [
+            "pr ye goz at",
+            14
+          ],
+          [
+            "pr a bak",
+            13
           ]
         ],
         "terms": [
@@ -2741,6 +2935,50 @@
           [
             "split this file",
             12
+          ],
+          [
+            "tekrar eden yerleri",
+            13
+          ],
+          [
+            "tekrar eden kisimlari",
+            13
+          ],
+          [
+            "satirlik component",
+            12
+          ],
+          [
+            "satirlik dosya",
+            12
+          ],
+          [
+            "satirlik fonksiyon",
+            12
+          ],
+          [
+            "componenti parcala",
+            13
+          ],
+          [
+            "componenti bol",
+            13
+          ],
+          [
+            "parcalara ayir",
+            13
+          ],
+          [
+            "davranisi bozmadan",
+            13
+          ],
+          [
+            "tek yere topla",
+            13
+          ],
+          [
+            "kopya fonksiyon",
+            13
           ]
         ],
         "terms": [
@@ -3070,6 +3308,30 @@
           [
             "versiyon cikar",
             12
+          ],
+          [
+            "etiketi at",
+            13
+          ],
+          [
+            "etiket at",
+            13
+          ],
+          [
+            "surumu etiketle",
+            14
+          ],
+          [
+            "canliya dagit",
+            14
+          ],
+          [
+            "production a dagit",
+            14
+          ],
+          [
+            "musterilere dagit",
+            12
           ]
         ],
         "terms": [
@@ -3115,7 +3377,7 @@
           ],
           [
             "etiket",
-            10
+            4
           ],
           [
             "gonder",
@@ -3127,11 +3389,19 @@
           ],
           [
             "dagit",
-            8
+            4
           ],
           [
             "birlestir",
             3
+          ],
+          [
+            "surumde",
+            1
+          ],
+          [
+            "surume",
+            1
           ]
         ],
         "excludeTerms": [
@@ -3140,7 +3410,19 @@
           "paketleri",
           "bagimliliklari",
           "surumune",
-          "surumunu yukselt"
+          "surumunu yukselt",
+          "release date",
+          "release year",
+          "publish date",
+          "published date",
+          "tag filter",
+          "tag list",
+          "tag input",
+          "tag cloud",
+          "tag component",
+          "html tag",
+          "meta tag",
+          "script tag"
         ]
       },
       "autoSkill": "shipping-and-launch",
@@ -3257,6 +3539,22 @@
           [
             "google da gorunmuyor",
             14
+          ],
+          [
+            "google da cikmiyo",
+            13
+          ],
+          [
+            "googleda cikmiyo",
+            13
+          ],
+          [
+            "meta etiket",
+            13
+          ],
+          [
+            "meta tag",
+            12
           ]
         ],
         "terms": [
@@ -3743,7 +4041,7 @@
           ],
           [
             "paketi",
-            6
+            3
           ],
           [
             "subsystem",
@@ -4710,6 +5008,26 @@
           [
             "ikon seti",
             13
+          ],
+          [
+            "oyun ikonu",
+            14
+          ],
+          [
+            "uygulama ikonu",
+            14
+          ],
+          [
+            "gorsel yap",
+            13
+          ],
+          [
+            "gorsel lazim",
+            13
+          ],
+          [
+            "gorsel uret",
+            13
           ]
         ],
         "terms": [
@@ -4724,6 +5042,14 @@
           [
             "banner",
             5
+          ],
+          [
+            "amblem",
+            12
+          ],
+          [
+            "amblemi",
+            12
           ]
         ],
         "excludeTerms": [
@@ -4943,6 +5269,42 @@
           ],
           [
             "hafiza kontrol",
+            14
+          ],
+          [
+            "neleri hatirliyo",
+            13
+          ],
+          [
+            "ne hatirliyo",
+            13
+          ],
+          [
+            "beyin hatirla",
+            13
+          ],
+          [
+            "beyin hatirliyo",
+            13
+          ],
+          [
+            "beyin e kaydet",
+            16
+          ],
+          [
+            "beyne kaydet",
+            16
+          ],
+          [
+            "beyin kaydet",
+            15
+          ],
+          [
+            "karari kaydet",
+            12
+          ],
+          [
+            "hafizaya kaydet",
             14
           ]
         ],
@@ -5350,6 +5712,14 @@
           [
             "tablo ac",
             10
+          ],
+          [
+            "foreign key",
+            13
+          ],
+          [
+            "yabanci anahtar",
+            13
           ]
         ],
         "terms": [
@@ -5556,6 +5926,10 @@
           [
             "sunucuya tasi",
             10
+          ],
+          [
+            "sunucu baglantisi",
+            13
           ]
         ],
         "terms": [
@@ -5581,11 +5955,11 @@
           ],
           [
             "ubuntu",
-            7
+            5
           ],
           [
             "debian",
-            7
+            5
           ],
           [
             "ufw",
@@ -5994,6 +6368,22 @@
           [
             "yuklenmesi uzun",
             13
+          ],
+          [
+            "build suresi",
+            13
+          ],
+          [
+            "derleme suresi",
+            13
+          ],
+          [
+            "vakit gidiyor",
+            9
+          ],
+          [
+            "performans acisindan",
+            14
           ]
         ],
         "terms": [
@@ -6028,6 +6418,18 @@
           [
             "kasiyor",
             5
+          ],
+          [
+            "lcp",
+            12
+          ],
+          [
+            "ttfb",
+            12
+          ],
+          [
+            "inp",
+            9
           ]
         ],
         "excludeTerms": [
@@ -6112,6 +6514,26 @@
           [
             "yumusakca acilsin",
             13
+          ],
+          [
+            "yumusak kayarak",
+            13
+          ],
+          [
+            "kayarak gelsin",
+            13
+          ],
+          [
+            "sirayla belirsin",
+            14
+          ],
+          [
+            "yumusak acilsin",
+            13
+          ],
+          [
+            "sert aciliyor",
+            11
           ]
         ],
         "terms": [
@@ -6247,6 +6669,50 @@
           [
             "yeni proje baslat",
             13
+          ],
+          [
+            "milestone cikar",
+            15
+          ],
+          [
+            "milestone planla",
+            15
+          ],
+          [
+            "hangi sirayla",
+            7
+          ],
+          [
+            "ne sirayla",
+            12
+          ],
+          [
+            "is sirasi",
+            10
+          ],
+          [
+            "hangi sirayla yap",
+            13
+          ],
+          [
+            "hangi sirayla ilerle",
+            13
+          ],
+          [
+            "adim adim plan",
+            14
+          ],
+          [
+            "plana dok",
+            15
+          ],
+          [
+            "isleri sirala",
+            14
+          ],
+          [
+            "once neyi yap",
+            12
           ]
         ],
         "terms": [
@@ -6523,6 +6989,10 @@
           [
             "translate",
             7
+          ],
+          [
+            "yerellestir",
+            13
           ]
         ],
         "excludeTerms": [
@@ -6628,6 +7098,38 @@
           [
             "projeyi derle",
             12
+          ],
+          [
+            "her seyi calistir",
+            13
+          ],
+          [
+            "hepsini calistir",
+            11
+          ],
+          [
+            "pr atmadan once",
+            12
+          ],
+          [
+            "pr acmadan once",
+            7
+          ],
+          [
+            "pushlamadan once",
+            12
+          ],
+          [
+            "run the whole test",
+            16
+          ],
+          [
+            "run the test suite",
+            16
+          ],
+          [
+            "run all tests",
+            15
           ]
         ],
         "terms": [
@@ -6755,6 +7257,50 @@
           [
             "bir fikrim var",
             8
+          ],
+          [
+            "spec yaz",
+            14
+          ],
+          [
+            "spec cikar",
+            14
+          ],
+          [
+            "spec hazirla",
+            14
+          ],
+          [
+            "write a spec",
+            14
+          ],
+          [
+            "sartname yaz",
+            14
+          ],
+          [
+            "sartname hazirla",
+            14
+          ],
+          [
+            "neyin dahil olacagini",
+            14
+          ],
+          [
+            "neler dahil olacak",
+            12
+          ],
+          [
+            "mvp icin",
+            13
+          ],
+          [
+            "kullanici hikaye",
+            13
+          ],
+          [
+            "olmazsa olmaz",
+            9
           ]
         ],
         "terms": [
@@ -6994,6 +7540,30 @@
           [
             "rakip site",
             12
+          ],
+          [
+            "benzeri oyunlar",
+            13
+          ],
+          [
+            "benzeri uygulamalar",
+            13
+          ],
+          [
+            "benzeri siteler",
+            13
+          ],
+          [
+            "benzeri urunler",
+            13
+          ],
+          [
+            "fiyat ve ozellik",
+            12
+          ],
+          [
+            "fiyatlarini karsilastir",
+            13
           ]
         ],
         "terms": [
@@ -7103,6 +7673,14 @@
           ],
           [
             "architecture diagram",
+            14
+          ],
+          [
+            "kutular ve oklarla",
+            16
+          ],
+          [
+            "kutu ve ok",
             14
           ]
         ],
@@ -7226,11 +7804,7 @@
           ],
           [
             "sonsuz dongu",
-            13
-          ],
-          [
-            "donguye girdi",
-            12
+            6
           ],
           [
             "dongu kur",
@@ -7259,6 +7833,46 @@
           [
             "ralph loop",
             14
+          ],
+          [
+            "durma kosulu",
+            8
+          ],
+          [
+            "dongude calistir",
+            14
+          ],
+          [
+            "dongude calissin",
+            14
+          ],
+          [
+            "stop condition",
+            12
+          ],
+          [
+            "ajan sonsuz",
+            15
+          ],
+          [
+            "ajan donguye",
+            15
+          ],
+          [
+            "ajanin durma kosulu",
+            15
+          ],
+          [
+            "sonsuz dongude calis",
+            13
+          ],
+          [
+            "ajan sonsuz donguye",
+            24
+          ],
+          [
+            "ajan donguye girdi",
+            20
           ]
         ],
         "terms": [

@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { decide, gameProjectKind, resolveTarget } from "../../plugins/agentchef/scripts/routing-hint.mjs";
 import { ROUTING_HINT_MAX_LENGTH, formatRoutingHint } from "../../plugins/agentchef/scripts/routing-recommendation.mjs";
@@ -77,10 +78,24 @@ test("a feature request takes the game route only inside a game project", () => 
   const feature = "ejderha markası da ekle";
   assert.equal(route(feature, null), "bounded-feature");
   assert.equal(route(feature, "godot"), "game-dev-godot");
-  assert.equal(route(feature, "native"), "native-game-client");
+  assert.equal(route(feature, "native-game"), "native-game-client");
+  assert.equal(route(feature, "native"), "bounded-feature", "a C++ project is not a game by itself");
   // A named engine wins over the folder, and other work never asks for it.
   assert.equal(route("Godot sahnesine yeni düşman ekle", "native"), "game-dev-godot");
   decide(prompt("commit at"), index, null, { projectKind: () => assert.fail("folder was searched") });
+});
+
+test("in a game folder, plain work without a subject takes the game route", () => {
+  const route = (text, kind) => decide(prompt(text), index, null, { projectKind: () => kind }).profileId ?? null;
+  for (const text of ["düşmanların hızını yarıya düşür", "kapıyı büyüt ve yerini değiştir"]) {
+    assert.equal(route(text, "godot"), "game-dev-godot", text);
+    assert.equal(route(text, "native-game"), "native-game-client", text);
+    assert.equal(route(text, null), null, text);
+  }
+  assert.equal(route("menü ekranındaki butonları büyüt", "godot"), "game-dev-godot");
+  assert.equal(route("menü ekranındaki butonları büyüt", null), "frontend-ui");
+  assert.equal(route("web sitesinin menü ekranındaki butonları büyüt", "godot"), "frontend-ui");
+  for (const text of ["çok güzel olmuş eline sağlık", "commit at"]) assert.notEqual(route(text, "godot"), "game-dev-godot", text);
 });
 
 test("the project kind comes from file names near the folder, never from shared folders", () => {
@@ -89,11 +104,38 @@ test("the project kind comes from file names near the folder, never from shared 
   file("g", "project.godot"); file("g", "scenes", "main.tscn");
   file("n", "server", "CMakeLists.txt"); file("n", "web", "index.html");
   file("w", "package.json");
+  file("mmo", ".git", "HEAD"); file("mmo", "server-src", "CMakeLists.txt"); file("mmo", "upstream", "x-client-src", "main.cpp");
+  file("tool", ".git", "HEAD"); file("tool", "src", "Tool.sln");
+  file("mono", ".git", "HEAD"); file("mono", "package.json"); file("mono", "apps", "game", "project.godot");
+  file("godot-web", "package.json"); file("godot-web", "project.godot");
+  file("desk", "game", "project.godot"); file("desk", "notes", "a.txt");
+  file("shelf", "README.md"); file("shelf", "game", ".git", "HEAD"); file("shelf", "game", "project.godot"); file("shelf", "site", "index.html");
+  file("Desktop", "README.md"); file("Desktop", "game", "project.godot"); file("Desktop", "stray.sln"); file("Desktop", "notes", "a.txt");
+  file("repos", ".git", "HEAD"); file("repos", "game", "project.godot");
+  file("area", "textures", "a.txt"); file("area", "tool", "CMakeLists.txt");
+  file("engine", "engine.sln"); file("engine", "textures", "a.txt"); file("engine", "code", "CMakeLists.txt");
   const kind = (...parts) => gameProjectKind(path.join(base, ...parts), base);
   assert.equal(kind("g"), "godot");
   assert.equal(kind("g", "scenes"), "godot");
-  assert.equal(kind("n"), "native");
+  assert.equal(kind("n", "server"), "native");
+  assert.equal(kind("n"), null, "without a project marker nothing below is searched");
   assert.equal(kind("w"), null);
+  assert.equal(kind("mmo"), "native-game");
+  assert.equal(kind("mmo", "server-src"), "native-game");
+  assert.equal(kind("tool"), "native");
+  assert.equal(kind("mono"), null, "a web monorepo with one game in it");
+  assert.equal(kind("mono", "apps", "game"), "godot");
+  assert.equal(kind("godot-web"), "godot", "the folder's own engine file wins");
+  assert.equal(kind("desk"), null, "a folder that only holds projects");
+  assert.equal(kind("shelf"), null, "a README next to separate repositories");
+  assert.equal(kind("shelf", "site"), null);
+  assert.equal(kind("shelf", "game"), "godot");
+  assert.equal(kind("Desktop"), null, "a README on the desktop does not make it a project");
+  assert.equal(kind("Desktop", "notes"), null, "a stray file on the desktop says nothing about a folder on it");
+  assert.equal(kind("repos"), "godot", "with its own .git the name does not matter");
+  assert.equal(kind("area", "tool"), "native", "a neighbour's textures folder does not make a tool a game");
+  assert.equal(kind("engine", "code"), "native-game", "a native parent belongs to the same project");
+  assert.equal(kind("missing"), null);
   assert.equal(kind(), null, "the home folder is not searched");
   assert.equal(gameProjectKind(path.parse(base).root, base), null);
   for (const odd of [undefined, "", "relative", "//server/share", "\\\\server\\share"]) assert.equal(gameProjectKind(odd, base), null);
@@ -176,10 +218,50 @@ test("a missing or corrupt index, or a throwing decision, still ends with exit 0
   const bad = { ...index, profiles: index.profiles.map((profile) => ({ ...profile, agents: ["ok; rm -rf"] })) };
   fs.writeFileSync(path.join(copy, "routing-index.json"), JSON.stringify(bad));
   assert.deepEqual([runCopy().status, runCopy().stdout, runCopy().stderr], [0, "", ""], "index with an invalid identifier");
-  // A profile whose match block throws inside decide() is swallowed too.
-  const throwing = { ...index, profiles: index.profiles.map((profile) => ({ ...profile, match: { ...profile.match, phrases: [["x", 1]], terms: [[null, 1]] } })) };
-  fs.writeFileSync(path.join(copy, "routing-index.json"), JSON.stringify(throwing));
-  assert.deepEqual([runCopy().status, runCopy().stdout, runCopy().stderr], [0, "", ""], "throwing decision");
+  // An engine that throws inside decide() is swallowed too, and counted.
+  fs.writeFileSync(path.join(copy, "routing-index.json"), JSON.stringify(index));
+  assert.notEqual(runCopy().stdout, "", "the copy works with the real index");
+  const errors = () => fs.readdirSync(copy, { recursive: true }).map(String).filter((name) => name.endsWith(".json") && name !== "routing-index.json")
+    .reduce((sum, name) => sum + (JSON.parse(fs.readFileSync(path.join(copy, name), "utf8")).errors ?? 0), 0);
+  assert.equal(errors(), 0);
+  fs.writeFileSync(path.join(copy, "routing-recommendation.mjs"), [
+    'export const recommendProfiles = () => { throw new Error("boom"); };',
+    'export const formatRoutingHint = () => "";',
+    "export const asksForWork = () => false;",
+    "export const isCompanionIdentifier = () => true;",
+    "export const tokens = (text) => text.split(' ');"
+  ].join("\n"));
+  const thrown = runCopy();
+  assert.deepEqual([thrown.status, thrown.stdout, thrown.stderr], [0, "", ""], "throwing decision");
+  assert.equal(errors(), 1, "the error is counted in the state file");
+});
+
+test("a host that never closes stdin does not keep the hook alive", async () => {
+  const child = spawn(process.execPath, [script], { stdio: ["pipe", "ignore", "ignore"] });
+  const guard = setTimeout(() => child.kill(), 15_000);
+  child.stdin.write("{");
+  const [code, signal] = await once(child, "exit");
+  clearTimeout(guard);
+  assert.deepEqual([code, signal], [0, null]);
+});
+
+test("long pasted lines do not slow the hook down", () => {
+  const started = performance.now();
+  for (const line of ["Stop".repeat(50_000), "hook [".repeat(40_000), "PreToolUse:x".repeat(20_000), `Stop${"x".repeat(200_000)} hook error`]) decide(prompt(`login formundaki hatayı düzelt\n${line}`), index, null);
+  assert.ok(performance.now() - started < 5_000, "each line is read in linear time");
+});
+
+test("the corpus stays quiet and right at the hook itself, not only in the matcher", () => {
+  const corpus = JSON.parse(fs.readFileSync(path.join(root, "evals", "routing-corpus.json"), "utf8"));
+  const lineOf = (text) => decide(prompt(text), index, null).line;
+  const spoken = corpus.negatives.map((entry) => (Array.isArray(entry) ? entry[0] : entry)).filter((text) => lineOf(text) !== null);
+  assert.deepEqual(spoken, [], "a prompt without a task gets no line");
+  const wrong = corpus.cases.filter(([text, expected, accepted = []]) => {
+    const line = lineOf(text);
+    return line !== null && ![expected, ...accepted].some((id) => line.includes(id));
+  }).map(([text]) => lineOf(text));
+  assert.deepEqual(wrong.filter((line) => line.includes("(high)")), [], "a confident line names the expected profile");
+  assert.ok(wrong.length <= 2, `a tied line names two candidates and may miss rarely:\n${wrong.join("\n")}`);
 });
 
 test("the hook source stays inert: fixed imports, no process or network access, no blocking exit", () => {

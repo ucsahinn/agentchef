@@ -10,11 +10,13 @@ const corpus = read("evals/routing-corpus.json");
 export function measure() {
   let top1 = 0, top3 = 0;
   const misses = [], wrongHigh = [];
-  for (const [task, expected] of corpus.cases) {
+  // The optional third field names routes the case author also accepts. They
+  // never count as a top-1 hit; a sure answer among them is just not wrong.
+  for (const [task, expected, accepted = []] of corpus.cases) {
     const ranked = recommendProfiles(profiles, task, 3);
     if (ranked[0]?.profile.id === expected) top1++; else misses.push(`${task} -> ${ranked[0]?.profile.id ?? "none"} (want ${expected})`);
     if (ranked.some((entry) => entry.profile.id === expected)) top3++;
-    if (ranked[0]?.confidence === "high" && ranked[0].profile.id !== expected) wrongHigh.push(task);
+    if (ranked[0]?.confidence === "high" && ranked[0].profile.id !== expected && !accepted.includes(ranked[0].profile.id)) wrongHigh.push(task);
   }
   for (const task of corpus.negatives) if (recommendProfiles(profiles, task)[0]?.confidence === "high") wrongHigh.push(task);
   return { top1: top1 / corpus.cases.length, top3: top3 / corpus.cases.length, wrongHigh, misses };

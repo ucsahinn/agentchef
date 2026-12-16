@@ -108,3 +108,57 @@ test("the sentence decides: faults, requests, news, refusals, and approvals", ()
   assert.equal(high("uygulama açılınca çöküyor"), "bug-root-cause");
   for (const text of ["testleri çalıştırma şimdi", "testleri çalıştırma", "dünkü deploy iyi gitmişti", "evet ekle hallet", "tamam ekle olur"]) assert.equal(high(text), null, text);
 });
+
+test("a refused piece of work is silent and the wanted one still speaks", () => {
+  const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
+  const high = (task) => recommendProfiles(profiles, task).filter((entry) => entry.confidence === "high").map((entry) => entry.profile.id);
+  for (const task of [
+    "deploy etme", "sakın deploy etme", "push yapma, ben bakacagim once", "testleri çalıştırma ben bakarım",
+    "hatayı düzeltme, sadece anlat", "deploy ettik", "release çıkarıp commit atmayı bitirdik", "deploy nedir",
+  ]) assert.deepEqual(high(task), [], task);
+  assert.equal(high("push etme önce testleri çalıştır")[0], "verification-run");
+  assert.equal(high("pr atmadan once her seyi bi calistir, sonuc ozeti ver")[0], "verification-run");
+});
+
+test("an attention opener, a noun use or a later version is no confident request", () => {
+  const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
+  const high = (task) => recommendProfiles(profiles, task).filter((entry) => entry.confidence === "high").map((entry) => entry.profile.id);
+  for (const task of [
+    "bak, dün deploy ettik", "bak dün deploy ettik her şey yolunda", "tag filter çalışıyor", "release date alanını göster",
+    "notları ekibe dağıt", "bunu geri getir", "Ali bugün toplantıya gelmiyor", "diğer sürüme bakarız buna", "paketi kur", "özetle şimdi, sürüm ne oldu",
+  ]) assert.deepEqual(high(task), [], task);
+  for (const [task, id] of [
+    ["giriş formunu güvenlik açısından değerlendir", "security-sensitive"], ["güvenlik açıklarını göster", "security-sensitive"],
+    ["giriş ekranını güvenlik açısından değerlendir", "security-sensitive"], ["menüyü küçült", "frontend-ui"],
+    ["sunucu bağlantısı kopuyor", "server-operations"], ["yeni sürüme geç", "release-or-publish"],
+  ]) assert.equal(high(task)[0], id, task);
+});
+
+test("long punctuation runs stay linear", () => {
+  const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
+  const started = Date.now();
+  recommendProfiles(profiles, `deploy ${".".repeat(200_000)} yap`);
+  assert.ok(Date.now() - started < 3000, "a run of dots took seconds");
+});
+
+test("work that is not needed, not done, or not about software gets no confident hint", () => {
+  const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
+  const high = (task) => recommendProfiles(profiles, task).filter((entry) => entry.confidence === "high").map((entry) => entry.profile.id);
+  for (const task of [
+    "deploy lazım değil", "plan yapmaya gerek yok", "test yazmana gerek yok", "kod review yapmadım", "testleri yazmadım henüz",
+    "kedim yemek yemiyor", "çocuk susmuyor", "karar veremiyorum", "param yetmiyor", "animasyon güzel çalışıyor", "site çok güzel olmuş",
+    "sql injection nedir", "kur farkı ne kadar", "geç geldin",
+  ]) assert.deepEqual(high(task), [], task);
+  assert.equal(high("deploy lazım")[0], "release-or-publish");
+  assert.equal(high("deploy etmeye gerek yok testleri çalıştır")[0], "verification-run");
+  for (const task of ["login sayfası açılmıyor", "form kaydetmiyor", "testler geçmiyor", "    at Object.<anonymous> (src/login.ts:12:5)\nTypeError: x is undefined"]) {
+    assert.equal(high(task)[0], "bug-root-cause", task);
+  }
+});
+
+test("reading stays fast on a very long pasted prompt", () => {
+  const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
+  const start = performance.now();
+  for (const task of ["testi calistirma, ".repeat(10_000), "a".repeat(200_000), "et ".repeat(50_000)]) recommendProfiles(profiles, task);
+  assert.ok(performance.now() - start < 5_000);
+});

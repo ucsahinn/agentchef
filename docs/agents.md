@@ -160,8 +160,8 @@ customer-account, or production access.
 ### Routing profiles and automatic use
 
 From 1.3.4, `catalog/routing-profiles.json` (version 0.4.0)
-has 19 routing profiles, including the new `code-review` profile. Each profile
-names:
+had 19 routing profiles, including the then-new `code-review` profile. Later
+releases add more; the catalog file is the current list. Each profile names:
 
 - a **verifier**, the independent role that checks the work. It is required for
   the five `autoVerify` profiles (`security-sensitive`, `release-or-publish`,

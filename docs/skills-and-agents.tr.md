@@ -313,7 +313,8 @@ güvenlik sınırlarıyla eşleştirir. Codex'e makul bir rota gösterir ama eş
 her şeyi arka planda sessizce çalıştırmaz.
 
 1.3.4 ile `catalog/routing-profiles.json` (sürüm 0.4.0)
-yeni `code-review` profili dahil 19 profil içerir. Her profil bir verifier ve bir
+o sürümde yeni olan `code-review` dahil 19 profil içeriyordu. Sonraki sürümler
+yenilerini ekledi; güncel liste katalog dosyasıdır. Her profil bir verifier ve bir
 auto-skill belirtir. Verifier, beş `autoVerify` profilinde (`security-sensitive`,
 `release-or-publish`, `mcp-connector-change`, `frontend-ui`, `data-systems`)
 dosyalar değiştikten sonra zorunludur; diğerlerinde yalnızca önerilir. Auto-skill
