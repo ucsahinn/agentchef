@@ -11,8 +11,8 @@
 //   catalog/routing-profiles.json + catalog/skills.json -> plugins/agentchef/scripts/routing-index.json
 //   scripts/lib/routing-recommendation.mjs -> plugins/agentchef/scripts/routing-recommendation.mjs
 //   codexRoutingHintHook -> plugins/agentchef/hooks/routing-hint.json
-// The Claude manifest carries its three hooks inline (Agent spawn guard,
-// routing hint, SessionEnd process hygiene).
+// The Claude manifest carries all its hooks inline (see
+// renderClaudePluginManifest); Codex gets only the files under plugins/agentchef/hooks.
 // Claude would also load a hooks/hooks.json on its own, and Codex reads its
 // hook from hooks/process-hygiene.json, so neither CLI loads the other's.
 // `--check` (used by npm run check) fails when a committed artifact drifts.

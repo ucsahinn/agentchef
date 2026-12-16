@@ -12,14 +12,14 @@
     "failures": []
   },
   "routing": {
-    "total": 46,
+    "total": 47,
     "autoVerify": 5,
-    "passing": 46,
+    "passing": 47,
     "failures": []
   },
   "overall": {
-    "total": 105,
-    "passing": 105,
+    "total": 106,
+    "passing": 106,
     "score": 1
   }
 }

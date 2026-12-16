@@ -5198,6 +5198,22 @@
           [
             "edit this clip",
             13
+          ],
+          [
+            "videoya cevir",
+            14
+          ],
+          [
+            "video turkcelestir",
+            16
+          ],
+          [
+            "videoya donustur",
+            14
+          ],
+          [
+            "birebir turkcelestir",
+            16
           ]
         ],
         "terms": [
@@ -5259,6 +5275,101 @@
           "yt-turkce-kurgu",
           "ffmpeg-skill",
           "yt-edit"
+        ],
+        "mcp": []
+      }
+    },
+    {
+      "id": "video-watch-summary",
+      "match": {
+        "priority": 66,
+        "phrases": [
+          [
+            "video izle",
+            25
+          ],
+          [
+            "video dinle",
+            25
+          ],
+          [
+            "video ozetle",
+            25
+          ],
+          [
+            "video ozeti",
+            25
+          ],
+          [
+            "videodan ogren",
+            25
+          ],
+          [
+            "videoda ne anlat",
+            25
+          ],
+          [
+            "ses dinle",
+            16
+          ],
+          [
+            "ses kaydini dinle",
+            24
+          ],
+          [
+            "ses kaydini ozetle",
+            24
+          ],
+          [
+            "podcast ozetle",
+            24
+          ],
+          [
+            "podcast dinle",
+            24
+          ],
+          [
+            "kulak goz",
+            24
+          ],
+          [
+            "watch this video",
+            25
+          ],
+          [
+            "summarize this video",
+            25
+          ],
+          [
+            "summarize the video",
+            25
+          ]
+        ],
+        "terms": [],
+        "excludeTerms": [
+          "izleme sayfasi",
+          "izleme ekrani",
+          "izleme suresi",
+          "player",
+          "oynatici",
+          "izliyorum",
+          "dinliyorum",
+          "izliyoruz",
+          "dinliyoruz",
+          "ozetleyen"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "docs_researcher"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "kulak-goz"
         ],
         "mcp": []
       }

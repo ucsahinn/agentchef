@@ -65,7 +65,7 @@ const SHORT_VERBS = new Set("ac al at bak bul cek cik ciz coz dok ekle et gec ge
 // Longer verbs already inflect under the general rule; here they only lose the
 // forms that are not requests. "düzeltme" is also a noun ("düzeltme yap"), so
 // the bare form counts as a refusal only when it closes the sentence.
-const LONG_VERBS = new Set("arastir birlestir calistir cevir degistir denetle derle dogrula duzelt duzenle fixle gelistir gonder guncelle hazirla hizlandir incele iyilestir kaldir karsilastir kurgula olustur planla pushla tasarla temizle yayinla yukle yukselt".split(" "));
+const LONG_VERBS = new Set("arastir birlestir calistir cevir cikar degistir denetle derle dinle dogrula dokun duzelt duzenle fixle gelistir gonder guncelle hazirla hizlandir incele iyilestir izle kaldir karsilastir kurgula olustur planla pushla tasarla temizle yayinla yukle yukselt".split(" "));
 const VERB_ENDING = whole(VERB);
 const FORBIDDING = whole(`m${V}(?:s${I}n|y${I}n|y${V}l${I}m)?`);
 const LONG_FORBIDDING = whole(`m${V}(?:s${I}n|y${I}n|y${V}l${I}m|d${V}n)`);

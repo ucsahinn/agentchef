@@ -22,6 +22,11 @@ that used to stop at a failed verification.
 - The Git pre-commit template now refuses to commit when gitleaks is missing
   (`AGENTCHEF_ALLOW_NO_GITLEAKS=1` opts out), and the Claude settings fragment
   denies reading credential files.
+- Nineteen new bundled skills, among them Godot, database migrations, FastAPI,
+  React and Next.js, competitor analysis and product requirements.
+- Skill publish readiness now needs a passed eval record (`--eval`).
+- `PRIVACY.md` describes every plugin hook, including the local skill-usage
+  counter (`AGENTCHEF_SKILL_USAGE=off` turns it off).
 
 ## v1.13.1 - 2026-12-13
 

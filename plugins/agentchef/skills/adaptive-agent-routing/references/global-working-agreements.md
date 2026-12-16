@@ -42,6 +42,7 @@ Rendered from `catalog/routing-profiles.json` by `scripts/render-target-artifact
 - `starter-health`: agents `codex_doctor`, `test_verifier`; skills `agentchef-operator`, `context-budget-planner`; auto-skill `agentchef-operator`; verifier `test_verifier` (suggested).
 - `game-dev-godot`: agents `code_mapper`, `root_cause_debugger`; skills `godot-patterns`; auto-skill `godot-patterns`; verifier `test_verifier` (suggested).
 - `video-edit-render`: agents `qa_lead`; skills none; auto-skill none; verifier `test_verifier` (suggested).
+- `video-watch-summary`: agents `docs_researcher`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 - `youtube-channel`: agents `product_strategist`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 - `visual-asset-design`: agents `design_reviewer`; skills none; auto-skill none; verifier `design_reviewer` (suggested).
 - `reverse-engineering`: agents `code_mapper`, `security_auditor`; skills `reverse-engineering-safe`; auto-skill none; verifier `code_reviewer` (suggested).

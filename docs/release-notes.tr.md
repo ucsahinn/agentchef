@@ -22,6 +22,11 @@ koşularını tamamlar.
 - Git pre-commit şablonu gitleaks yoksa commit'i reddeder
   (`AGENTCHEF_ALLOW_NO_GITLEAKS=1` ile kapatılır) ve Claude settings fragment'i
   kimlik dosyalarının okunmasını engeller.
+- On dokuz yeni paket skill'i: Godot, veritabanı göçleri, FastAPI, React ve
+  Next.js, rakip analizi, ürün gereksinimleri ve diğerleri.
+- Skill yayına hazır sayılmak için artık geçmiş bir eval kaydı ister (`--eval`).
+- `PRIVACY.md` yerel skill kullanım sayacı dahil bütün plugin hook'larını
+  anlatır (`AGENTCHEF_SKILL_USAGE=off` sayacı kapatır).
 
 ## v1.13.1 - 2026-12-13
 

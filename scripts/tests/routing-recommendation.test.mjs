@@ -224,3 +224,16 @@ test("reading stays fast on a very long pasted prompt", () => {
   for (const task of ["testi calistirma, ".repeat(10_000), "a".repeat(200_000), "et ".repeat(50_000)]) recommendProfiles(profiles, task);
   assert.ok(performance.now() - start < 5_000);
 });
+
+test("watching a video is not channel work or editing, and a refused release or database stays out", () => {
+  const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
+  const ids = (task) => recommendProfiles(profiles, task).map((item) => item.profile?.id ?? item.id);
+  for (const task of ["YouTube videosunu izle, dinle, oku ve özetle", "bu videoyu izle ve özetle", "summarize this video"])
+    assert.equal(ids(task)[0], "video-watch-summary", task);
+  for (const task of ["Bu ses kaydını videoya çevir", "bu videoyu birebir Türkçeleştir", "videoyu kes ve birleştir"])
+    assert.equal(ids(task)[0], "video-edit-render", task);
+  assert.equal(ids("youtube kanalım için içerik planı yap")[0], "youtube-channel");
+  assert.ok(!ids("release çıkarma").includes("release-or-publish"));
+  assert.ok(ids("yeni sürüm çıkar").includes("release-or-publish"));
+  assert.ok(!ids("veritabanına dokunma, sadece arayüzü düzelt").includes("database-engineering"));
+});

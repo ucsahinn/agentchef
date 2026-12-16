@@ -578,11 +578,13 @@ Codex, plugin hook'u çalışmadan önce tam kaynak hash'iyle incelenmesini ve
 güvenilir olarak işaretlenmesini ister. Claude Code'da böyle bir adım yoktur:
 plugin etkinleştirildiğinde hook'larını çalıştırır.
 
-Lokal plugin üç incelenmiş hook taşır: `Agent` spawn guard'ı (araç çağrısından
-önce, yalnız Claude Code), oturum sonu süreç taraması ve 1.3.4 ile routing hint (prompt gönderilirken). Claude Code üçünü de
-`plugins/agentchef/.claude-plugin/plugin.json` içinden çalıştırır; Codex taramayı
-ve 1.3.4 ile routing hint'i, her biri `hooks/` altındaki
-kendi dosyasından çalıştırır. İki CLI de diğerinin hook'unu yüklemez. Claude
+Lokal plugin sekiz incelenmiş hook taşır: `Agent` spawn guard'ı, Git bypass
+guard, config koruması, skill kullanım kaydı, oturum sonu süreç taraması, routing
+hint (1.3.4'ten beri, prompt gönderilirken), oturum başı haritası ve doğrulayıcı
+kapısı. Claude Code sekizini de `plugins/agentchef/.claude-plugin/plugin.json`
+içinden çalıştırır; Codex taramayı, routing hint'i ve 1.14.0 ile Git bypass
+guard'ı, her biri `hooks/` altındaki kendi dosyasından çalıştırır. İki CLI de
+diğerinin hook'unu yüklemez. Claude
 manifesti `scripts/render-target-artifacts.mjs` ile üretilir; commit edilen kopya
 saparsa `npm run check` başarısız olur.
 

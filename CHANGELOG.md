@@ -4,6 +4,11 @@
 
 ## 1.14.0 - 2026-12-16
 
+- Routing: watching, listening to or summarizing a video has its own profile,
+  `video-watch-summary`, which names the `kulak-goz` skill when it is installed;
+  it no longer lands on channel planning. "release çıkarma" and "veritabanına
+  dokunma" now count as refusals, and turning a recording into a video or
+  making a video Turkish goes to video editing.
 - Status: the Beyin line now gets 45 seconds. The old 20 second limit equalled
   Beyin's own check budget, so the line was usually missing. It is also skipped
   with `--skip-runtime` and when another home is inspected, where it only cost

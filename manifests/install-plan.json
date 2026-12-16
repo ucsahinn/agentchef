@@ -223,7 +223,7 @@
       "id": "codex-plugin",
       "kind": "copy-directory",
       "target": "codex",
-      "summary": "Install the local workflow plugin bundle and its three reviewed hooks: the Agent spawn guard, the routing hint, and the SessionEnd process-hygiene sweep.",
+      "summary": "Install the local workflow plugin bundle and its reviewed hooks: the Agent spawn guard, the Git bypass guard, config protection, the routing hint, the session-start map, the verifier gate, local skill-usage counts, and the SessionEnd process-hygiene sweep.",
       "source": "plugins/agentchef",
       "destination": "${CODEX_HOME}/plugins/agentchef",
       "platforms": [

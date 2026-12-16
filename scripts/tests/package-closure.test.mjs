@@ -53,7 +53,6 @@ test("a relative import that does not resolve, or resolves outside the package, 
 });
 
 test("the shipped package is closed under relative imports", () => {
-  
   const files = childProcess.execFileSync("git", ["ls-files"], { encoding: "utf8", cwd: new URL("../../", import.meta.url) }).split("\n").filter(Boolean);
   const root = new URL("../../", import.meta.url);
   const result = checkPackageClosure({
@@ -64,4 +63,3 @@ test("the shipped package is closed under relative imports", () => {
   });
   assert.deepEqual(result.findings, []);
 });
-
