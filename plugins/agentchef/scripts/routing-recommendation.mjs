@@ -285,7 +285,7 @@ export function confidenceFor(score, nextScore) {
 //    knowledge and feeling take the same ending but describe the speaker.
 const FAULT_PROFILE = "bug-root-cause";
 const FAULT_WEIGHT = 9;
-const FAULT_RIVAL = 11;
+const FAULT_RIVAL = 9;
 const FAULT = whole(`[a-z]{2,}m${I}yo(?:r(?:l${V}r)?)?|[a-z]{2,}${V}m${I}yo(?:ru[mz])?`);
 const SPEAKER = /^(?:iste|bil(?!d)|gerek|anla(?!sil)|sev|inan|hatirla|dusun|uyu(?!s)|merak|begen|hosla|tani(?!ml|n)|katil(?!amiyor$)|acik|yetis|farket|konus(?!muyor$)|ilgilen)/;
 // "param yetmiyor", "hoşuma gitmiyor": the owner of the trouble is the speaker.
@@ -310,6 +310,7 @@ const REQUEST_LEAD = 3;
 // One weak word (weight 5: "izin", "harita") next to a verb is not a subject.
 const REQUEST_MINIMUM = 6;
 const GENERAL_PROFILE = "bounded-feature";
+const GENERAL_RIVAL = 9;
 // "evet ekle" answers a question the session asked; it starts no new work.
 const APPROVAL = new Set("evet tamam tamamdir olur ok okay aynen onay onayliyorum yes yep".split(" "));
 // Everyday words that only look like a verb plus an imperative ending.
@@ -417,9 +418,20 @@ const isWordTalk = (words) => words.some((word, position) => (NAMED_WORD.test(wo
 const isTurnedDown = (words) => words.slice(-4).some((word) => /^istem(?:iyor(?:um|uz)|iyom|em|eyiz)$/.test(word))
   && !words.some((word) => /^(?:olsun|olsunlar|olmali|istiyorum|istiyoruz|yerine)$/.test(word));
 
+// "neyse sonra bakarım", "bir düşüneceğim", "biraz dinleneyim", "not asking for
+// anything": the speaker puts it off, even when the sentence names a fault.
+const PUT_OFF = /^(?:dusune(?:ce[gk]im|cem|yim)|dinlen(?:eyim|ecegim|cem))$/;
+const isPutOff = (words) => words.slice(-4).some((word, position, tail) => PUT_OFF.test(word)
+  || (word === "sonra" && /^(?:bakar(?:im|iz)|hallederi[mz]|ugrasiri[mz])$/.test(tail[position + 1] ?? "")))
+  || words.some((word, position) => word === "not" && words[position + 1] === "asking");
+// "çok ucuz ya", "algoritması çok saçma": a remark about price or taste.
+const REMARK = /^(?:ucuz|pahali|sacma|berbat)$/;
+const REMARK_WORDS = 8;
+const isRemark = (words) => words.length <= REMARK_WORDS && words.some((word) => REMARK.test(word)) && words.some((word) => /^(?:ya|yaw|yav|be|valla|gercekten)$/.test(word));
+
 function asksNothing(task, topId) {
   const { words } = task;
-  if (isWordTalk(words) || isTurnedDown(words)) return true;
+  if (isWordTalk(words) || isTurnedDown(words) || isRemark(words)) return true;
   if (isNews(words) || isPraise(words) || isFine(words) || words.some((_, position) => isNotNeeded(words, position))) return true;
   if (words.some((word, position) => isRefusal(word, task.after(position), task.before(position)))) return true;
   // "sorun nedir" and "hatayı düzelttim" still talk about a fault.
@@ -429,14 +441,19 @@ function asksNothing(task, topId) {
 const byRank = (left, right) => right.score - left.score || right.priority - left.priority || left.catalogIndex - right.catalogIndex;
 const withConfidence = (entry, position, all) => ({ ...entry, confidence: confidenceFor(entry.score, all[position + 1]?.score) });
 
+// "readme yi güncelle, yeni özellikleri yaz": "new feature" outscores the work
+// it only describes, so a clear subject beside it keeps both in the hint.
+const isGeneralOverSubject = (ranked) => ranked[0]?.profile.id === GENERAL_PROFILE && (ranked[1]?.score ?? 0) >= GENERAL_RIVAL;
+
 function applySentenceSignals(ranked, scored, task) {
   const { words } = task;
   const request = isRequest(task);
   const fault = isFault(task);
-  if (!request && !fault && asksNothing(task, ranked[0]?.profile.id)) {
+  if (!request && (isPutOff(words) || (!fault && asksNothing(task, ranked[0]?.profile.id)))) {
     return ranked.map((entry) => ({ ...entry, quiet: true, confidence: entry.confidence === "high" ? "medium" : entry.confidence }));
   }
   const faultFirst = fault && ranked[0]?.profile.id === FAULT_PROFILE;
+  if (isGeneralOverSubject(ranked)) return ranked.map((entry) => (entry.confidence === "high" ? { ...entry, confidence: "medium" } : entry));
   if (ranked[0]?.confidence === "high" && !faultFirst) return ranked;
   if (fault) {
     const raised = faultFirst && ranked[0].confidence === "high" ? ranked : scored
@@ -467,7 +484,7 @@ function applySentenceSignals(ranked, scored, task) {
 // about. The hint asks this when only the project folder names the subject.
 export function asksForWork(text) {
   const task = taskIndex(text);
-  return isRequest(task) || (isFault(task) && !asksNothing(task));
+  return isRequest(task) || (isFault(task) && !isPutOff(task.words) && !asksNothing(task));
 }
 
 export function recommendProfiles(profiles, task, limit = 3) {

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Routing: a general "add a feature" match no longer speaks with full
+  confidence when a specific subject is also clear; the hint names both.
+  Postponed work ("sonra bakarım") and passing remarks about price or taste
+  stay quiet. Some eighty everyday phrases were added across the profiles, and
+  the corpus grew by 88 requests and 24 chat lines.
 - Routing: an everyday commit, push or pull request has its own light profile,
   `commit-and-push`. It suggests a check instead of requiring the release
   verifier; tag, release, publish and deploy requests still take the release

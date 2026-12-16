@@ -172,6 +172,26 @@
           [
             "hicbir sey yazma",
             6
+          ],
+          [
+            "where does the",
+            9
+          ],
+          [
+            "dont change anything yet",
+            13
+          ],
+          [
+            "nerde yapiliyo",
+            12
+          ],
+          [
+            "nerede yapiliyor",
+            12
+          ],
+          [
+            "harita cikar",
+            12
           ]
         ],
         "terms": [
@@ -358,6 +378,14 @@
           [
             "did they drop",
             8
+          ],
+          [
+            "son surumde nasil",
+            13
+          ],
+          [
+            "latest version how",
+            12
           ]
         ],
         "terms": [
@@ -591,6 +619,10 @@
           [
             "kaynak goster",
             10
+          ],
+          [
+            "kaynak gostererek",
+            13
           ]
         ],
         "terms": [
@@ -1022,6 +1054,22 @@
           [
             "agent definition",
             12
+          ],
+          [
+            "agent talimat",
+            12
+          ],
+          [
+            "ajan talimat",
+            12
+          ],
+          [
+            "talimat dosyami",
+            12
+          ],
+          [
+            "talimat dosyam",
+            12
           ]
         ],
         "terms": [
@@ -1392,6 +1440,14 @@
           [
             "silently fails",
             12
+          ],
+          [
+            "sebebini bulalim",
+            10
+          ],
+          [
+            "sebebini bul",
+            10
           ]
         ],
         "terms": [
@@ -1514,6 +1570,22 @@
           [
             "bozuldu",
             7
+          ],
+          [
+            "crashliyo",
+            9
+          ],
+          [
+            "crashliyor",
+            9
+          ],
+          [
+            "crashing",
+            8
+          ],
+          [
+            "crashes",
+            8
           ]
         ],
         "excludeTerms": [
@@ -1905,6 +1977,14 @@
           [
             "neler kirilir",
             10
+          ],
+          [
+            "kirilacak yerleri",
+            13
+          ],
+          [
+            "breaking changes",
+            12
           ]
         ],
         "terms": [
@@ -1927,6 +2007,10 @@
           [
             "yukselt",
             4
+          ],
+          [
+            "bump",
+            7
           ]
         ],
         "excludeTerms": [
@@ -2034,6 +2118,34 @@
           [
             "the warehouse",
             6
+          ],
+          [
+            "tablosundaki sutunlar",
+            13
+          ],
+          [
+            "sutunlar ne ise",
+            13
+          ],
+          [
+            "alanlar ne anlama",
+            13
+          ],
+          [
+            "every table",
+            10
+          ],
+          [
+            "table in our db",
+            10
+          ],
+          [
+            "veri nerden nereye",
+            14
+          ],
+          [
+            "veri nereden nereye",
+            14
           ]
         ],
         "terms": [
@@ -4163,6 +4275,26 @@
           [
             "meta tag",
             12
+          ],
+          [
+            "google da sitem",
+            15
+          ],
+          [
+            "google da site",
+            14
+          ],
+          [
+            "google da cikm",
+            12
+          ],
+          [
+            "getting indexed",
+            14
+          ],
+          [
+            "not indexed",
+            13
           ]
         ],
         "terms": [
@@ -4213,6 +4345,10 @@
           [
             "meta",
             6
+          ],
+          [
+            "indexed",
+            7
           ]
         ],
         "excludeTerms": []
@@ -4290,6 +4426,14 @@
           ],
           [
             "musteri destegi",
+            13
+          ],
+          [
+            "kurulum adimlari",
+            7
+          ],
+          [
+            "sifirdan baslayan",
             13
           ]
         ],
@@ -4465,6 +4609,18 @@
           [
             "surum notlarini yaz",
             12
+          ],
+          [
+            "readme guncel degil",
+            13
+          ],
+          [
+            "readme guncel",
+            8
+          ],
+          [
+            "readme ye yaz",
+            16
           ]
         ],
         "terms": [
@@ -4599,6 +4755,22 @@
           [
             "ikinci model",
             12
+          ],
+          [
+            "baska bi yapay",
+            13
+          ],
+          [
+            "baska bir yapay",
+            13
+          ],
+          [
+            "yapay zekaya review",
+            14
+          ],
+          [
+            "yapay zekaya inceletecegim",
+            14
           ]
         ],
         "terms": [
@@ -4939,6 +5111,18 @@
           ],
           [
             "managed dosya",
+            12
+          ],
+          [
+            "agentchef kurulumu",
+            14
+          ],
+          [
+            "drifted from the catalog",
+            14
+          ],
+          [
+            "claude setup",
             12
           ]
         ],
@@ -5658,6 +5842,14 @@
           [
             "kanal durgun",
             8
+          ],
+          [
+            "devlog video",
+            12
+          ],
+          [
+            "video title",
+            12
           ]
         ],
         "terms": [
@@ -5891,6 +6083,14 @@
           [
             "my mascot",
             8
+          ],
+          [
+            "kucuk resim tasarla",
+            15
+          ],
+          [
+            "kucuk resim yap",
+            14
           ]
         ],
         "terms": [
@@ -6023,6 +6223,14 @@
           ],
           [
             "dll in icinde",
+            14
+          ],
+          [
+            "apk icinden",
+            14
+          ],
+          [
+            "exe icinden",
             14
           ]
         ],
@@ -6207,6 +6415,14 @@
           [
             "hafizaya kaydet",
             14
+          ],
+          [
+            "ruya calistir",
+            14
+          ],
+          [
+            "beyin notlari",
+            12
           ]
         ],
         "terms": [
@@ -6495,7 +6711,9 @@
             6
           ]
         ],
-        "excludeTerms": []
+        "excludeTerms": [
+          "apk"
+        ]
       },
       "agents": [
         "code_mapper",
@@ -7406,6 +7624,22 @@
           [
             "p99",
             10
+          ],
+          [
+            "bundle cok buyuk",
+            14
+          ],
+          [
+            "bundle boyutu",
+            14
+          ],
+          [
+            "bundle boyutunu",
+            14
+          ],
+          [
+            "bundle kucult",
+            14
           ]
         ],
         "terms": [
@@ -7452,6 +7686,10 @@
           [
             "inp",
             9
+          ],
+          [
+            "bundle",
+            5
           ]
         ],
         "excludeTerms": [
@@ -7691,7 +7929,7 @@
           ],
           [
             "yol haritasi",
-            13
+            16
           ],
           [
             "implementation plan",
@@ -7796,6 +8034,22 @@
           [
             "once ne sonra ne",
             10
+          ],
+          [
+            "yapilacaklari sirala",
+            14
+          ],
+          [
+            "yapilacaklari planla",
+            14
+          ],
+          [
+            "hangisi once",
+            10
+          ],
+          [
+            "yol haritasi cikar",
+            22
           ]
         ],
         "terms": [
@@ -7930,6 +8184,18 @@
           [
             "metin2 client",
             16
+          ],
+          [
+            "paket parser",
+            13
+          ],
+          [
+            "mmo sunucu",
+            12
+          ],
+          [
+            "packet parser",
+            13
           ]
         ],
         "terms": [
@@ -8297,6 +8563,22 @@
           [
             "run all tests",
             15
+          ],
+          [
+            "build al",
+            12
+          ],
+          [
+            "build alip",
+            12
+          ],
+          [
+            "build gecti mi",
+            13
+          ],
+          [
+            "build geciyor mu",
+            13
           ]
         ],
         "terms": [
@@ -8496,6 +8778,18 @@
           [
             "into requirements",
             14
+          ],
+          [
+            "write requirements",
+            14
+          ],
+          [
+            "requirements for",
+            10
+          ],
+          [
+            "whats in v1",
+            10
           ]
         ],
         "terms": [
@@ -8654,6 +8948,22 @@
           [
             "gonderi yaz",
             14
+          ],
+          [
+            "twitter icin",
+            8
+          ],
+          [
+            "instagram icin",
+            10
+          ],
+          [
+            "post yaz",
+            14
+          ],
+          [
+            "post metni",
+            13
           ]
         ],
         "terms": [
@@ -8672,6 +8982,10 @@
           [
             "linkedin",
             6
+          ],
+          [
+            "twitter",
+            5
           ]
         ],
         "excludeTerms": [
@@ -8815,6 +9129,22 @@
           [
             "compare us to",
             14
+          ],
+          [
+            "benzer oyunlar",
+            12
+          ],
+          [
+            "benzer uygulamalar",
+            12
+          ],
+          [
+            "benzer urunler",
+            12
+          ],
+          [
+            "pazar nasil",
+            12
           ]
         ],
         "terms": [
@@ -9052,6 +9382,22 @@
           ],
           [
             "demo kaydi",
+            13
+          ],
+          [
+            "demo deck",
+            14
+          ],
+          [
+            "deck in html",
+            14
+          ],
+          [
+            "urun demosu",
+            13
+          ],
+          [
+            "urun demosunu",
             13
           ]
         ],

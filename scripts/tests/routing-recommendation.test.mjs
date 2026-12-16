@@ -172,6 +172,26 @@ test("talk about a word and work that is turned down stay quiet", () => {
   }
 });
 
+test("postponed work and passing remarks stay quiet, and a general route yields to a clear subject", () => {
+  const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
+  const routes = (task) => recommendProfiles(profiles, task);
+  for (const task of [
+    "ya pc yine acilmiyo gibi hissediyom neyse sonra bakarim",
+    "bu video fikri iyiymis bence bi dusunecegim",
+    "sunucu hetzner de ucuz gercekten ya, guzel fiyat",
+    "i think godot is just fun, not asking for anything",
+  ]) {
+    const [first] = routes(task);
+    assert.ok(!first || first.quiet, task);
+  }
+  for (const task of ["sunucu çöktü acil bak", "pc açılmıyor düzelt"]) {
+    const [first] = routes(task);
+    assert.ok(first && !first.quiet, task);
+  }
+  const [first] = routes("readme yi guncelle yeni ozellikleri yaz");
+  assert.notEqual(first?.confidence, "high");
+});
+
 test("reading stays fast on a very long pasted prompt", () => {
   const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "catalog", "routing-profiles.json"), "utf8"));
   const start = performance.now();
