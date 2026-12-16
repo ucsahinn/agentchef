@@ -260,7 +260,7 @@ Durumlar `backlog`, `todo`, `in_progress`, `review`, `done`, `blocked` ve
   (`root-cause-debugger`, `root_cause_debugger` ile aynıdır). `show`
   doğrulayanı ve zamanı `verification` altında gösterir. Adları çağıran yazar;
   bu, kaza eseri hataları durdurur, kimliğe bürünmeyi değil.
-- Yayımlanmadı (1.13.1 sonrası): `create --verifier-command <komut> --artifact <yol>`
+- 1.14.0'dan beri: `create --verifier-command <komut> --artifact <yol>`
   sözleşmeli görev oluşturur. Bu görevin `done` geçişi ayrıca
   `--receipt-outcome pass`, `--receipt-summary <metin>` ve
   `--receipt-artifact-sha256 <hex>` ister; özet, board'un diskteki artefakttan

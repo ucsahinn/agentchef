@@ -118,7 +118,7 @@ Bu starter'ın kuralları:
   riskli araçlarını kapalı tutar. Claude Code tek bir plugin MCP sunucusunu
   ayrı kapatamaz (yalnızca `--strict-mcp-config` tüm sunucuları kapatır);
   browser sunucularının plugin'de olmamasının nedeni budur.
-- Yayımlanmadı (1.13.1 sonrası): Claude settings fragment'i ayrıca kimlik
+- 1.14.0'dan beri: Claude settings fragment'i ayrıca kimlik
   deposu ve env dosyalarında `Read` ile `Edit`'i yasaklar (`~/.ssh/**`,
   `~/.aws/**`, `~/.azure/**`, `~/.gnupg/**`, `~/.kube/**`, `~/.netrc`,
   `~/.npmrc`, `**/.env`, `**/.env.local`, `**/.env.production`, `**/*.pem`,
@@ -586,7 +586,7 @@ kendi dosyasından çalıştırır. İki CLI de diğerinin hook'unu yüklemez. C
 manifesti `scripts/render-target-artifacts.mjs` ile üretilir; commit edilen kopya
 saparsa `npm run check` başarısız olur.
 
-**Git bypass guard (yayımlanmadı, 1.13.1 sonrası).** Bir `PreToolUse` hook'u
+**Git bypass guard (1.14.0'dan beri).** Bir `PreToolUse` hook'u
 (`plugins/agentchef/scripts/git-bypass-guard.mjs`) Git hook'larını ve onlarla
 birlikte pre-commit secret taramasını kapatan shell komutlarını engeller:
 commit, push, merge, am, rebase, cherry-pick veya revert üzerinde
@@ -606,8 +606,8 @@ nedeni yazıp exit 2 ile çıkar, okunamayan girdiyi geçirir.
 `AGENTCHEF_GIT_BYPASS_GUARD=off` onu bir süreç için kapatır. Ajan araç
 çağrılarını korur, kendi terminalini değil.
 
-**Config koruması, skill kullanımı ve hook anahtarı (yayımlanmadı, 1.13.1
-sonrası).** Claude Code'da düzenleme araçlarındaki bir `PreToolUse` hook'u
+**Config koruması, skill kullanımı ve hook anahtarı (1.14.0'dan
+beri).** Claude Code'da düzenleme araçlarındaki bir `PreToolUse` hook'u
 (`config-protection.mjs`) mevcut bir lint, format ya da TypeScript config
 dosyası (`.eslintrc*`, `eslint.config.*`, `.prettierrc*`, `tsconfig*.json`,
 `biome.json`, `ruff.toml` ve benzerleri) düzenlenmeden önce sorar; yeni dosya
@@ -653,11 +653,11 @@ Tasarım ve tehditler
 - Oyun ya da genel özellik isteğinde, Godot projesini yerel oyun istemcisinden
   ayırmak için çalışma klasöründeki, en fazla beş üst klasördeki ve iki alt
   seviyedeki dosya adlarına da bakar; dosya içeriğini okumaz. Ev klasörünü,
-  sürücü köklerini ve ağ yollarını atlar, gördüklerini saklamaz. 1.13.1
-  sonrasında gelir.
+  sürücü köklerini ve ağ yollarını atlar, gördüklerini saklamaz. 1.14.0'dan
+  beri vardır.
 - Kullanıcının kendi skill veya agent'ını adlandırmadan önce, dosyanın
   kullanıcının ya da projenin skill ve agent klasörlerinde bulunduğunu kontrol
-  eder. Dosyayı açmaz. 1.13.1 sonrasında gelir.
+  eder. Dosyayı açmaz. 1.14.0'dan beri vardır.
 - Tek durumu, kullanıcının plugin-data veya geçici dizini altında, oturum
   kimliğinin SHA-256 değeriyle adlandırılmış, profil tanımlayıcıları, prompt
   sayısı ve atlama sayaçları içeren oturum başına bir dosyadır. Exclusive-create ve rename ile

@@ -276,7 +276,7 @@ guidance only when it runs as a subagent.
   profile's verifier (`agentchef:<verifier>`) after the last edit. That call is
   the only evidence signal. It blocks once (`stop_hook_active` ends the loop),
   fails open on any parse or read error, and `AGENTCHEF_VERIFIER_GATE=off`
-  disables it. Unreleased (after 1.13.1): only the latest prompt counts, and
+  disables it. Since 1.14.0: only the latest prompt counts, and
   only if its own turn changed files, so an earlier matching prompt no longer
   gates later turns, and a compaction summary is not a prompt; and a final answer that says tests were skipped "for now" or a
   failure is "pre-existing" gets a warning on stderr (exit 0).

@@ -50,7 +50,7 @@ Redirect JSON reports to a repo-local ignored path. Reports have a timestamp
 and schemaVersion 1. Operator scores are assessments, not proof of model runs.
 Keep secrets, synthetic token values and private context out of records.
 
-## Repeated trials and pre-registration (unreleased, after 1.13.1)
+## Repeated trials and pre-registration (since 1.14.0)
 
 - `trialMetrics(trials, k)` in `scripts/run-orchestration-evals.mjs` reports
   pass@k (any of k trials passed) and pass^k (all k passed) per task and per

@@ -278,7 +278,7 @@ agent türünü başlatabilir. 1.3.3 ile plugin bu açığı
   yoksa tek bir gerekçeyle 2 koduyla çıkar. Tek kanıt sinyali bu çağrıdır.
   Yalnızca bir kez engeller (`stop_hook_active` döngüyü bitirir), her ayrıştırma
   ya da okuma hatasında açık kalır (fail-open) ve `AGENTCHEF_VERIFIER_GATE=off`
-  onu kapatır. Yayımlanmadı (1.13.1 sonrası): yalnızca son istem ve yalnızca
+  onu kapatır. 1.14.0'dan beri: yalnızca son istem ve yalnızca
   kendi turunda dosya değiştirdiyse sayılır, böylece eşleşen eski bir istem
   sonraki turları artık kapıya takmaz ve sıkıştırma özeti istem sayılmaz; son yanıt testlerin "şimdilik"
   atlandığını ya da hatanın "önceden var olan" olduğunu söylerse stderr'e

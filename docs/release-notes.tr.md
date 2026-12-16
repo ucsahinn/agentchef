@@ -1,5 +1,28 @@
 # Sürüm Notları
 
+## v1.14.0 - 2026-12-16
+
+AgentChef 1.14.0 sıradan bir cümleden doğru skill ve ajanı seçer, ana oturumun
+önce sormadan iş devretmesine izin verir ve başarısız doğrulamada duran takım
+koşularını tamamlar.
+
+### Neler Değişti
+
+- Yönlendirme yalnızca kelimeleri değil cümleyi okur: gündelik Türkçe ve
+  İngilizce istekler yolunu bulur; ret, ertelenen iş ve sohbet sessiz kalır.
+  Yirmiden fazla yeni profil backend, veritabanı, sunucu, oyun, yerelleştirme, planlama,
+  içerik ve daha fazlasını kapsar.
+- İş gerektirdiğinde devir kendiliğinden başlar, görev başına en fazla dört
+  ajan; eksik uzman seçimi ajanı engellemez, uygun uzman önerilir.
+- Takım koşuları: `fix --run <runId>` başarısız doğrulamayı onarır; işçiler
+  kararlarını ve sonuçlarını kendilerine bağlı işçilere aktarır.
+- Yeni hook korumaları: `git-bypass-guard` atlanan Git hook'larını engeller,
+  `config-protection` lint, format ya da tsconfig düzenlemesinden önce sorar.
+  `AGENTCHEF_HOOK_PROFILE` bunları ayarlar.
+- Git pre-commit şablonu gitleaks yoksa commit'i reddeder
+  (`AGENTCHEF_ALLOW_NO_GITLEAKS=1` ile kapatılır) ve Claude settings fragment'i
+  kimlik dosyalarının okunmasını engeller.
+
 ## v1.13.1 - 2026-12-13
 
 AgentChef 1.13.1 bir düzeltme sürümüdür: betik giriş noktaları gerçek yolları

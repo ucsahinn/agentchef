@@ -1,5 +1,28 @@
 # Release Notes
 
+## v1.14.0 - 2026-12-16
+
+AgentChef 1.14.0 picks the right skill and agent from an ordinary sentence,
+lets the main session delegate without asking first, and finishes team runs
+that used to stop at a failed verification.
+
+### What Changed
+
+- Routing reads the sentence, not only its words: everyday Turkish and English
+  requests find a route, while refusals, postponed work and small talk stay
+  quiet. More than twenty new profiles cover backend, database, server, game, localization,
+  planning, content and more.
+- Delegation starts on its own when the work calls for it, up to four agents
+  per task; a missing specialist is suggested instead of blocking the spawn.
+- Team runs: `fix --run <runId>` repairs a failed verification, and workers
+  pass decisions and results on to the workers that depend on them.
+- New hook guards: `git-bypass-guard` blocks skipped Git hooks and
+  `config-protection` asks before lint, format or tsconfig edits.
+  `AGENTCHEF_HOOK_PROFILE` tunes them.
+- The Git pre-commit template now refuses to commit when gitleaks is missing
+  (`AGENTCHEF_ALLOW_NO_GITLEAKS=1` opts out), and the Claude settings fragment
+  denies reading credential files.
+
 ## v1.13.1 - 2026-12-13
 
 AgentChef 1.13.1 is a fix release: script entry points compare real paths,

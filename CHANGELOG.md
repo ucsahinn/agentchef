@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.14.0 - 2026-12-16
+
 - Status: the Beyin line now gets 45 seconds. The old 20 second limit equalled
   Beyin's own check budget, so the line was usually missing. It is also skipped
   with `--skip-runtime` and when another home is inspected, where it only cost
