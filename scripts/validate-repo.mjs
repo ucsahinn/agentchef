@@ -222,7 +222,8 @@ const ignoredDirs = new Set([
 ]);
 // Machine-local agent state: AgentSpace notifications and Claude Code's
 // per-user permission grants (.claude/settings.json stays checked).
-const ignoredRelativeFiles = new Set(["docs/.agent-notifications", ".claude/settings.local.json"]);
+// results.sarif is the report the gitleaks CI step leaves in the repo root.
+const ignoredRelativeFiles = new Set(["docs/.agent-notifications", ".claude/settings.local.json", "results.sarif"]);
 const textExtensions = new Set([
   ".cjs",
   ".css",

@@ -33,6 +33,8 @@ docs/.agent-notifications
 # Claude Code writes per-user permission grants here; never share them.
 .claude/settings.local.json
 docs/agent-results/
+# Report left in the repo root by the gitleaks CI step.
+/results.sarif
 
 # Build and dependency output
 node_modules/

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Repository validation no longer fails in CI on `results.sarif`, the report the
+  Gitleaks step leaves in the repository root; the file is also git-ignored.
 - Team runs: `fix --run <runId>` carries out the fix round that a failed
   verification only recorded before. The worker that owns the files named in the
   findings repairs the integration branch in one commit, checks rerun, and lead

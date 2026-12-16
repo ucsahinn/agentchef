@@ -155,12 +155,20 @@ test("data evidence route exposes a parent-routed handoff instead of a fabricate
 });
 
 test("repository validation ignores local AgentSpace notification and result artifacts", () => {
-  const result = execFileSync(process.execPath, [path.join(root, "scripts", "validate-repo.mjs")], {
-    cwd: root,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"]
-  });
-  assert.match(result, /Validation passed\./);
+  // The gitleaks CI step leaves this report behind; reproduce it when it is not there already.
+  const report = path.join(root, "results.sarif");
+  const created = !fs.existsSync(report);
+  if (created) fs.writeFileSync(report, "{}\n");
+  try {
+    const result = execFileSync(process.execPath, [path.join(root, "scripts", "validate-repo.mjs")], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    assert.match(result, /Validation passed\./);
+  } finally {
+    if (created) fs.rmSync(report, { force: true });
+  }
 });
 
 test("installer alignment ignores local AgentSpace notification and result artifacts", () => {
