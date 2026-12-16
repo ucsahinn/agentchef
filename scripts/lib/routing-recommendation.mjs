@@ -437,18 +437,27 @@ const isRemark = (words) => words.length <= REMARK_WORDS && words.some((word) =>
 // even when the sentence carries an imperative ("commit işini iptal et, vazgeçtim").
 // "backend'e karışma" alone only limits a request and takes nothing back.
 const OWN_WORK = /^(?:halled|yap|bak|ugras)[a-z]*(?:[ae]c[ae][gk]im|[iu]cam|[iu]cem|icam|icem)$/;
-const isTakenBack = (words) => /^vazgec(?:tim|tik)$/.test(words.at(-1) ?? "")
+// "önceki istekten vazgeçtim" drops an older request, not the one beside it.
+const isTakenBack = (words) => (/^vazgec(?:tim|tik)$/.test(words.at(-1) ?? "") && !words.slice(-4).some((word) => /^(?:onceki|eski|demin(?:ki)?)$/.test(word)))
   || (/^karisma(?:yin)?$/.test(words.at(-1) ?? "") && words.some((word) => OWN_WORK.test(word)))
   || (words.slice(-2).join(" ") === "for now" && words.slice(0, 3).some((word) => /^(?:park|shelve|skip|leave)$/.test(word)));
 // "the server is on hetzner by the way", "yesterday's deploy went fine": told in passing.
 const ENGLISH_ASK = /^(?:can|could|would|please|should|fix|why|how|what|but)$/;
-const isAside = (words) => !words.some((word) => ENGLISH_ASK.test(word))
+// "update the readme by the way", "…went fine, now add dark mode": an imperative
+// that opens a clause is work, however casually it is told.
+const ENGLISH_IMPERATIVE = /^(?:add|build|change|check|clean|create|deploy|implement|improve|make|migrate|move|refactor|release|remove|rename|review|run|test|translate|update|upgrade|write)$/;
+const CLAUSE_LEAD = /^(?:now|then|also|and|lets|btw|way)$/;
+const opensWithOrder = ({ words, ends }) => words.some((word, position) => ENGLISH_IMPERATIVE.test(word)
+  && (position === 0 || ends.has(position - 1) || CLAUSE_LEAD.test(words[position - 1]))
+  && !/^(?:went|was|is|has)$/.test(words[position + 1] ?? ""));
+const isAside = (task) => isToldInPassing(task.words) && !opensWithOrder(task);
+const isToldInPassing = (words) => !words.some((word) => ENGLISH_ASK.test(word))
   && (words.at(-1) === "btw" || words.slice(-3).join(" ") === "by the way"
     || words.some((word, position) => word === "went" && /^(?:fine|well|great|ok|okay|smoothly)$/.test(words[position + 1] ?? "")));
 
 function asksNothing(task, topId) {
   const { words } = task;
-  if (isWordTalk(words) || isTurnedDown(words) || isRemark(words) || isAside(words)) return true;
+  if (isWordTalk(words) || isTurnedDown(words) || isRemark(words) || isAside(task)) return true;
   if (isNews(words) || isPraise(words) || isFine(words) || words.some((_, position) => isNotNeeded(words, position))) return true;
   if (words.some((word, position) => isRefusal(word, task.after(position), task.before(position)))) return true;
   // "sorun nedir" and "hatayı düzelttim" still talk about a fault.

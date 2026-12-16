@@ -203,12 +203,17 @@ test("work that is put off or taken back stays quiet, and work asked for now doe
     "commit işini iptal et, vazgeçtim",
     "seo konusunu ben halledeceğim, sen karışma",
     "the login page is broken by the way",
+    "btw the deploy went fine",
   ]) assert.equal(speaks(task), false, task);
   for (const task of [
     "butonu düzelt, backend'e karışma",
     "yarın demo var, login hatasını düzelt",
     "vazgeçtim, onun yerine readme yaz",
     "btw can you fix the login bug",
+    "update the readme by the way",
+    "add dark mode to the settings page btw",
+    "the deploy went fine, now add dark mode to the settings page",
+    "login hatasını düzelt. önceki istekten vazgeçtim",
     "sonra testleri çalıştır ve pushla",
   ]) assert.equal(speaks(task), true, task);
 });

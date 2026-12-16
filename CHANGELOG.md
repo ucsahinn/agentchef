@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Status: the Beyin line now gets 45 seconds. The old 20 second limit equalled
+  Beyin's own check budget, so the line was usually missing. It is also skipped
+  with `--skip-runtime` and when another home is inspected, where it only cost
+  20 seconds per run.
 - Routing: work that is left for later ("yarın bakarız"), taken back
   ("vazgeçtim") or only mentioned in passing ("by the way") no longer gets a
   hint, while a real request in the same sentence still does. Forty-two more

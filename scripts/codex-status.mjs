@@ -28,6 +28,9 @@ installCliErrorBoundary({
 });
 const DEFAULT_CHILD_TIMEOUT_MS = 120000;
 const RUNTIME_VERIFY_TIMEOUT_MS = 300000;
+// `beyin durum` gives its own heavy checks a 20 second budget; a limit equal to
+// that budget cut the command off before it could print its summary.
+const BEYIN_STATUS_TIMEOUT_MS = 45000;
 
 const options = {
   json: false,
@@ -1293,13 +1296,24 @@ const claudeTarget = !options.inspectClaude
         };
       })();
 
+function samePath(left, right) {
+  const key = (value) => process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value);
+  return key(left) === key(right);
+}
+
 // Beyin (dual-agent-brain) is a separate product; status only relays its own
 // read-only summary line when its launcher exists. Any failure stays silent.
 function inspectBeyin() {
   if (process.platform !== "win32") return { inspected: false, note: "Beyin status relay is Windows-only in this release." };
+  if (options.skipRuntime) return { inspected: false, status: "skipped", note: "Skipped with the runtime checks." };
+  // Beyin belongs to the real user profile, so a status of another home (tests,
+  // rehearsal installs) has nothing to relay and must not wait for it.
+  const liveHome = (options.inspectCodex && samePath(options.codexHome, path.join(os.homedir(), ".codex")))
+    || (options.inspectClaude && samePath(options.claudeHome, path.join(os.homedir(), ".claude")));
+  if (!liveHome) return { inspected: false, status: "skipped", note: "Skipped: the inspected home is not this user's own home." };
   const launcher = path.join(os.homedir(), ".beyin", "beyin.ps1");
   if (!fs.existsSync(launcher)) return { inspected: false, note: "Beyin launcher not found; nothing to relay." };
-  const result = run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", launcher, "durum"], { timeout: 20000 });
+  const result = run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", launcher, "durum"], { timeout: BEYIN_STATUS_TIMEOUT_MS });
   if (result.error || ![0, 2].includes(result.status)) return { inspected: false, note: "Beyin status command did not complete; see beyin doktor." };
   const lines = String(result.stdout || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   return {

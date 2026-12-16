@@ -49,3 +49,28 @@ test("codex-status --json reports skipped probes as unknown signals", () => {
   });
   assert.match(text.stdout, /Signals: .*runtime=unknown/);
 });
+
+test("the Beyin relay runs only for this user's own home and never with the runtime checks skipped", { skip: process.platform !== "win32" }, () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-beyin-"));
+  const marker = path.join(home, "called.txt");
+  fs.mkdirSync(path.join(home, ".beyin"));
+  fs.writeFileSync(path.join(home, ".beyin", "beyin.ps1"), [
+    "Add-Content -LiteralPath (Join-Path $PSScriptRoot '..\\called.txt') -Value $args[0]",
+    "Write-Output 'Saglik: 0 sorun'",
+    "exit 0"
+  ].join("\r\n"));
+  const status = (claudeHome, ...extra) => {
+    const result = spawnSync(process.execPath, ["scripts/codex-status.mjs", "--json", "--target", "claude", "--skip-claude-cli", "--no-log", "--redact-paths", ...extra], {
+      cwd: root, encoding: "utf8", windowsHide: true, timeout: scaledTimeout(120_000),
+      env: { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, ".codex"), AGENTS_HOME: path.join(home, ".agents"), CLAUDE_CONFIG_DIR: claudeHome }
+    });
+    return JSON.parse(result.stdout).beyin;
+  };
+  assert.equal(status(path.join(home, "scratch", ".claude")).status, "skipped");
+  assert.equal(status(path.join(home, ".claude"), "--skip-runtime").status, "skipped");
+  assert.equal(fs.existsSync(marker), false, "a skipped relay must not start Beyin");
+  const live = status(path.join(home, ".claude"));
+  assert.equal(live.inspected, true);
+  assert.equal(live.health, "Saglik: 0 sorun");
+  assert.equal(fs.readFileSync(marker, "utf8").trim(), "durum");
+});
