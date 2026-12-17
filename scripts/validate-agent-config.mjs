@@ -345,7 +345,8 @@ if (!fs.existsSync(catalogPath)) {
             fail(`Agent template ${agent.name} nickname_candidates must be unique.`);
           }
           for (const nickname of nicknameCandidates) {
-            if (!/^[\p{L}\p{N} _-]+$/u.test(nickname)) {
+            // Codex ignores the whole role file when a nickname has a non-ASCII letter.
+            if (!/^[A-Za-z0-9 _-]+$/.test(nickname)) {
               fail(`Agent template ${agent.name} has invalid nickname_candidate: ${nickname}`);
             }
           }
@@ -472,6 +473,8 @@ if (!fs.existsSync(catalogPath)) {
       const nicknames = readTomlStringArray(template, "nickname_candidates");
       if (!nicknames || nicknames.length < 3 || new Set(nicknames).size !== nicknames.length) {
         fail(`Coordinator ${coordinator.name} must have three unique nickname_candidates.`);
+      } else if (nicknames.some((nickname) => !/^[A-Za-z0-9 _-]+$/.test(nickname))) {
+        fail(`Coordinator ${coordinator.name} nickname_candidates must use ASCII letters, digits, spaces, hyphens, or underscores.`);
       }
       for (const required of [
         "Do not delegate to another coordinator or create nested worker trees.",

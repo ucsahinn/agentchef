@@ -36,13 +36,13 @@ level.
 
 | Nickname candidates | Callable canonical ID |
 | --- | --- |
-| `Engineering Lead`, `Leadership Coordinator`, `Delivery Lead` | `leadership_coordinator` |
-| `Product Lead`, `Product Coordinator`, `Scope Lead` | `product_coordinator` |
-| `Backend Lead`, `Backend Coordinator`, `Integration Lead` | `backend_coordinator` |
-| `DevOps Lead`, `DevOps Coordinator`, `Operations Lead` | `devops_coordinator` |
-| `QA Coordinator`, `Assurance Lead`, `Quality Lead` | `qa_coordinator` |
-| `UI Lead`, `UI Coordinator`, `UX Evidence Lead` | `ui_coordinator` |
-| `Marketing Lead`, `Marketing Coordinator`, `Growth Lead` | `marketing_coordinator` |
+| `Proje Yoneticisi`, `Leadership Coordinator`, `Delivery Lead` | `leadership_coordinator` |
+| `Urun Muduru`, `Product Coordinator`, `Scope Lead` | `product_coordinator` |
+| `Teknik Mudur`, `Backend Coordinator`, `Integration Lead` | `backend_coordinator` |
+| `Operasyon Muduru`, `DevOps Coordinator`, `Operations Lead` | `devops_coordinator` |
+| `Kalite Muduru`, `Assurance Lead`, `Quality Lead` | `qa_coordinator` |
+| `Tasarim Muduru`, `UI Coordinator`, `UX Evidence Lead` | `ui_coordinator` |
+| `Pazarlama Muduru`, `Marketing Coordinator`, `Growth Lead` | `marketing_coordinator` |
 
 From 1.3.3 the QA coordinator no longer answers to
 `QA Lead`, which is the `qa_lead` worker's role; 1.3.2 and earlier still list

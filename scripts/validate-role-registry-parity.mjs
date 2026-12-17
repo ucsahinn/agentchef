@@ -8,6 +8,9 @@ import path from "node:path";
 
 const get = (text, key) => text.match(new RegExp(`^${key}\\s*=\\s*"([^"]*)"`, "m"))?.[1];
 
+const TURKISH_TO_ASCII = { ı: "i", İ: "I", ş: "s", Ş: "S", ğ: "g", Ğ: "G", ü: "u", Ü: "U", ö: "o", Ö: "O", ç: "c", Ç: "C" };
+const foldTurkish = (value) => value.replace(/[ıİşŞğĞüÜöÖçÇ]/g, (letter) => TURKISH_TO_ASCII[letter]);
+
 export function validateRoleRegistryParity(root) {
   const errors = [];
   const catalog = JSON.parse(fs.readFileSync(path.join(root, "catalog/agents.json"), "utf8"));
@@ -49,7 +52,10 @@ export function validateRoleRegistryParity(root) {
     if (!/^developer_instructions\s*=\s*"""/m.test(toml)) errors.push(`${name}: TOML developer_instructions is required`);
     if (!/^nickname_candidates\s*=\s*\[/m.test(toml)) errors.push(`${name}: TOML nickname_candidates is required`);
     const candidates = toml.match(/^nickname_candidates\s*=\s*\[([^\]]*)\]/m)?.[1] || "";
-    if (!candidates.includes(JSON.stringify(title))) errors.push(`${name}: first nickname_candidates must include catalog title "${title}"`);
+    // Codex drops the whole role file on a non-ASCII nickname, so the template holds the folded title.
+    if (/[^\x20-\x7e\s]/.test(candidates)) errors.push(`${name}: nickname_candidates must be ASCII or Codex ignores the role`);
+    const asciiTitle = foldTurkish(title || "");
+    if (!candidates.includes(JSON.stringify(asciiTitle))) errors.push(`${name}: nickname_candidates must include the ASCII catalog title "${asciiTitle}"`);
     // Coordinators are board-only; since 1.11.1 their listed description drops the title prefix.
     const coordinator = name.endsWith("_coordinator");
     if (!mdDescription || (coordinator ? mdDescription.startsWith(`${title} - `) : !mdDescription.startsWith(`${title} - `))) errors.push(`${name}: Claude description must ${coordinator ? "omit" : "start with"} catalog title`);

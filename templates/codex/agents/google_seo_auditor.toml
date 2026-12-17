@@ -2,7 +2,7 @@ name = "google_seo_auditor"
 description = "Google SEO auditor for crawlability, indexing, metadata, structured data, sitemaps, canonicals, and Search Console-ready fixes. Use proactively when public pages or their metadata change; Core Web Vitals measurement belongs to performance_auditor."
 model = "gpt-6-luna"
 model_reasoning_effort = "low"
-nickname_candidates = ["SEO Uzmanı", "Search Auditor", "Indexing Auditor"]
+nickname_candidates = ["SEO Uzmani", "Search Auditor", "Indexing Auditor"]
 sandbox_mode = "read-only"
 web_search = "live"
 

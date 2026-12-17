@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Codex agents: nickname candidates are ASCII again. Codex accepts only letters,
+  digits, spaces, hyphens and underscores there and ignores the whole role file
+  otherwise, so 24 of the 36 agents were not loading and each one raised a
+  startup warning. The config validator now rejects such names.
+- Team runs: workers on Windows no longer see the Microsoft Store aliases
+  (`WindowsApps`) on `PATH`. The sandbox cannot start the Store `pwsh.exe`
+  (`CreateProcessAsUserW failed: 5`), so every command of a worker could fail.
+- Team runs: a worker that reports `blocked` leaves its card blocked with the
+  report id as the reason. The card used to move to review and ask for approval.
+
 ## 1.14.1 - 2026-12-17
 
 - Routing: the Codex hint now names the user's own specialist agents, as the

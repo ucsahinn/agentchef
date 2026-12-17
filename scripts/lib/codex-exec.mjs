@@ -260,7 +260,15 @@ export function buildExecArgs({ worktree, sandbox, model = "gpt-6-luna", profile
   return args;
 }
 
-export function workerEnv({ runId, taskId, worktree, role, boardState, resources }, env = process.env) {
+// Microsoft Store apps are started through WindowsApps folders, and the Codex worker sandbox may
+// not start them: every command then fails with "CreateProcessAsUserW failed: 5". A terminal running Store
+// PowerShell 7 puts that folder first on PATH, so Codex picks its pwsh.exe. Without those folders Codex uses an
+// installed PowerShell 7 or Windows PowerShell, which the sandbox can start.
+export function withoutStoreAliases(value) {
+  return String(value ?? "").split(";").filter((entry) => !/[\\/]WindowsApps(?:[\\/]|"?$)/i.test(entry.trim())).join(";");
+}
+
+export function workerEnv({ runId, taskId, worktree, role, boardState, resources }, env = process.env, platform = process.platform) {
   const allow = new Set(String(env.AGENTCHEF_TEAM_WORKER_ENV_ALLOW ?? "").split(",").map((name) => name.trim()).filter(Boolean));
   const safe = /^(?:OPENAI_API_KEY|CODEX_API_KEY|AZURE_OPENAI_API_KEY|CODEX_HOME|CODEX_[A-Z0-9_]*|AGENTCHEF_[A-Z0-9_]*|PATH|SystemRoot|TEMP|TMP|HOME|USERPROFILE|APPDATA|LOCALAPPDATA)$/i;
   const sensitive = /(TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|PRIVATE_KEY|_KEY$|_PAT$|COOKIE|SESSION)/i;
@@ -270,6 +278,7 @@ export function workerEnv({ runId, taskId, worktree, role, boardState, resources
     if (!sensitive.test(name) || safe.test(name) || allow.has(name)) result[name] = value;
   }
   delete result.AGENTCHEF_TEAM_WORKER_ENV_ALLOW;
+  if (platform === "win32") for (const name of Object.keys(result)) if (name.toLowerCase() === "path") result[name] = withoutStoreAliases(result[name]);
   Object.assign(result, { AGENTCHEF_TEAM_RUN: runId, AGENTCHEF_TEAM_TASK: taskId, AGENTCHEF_TEAM_WORKTREE: worktree, AGENTCHEF_TEAM_ROLE: role, AGENTCHEF_ROUTING_HINT: "off", AGENTCHEF_BOARD_STATE: boardState });
   if (resources) Object.assign(result, { npm_config_cache: resources.cache, NPM_CONFIG_CACHE: resources.cache, AGENTCHEF_PORT_START: String(resources.portStart), AGENTCHEF_PORT_END: String(resources.portEnd) });
   return result;

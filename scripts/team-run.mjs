@@ -941,7 +941,9 @@ function collectCommandLocked(options) {
         const task = JSON.parse(fs.readFileSync(options.state, "utf8")).tasks.find((item) => item.id === worker.taskId);
         if (!task?.evidence?.some((item) => item.text === evidence)) addEvidence(options.state, { taskId: worker.taskId, evidence });
         attachReport(options.state, { taskId: worker.taskId, reportId });
-        if (task?.status !== "review") transitionTask(options.state, { taskId: worker.taskId, status: "review" });
+        // A worker that was blocked did no work to approve, so its card must not wait in review for "done".
+        const target = handoff.verdict === "blocked" ? "blocked" : "review";
+        if (task?.status !== target) transitionTask(options.state, { taskId: worker.taskId, status: target, ...(target === "blocked" ? { reason: `the worker reported blocked; read report ${reportId}` } : {}) });
       } catch (error) {
         partial = true;
         updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "failed"), failure: `coordination board rejected collection: ${error.message}` } : item) }));

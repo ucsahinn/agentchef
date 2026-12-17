@@ -110,6 +110,13 @@ test("workerEnv filters secret-like names, preserves Codex runtime vars and hono
   assert.deepEqual([env.AGENTCHEF_TEAM_RUN, env.AGENTCHEF_TEAM_TASK, env.AGENTCHEF_TEAM_WORKTREE, env.AGENTCHEF_TEAM_ROLE, env.AGENTCHEF_ROUTING_HINT, env.AGENTCHEF_BOARD_STATE], ["R1", "TASK-040", "wt", "developer", "off", "board"]);
 });
 
+test("workerEnv keeps Store app folders off a Windows worker's PATH, because the sandbox cannot start them", () => {
+  const spec = { runId: "R1", taskId: "TASK-040", worktree: "wt", role: "developer", boardState: "board" };
+  const value = "C:\\Program Files\\WindowsApps\\Microsoft.PowerShell_7.7.1.0_x64__8wekyb3d8bbwe;C:\\Windows\\System32;D:\\home\\demo\\AppData\\Local\\Microsoft\\WindowsApps\\;C:\\tools\\WindowsAppsBackup;D:\\home\\demo\\AppData\\Local\\Microsoft\\WindowsApps";
+  assert.equal(workerEnv(spec, { Path: value }, "win32").Path, "C:\\Windows\\System32;C:\\tools\\WindowsAppsBackup");
+  assert.equal(workerEnv(spec, { PATH: value }, "linux").PATH, value);
+});
+
 test("stopChild signals only the supplied child and requires identity for Windows shims", () => {
   let signalled = 0;
   const child = { pid: 123, kill() { signalled += 1; return true; } };

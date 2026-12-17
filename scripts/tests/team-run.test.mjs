@@ -431,6 +431,22 @@ test("read-only workers collect a report without a commit or write scope", async
   const cleaned = runCli(state, "cleanup", ["--approved", "--run", run.runId], env); assert.equal(cleaned.status, 0, cleaned.stderr || cleaned.stdout);
 });
 
+test("a read-only worker that reports blocked leaves its card blocked, not waiting for approval", async (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-readonly-blocked-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
+  const { env, run } = planRun({ temp, state, repo, runId: "R-readonly-blocked", role: "code_mapper", scenario: "read-only", extraEnv: { FAKE_CODEX_VERDICT: "blocked" } });
+  validApproval(state, run.runId, "baslat", run.plannedAt);
+  const started = runCli(state, "start", ["--run", run.runId], env); assert.equal(started.status, 0, started.stderr || started.stdout);
+  await waitForWorker(state, run.runId);
+  const collected = runCli(state, "collect", ["--run", run.runId], env); assert.equal(collected.status, 4, collected.stderr || collected.stdout);
+  await waitForSupervisorStopped(state, run.runId, t);
+  assert.equal(collected.json.run.workers[0].verdict, "blocked");
+  assert.equal(collected.json.run.completion.partial, true);
+  const card = JSON.parse(fs.readFileSync(state, "utf8")).tasks.find((item) => item.id === "TASK-043");
+  assert.equal(card.status, "blocked");
+  assert.match(JSON.stringify(card), /the worker reported blocked; read report TASK-043-code_mapper\.md/);
+});
+
 test("two read-only workers share no write scopes or leases and run with a concurrency cap", async (t) => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-readonly-multi-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
   const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);

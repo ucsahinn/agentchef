@@ -165,7 +165,7 @@ export function emitWorkerAgent(agent, roleToml, { pluginName, workerModel }) {
     "---"
   ];
   const body = [
-    `# ${role.nickname_candidates?.[0] || kebab(agent.name)}`,
+    `# ${agent.title || role.nickname_candidates?.[0] || kebab(agent.name)}`,
     "",
     `${pluginName} specialist worker \`${kebab(agent.name)}\` (${agent.category}). Sandbox posture: ${agent.sandboxMode}. Risk: ${agent.risk}.`,
     "",
@@ -198,7 +198,7 @@ export function emitCoordinatorAgent(coordinator, roleToml, { pluginName, worker
     "---"
   ];
   const body = [
-    `# ${role.nickname_candidates?.[0] || kebab(coordinator.name)}`,
+    `# ${coordinator.title || role.nickname_candidates?.[0] || kebab(coordinator.name)}`,
     "",
     `${pluginName} coordinator \`${kebab(coordinator.name)}\` for the ${coordinator.roleId} domain.`,
     "",
