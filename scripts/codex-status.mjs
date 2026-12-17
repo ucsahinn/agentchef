@@ -630,7 +630,7 @@ function inspectEffectiveControls(skipInstalled = false) {
       apps: readTomlValue(text, "features.apps"),
       memories: readTomlValue(text, "features.memories"),
       hooks: readTomlValue(text, "features.hooks"),
-      multiAgent: readTomlValue(text, "features.multi_agent")
+      multiAgent: readTomlValue(text, "features.multi_agent") ?? true
     },
     agents: {
       maxThreads: readTomlValue(text, "agents.max_threads"),

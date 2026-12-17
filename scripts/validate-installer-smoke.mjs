@@ -276,7 +276,6 @@ function assertInstalledBaseline(codexHome, agentsHome, label) {
     assertIncludes(config, 'approval_policy = "on-request"', `${label} config`);
     assertIncludes(config, 'sandbox_mode = "workspace-write"', `${label} config`);
     assertIncludes(config, 'model_reasoning_effort = "medium"', `${label} config`);
-    assertIncludes(config, "multi_agent = true", `${label} config`);
     assertIncludes(config, '[agents.code_mapper]', `${label} config`);
     assertIncludes(config, '[agents.codex_doctor]', `${label} config`);
     assertIncludes(config, '[agents.leadership_coordinator]', `${label} config`);

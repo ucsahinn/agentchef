@@ -1,5 +1,20 @@
 # Sürüm Notları
 
+## v1.14.2 - 2026-12-17
+
+AgentChef 1.14.2 bir düzeltme sürümüdür: Codex ajanlarının tümü yeniden
+yüklenir ve Windows'taki takım işçileri komutlarını çalıştırabilir.
+
+### Neler Değişti
+
+- 36 Codex ajanından 24'ü, takma adlarında Codex'in kabul etmediği harfler
+  olduğu için açılışta atlanıyordu. Artık açılış uyarısı olmadan yükleniyorlar.
+- Windows'taki takım işçileri, korumalı alanlarının başlatamadığı Microsoft
+  Store kısayollarını artık görmüyor.
+- Takıldığını bildiren işçinin kartı, onayınızı istemek yerine nedeniyle
+  birlikte engelli kalıyor.
+- Yeni Codex ayarları, açılışta uyarı çıkaran eskimiş bir satırı artık yazmıyor.
+
 ## v1.14.1 - 2026-12-17
 
 AgentChef 1.14.1 bir düzeltme sürümüdür: Codex artık Claude Code ile aynı uzman

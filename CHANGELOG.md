@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.2 - 2026-12-17
 
 - Codex agents: nickname candidates are ASCII again. Codex accepts only letters,
   digits, spaces, hyphens and underscores there and ignores the whole role file
@@ -11,6 +11,8 @@
   (`CreateProcessAsUserW failed: 5`), so every command of a worker could fail.
 - Team runs: a worker that reports `blocked` leaves its card blocked with the
   report id as the reason. The card used to move to review and ask for approval.
+- Codex config: the templates no longer write `features.multi_agent`. Codex turns
+  it on by default and now warns at startup about the key as deprecated.
 
 ## 1.14.1 - 2026-12-17
 

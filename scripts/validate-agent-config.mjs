@@ -520,7 +520,8 @@ if (!fs.existsSync(catalogPath)) {
       const blocks = parseAgentBlocks(text);
       const configNames = new Set(blocks.keys());
 
-      validateTextContains(configFile, text, "multi_agent = true");
+      // On by default and deprecated in Codex: writing it only adds a startup warning.
+      if (/^\s*multi_agent\s*=/m.test(text)) fail(`${configFile} must not set the deprecated features.multi_agent key.`);
       validateTextContains(configFile, text, 'approval_policy = "on-request"');
       validateTextContains(configFile, text, 'approvals_reviewer = "auto_review"');
       validateTextContains(configFile, text, 'sandbox_mode = "workspace-write"');

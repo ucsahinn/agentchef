@@ -1,5 +1,20 @@
 # Release Notes
 
+## v1.14.2 - 2026-12-17
+
+AgentChef 1.14.2 is a fix release: every Codex agent loads again, and team-run
+workers on Windows can run their commands.
+
+### What Changed
+
+- 24 of the 36 Codex agents were skipped at startup because of letters Codex
+  does not accept in nicknames. They load again, without the startup warnings.
+- Team-run workers on Windows no longer pick up the Microsoft Store aliases,
+  which their sandbox cannot start.
+- A worker that reports it is blocked leaves its card blocked, with the reason,
+  instead of asking you to approve it.
+- New Codex configs leave out a deprecated setting that raised a startup warning.
+
 ## v1.14.1 - 2026-12-17
 
 AgentChef 1.14.1 is a fix release: Codex now gets the same specialist

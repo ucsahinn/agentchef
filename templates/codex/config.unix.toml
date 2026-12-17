@@ -16,7 +16,6 @@ sandbox_mode = "workspace-write"
 apps = true
 memories = true
 hooks = true
-multi_agent = true
 
 [shell_environment_policy]
 inherit = "core"
