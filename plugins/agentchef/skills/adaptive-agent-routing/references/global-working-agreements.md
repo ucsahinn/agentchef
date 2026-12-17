@@ -44,6 +44,7 @@ Rendered from `catalog/routing-profiles.json` by `scripts/render-target-artifact
 - `video-edit-render`: agents `qa_lead`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 - `video-watch-summary`: agents `docs_researcher`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 - `youtube-channel`: agents `product_strategist`; skills none; auto-skill none; verifier `test_verifier` (suggested).
+- `youtube-shorts`: agents `test_verifier`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 - `visual-asset-design`: agents `design_reviewer`; skills none; auto-skill none; verifier `design_reviewer` (suggested).
 - `reverse-engineering`: agents `code_mapper`, `security_auditor`; skills `reverse-engineering-safe`; auto-skill none; verifier `code_reviewer` (suggested).
 - `beyin-memory`: agents `codex_doctor`; skills none; auto-skill none; verifier `test_verifier` (suggested).

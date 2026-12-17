@@ -5777,6 +5777,10 @@
           [
             "birebir turkcelestir",
             16
+          ],
+          [
+            "yeniden kurgula",
+            26
           ]
         ],
         "terms": [
@@ -6163,6 +6167,133 @@
       "rollback": "Remove or narrow the youtube-channel profile in catalog/routing-profiles.json, run npm run render:targets, and rerun npm run validate:routing."
     },
     {
+      "delegationMode": "conditional",
+      "skillMode": "narrowest-owner",
+      "mcpMode": "none",
+      "autoVerify": false,
+      "id": "youtube-shorts",
+      "title": "Vertical shorts cut from a long video",
+      "trigger": "Turn a long video or a link into vertical shorts, clips, or reels with captions.",
+      "match": {
+        "priority": 66,
+        "phrases": [
+          [
+            "shorts yap",
+            26
+          ],
+          [
+            "shorts cikar",
+            26
+          ],
+          [
+            "shorts hazirla",
+            26
+          ],
+          [
+            "shorts kes",
+            26
+          ],
+          [
+            "shorts uret",
+            26
+          ],
+          [
+            "videodan shorts",
+            28
+          ],
+          [
+            "dikey shorts",
+            26
+          ],
+          [
+            "shorts videosu",
+            18
+          ],
+          [
+            "reels yap",
+            20
+          ],
+          [
+            "reels cikar",
+            20
+          ],
+          [
+            "reels hazirla",
+            20
+          ],
+          [
+            "dikey klip",
+            20
+          ],
+          [
+            "dikey video yap",
+            20
+          ],
+          [
+            "kisa klip cikar",
+            18
+          ],
+          [
+            "kisa klipler cikar",
+            18
+          ],
+          [
+            "into shorts",
+            26
+          ],
+          [
+            "make shorts",
+            24
+          ],
+          [
+            "vertical clips",
+            20
+          ]
+        ],
+        "terms": [
+          [
+            "reels",
+            5
+          ]
+        ],
+        "excludeTerms": [
+          "fikri",
+          "fikirleri",
+          "takvimi"
+        ]
+      },
+      "agents": [
+        "test_verifier"
+      ],
+      "skills": [],
+      "mcp": [],
+      "flags": [
+        "workspace-write",
+        "approval:on-request"
+      ],
+      "verifier": "test_verifier",
+      "autoSkill": null,
+      "companions": {
+        "agents": [],
+        "skills": [
+          "claude-shorts",
+          "yt-shorts",
+          "ffmpeg-skill"
+        ],
+        "mcp": []
+      },
+      "evidence": [
+        "The chosen segments and the user's approval of them are named.",
+        "Every exported clip is checked for size, duration, sound, and captions."
+      ],
+      "boundary": "Local clips only; uploading or publishing needs explicit approval.",
+      "primarySurface": "catalog/routing-profiles.json companions and the user's shorts skills",
+      "durability": "Reusable routing for shorts requests.",
+      "privilegeDelta": "none; local files only.",
+      "validationGate": "npm run validate:routing and a playable check of every exported clip.",
+      "rollback": "Remove or narrow the youtube-shorts profile in catalog/routing-profiles.json, run npm run render:targets, and rerun npm run validate:routing."
+    },
+    {
       "mcp": [
         "serena",
         "context7",
@@ -6316,7 +6447,7 @@
           ],
           [
             "kucuk resim tasarla",
-            15
+            26
           ],
           [
             "kucuk resim yap",
@@ -6657,6 +6788,10 @@
           [
             "vault saglik",
             20
+          ],
+          [
+            "beyin saglikli",
+            16
           ]
         ],
         "terms": [
@@ -8324,6 +8459,10 @@
           [
             "yol haritasi cikar",
             22
+          ],
+          [
+            "icin plan yap",
+            26
           ]
         ],
         "terms": [

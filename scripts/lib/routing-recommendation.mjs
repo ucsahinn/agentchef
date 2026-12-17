@@ -552,7 +552,7 @@ function companion(value, label) {
 // The Claude form is written as direct instructions ("Skill aracıyla X yükle",
 // "Agent: Y"): the advisory "load skill: X" form was followed for only about
 // 5-10% of hinted prompts. The closing part gives a written way out, so a wrong
-// match costs one line instead of a wrong skill. Companion agents lead the Claude agent list because
+// match costs one line instead of a wrong skill. Companion agents lead the agent list because
 // they are the user's own specialists for that domain.
 export function formatRoutingHint(entry, { version, cap, target = "codex" }) {
   if (!VERSION.test(String(version))) throw new Error("version must be MAJOR.MINOR.PATCH.");
@@ -584,8 +584,9 @@ export function formatRoutingHint(entry, { version, cap, target = "codex" }) {
     const name = identifier(agent, "agent");
     return claude ? pluginName(name.replace(/_/g, "-")) : name;
   });
-  // Codex has no copy of a user's Claude agents, so companions stay Claude-only.
-  const agents = [...(claude ? companionAgents : []), ...pluginAgents].slice(0, Math.min(cap, 2));
+  // Codex names its agents with underscores; the caller drops companions that are not installed there.
+  const ownAgents = claude ? companionAgents : companionAgents.map((name) => name.replace(/-/g, "_"));
+  const agents = [...ownAgents, ...pluginAgents].slice(0, Math.min(cap, 2));
   if (agents.length) parts.push(claude ? `Agent: ${agents.join(", ")} (küçük iş değilse kullan)` : `agents: ${agents.join(", ")}`);
   if (companionMcp.length) parts.push(`MCP: ${companionMcp.slice(0, 3).join(", ")}`);
   parts.push(`auto-spawn cap: ${cap}`);

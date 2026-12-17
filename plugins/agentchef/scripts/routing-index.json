@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pluginVersion": "1.14.0",
+  "pluginVersion": "1.14.1",
   "cap": 4,
   "profiles": [
     {
@@ -5214,6 +5214,10 @@
           [
             "birebir turkcelestir",
             16
+          ],
+          [
+            "yeniden kurgula",
+            26
           ]
         ],
         "terms": [
@@ -5548,6 +5552,113 @@
       }
     },
     {
+      "id": "youtube-shorts",
+      "match": {
+        "priority": 66,
+        "phrases": [
+          [
+            "shorts yap",
+            26
+          ],
+          [
+            "shorts cikar",
+            26
+          ],
+          [
+            "shorts hazirla",
+            26
+          ],
+          [
+            "shorts kes",
+            26
+          ],
+          [
+            "shorts uret",
+            26
+          ],
+          [
+            "videodan shorts",
+            28
+          ],
+          [
+            "dikey shorts",
+            26
+          ],
+          [
+            "shorts videosu",
+            18
+          ],
+          [
+            "reels yap",
+            20
+          ],
+          [
+            "reels cikar",
+            20
+          ],
+          [
+            "reels hazirla",
+            20
+          ],
+          [
+            "dikey klip",
+            20
+          ],
+          [
+            "dikey video yap",
+            20
+          ],
+          [
+            "kisa klip cikar",
+            18
+          ],
+          [
+            "kisa klipler cikar",
+            18
+          ],
+          [
+            "into shorts",
+            26
+          ],
+          [
+            "make shorts",
+            24
+          ],
+          [
+            "vertical clips",
+            20
+          ]
+        ],
+        "terms": [
+          [
+            "reels",
+            5
+          ]
+        ],
+        "excludeTerms": [
+          "fikri",
+          "fikirleri",
+          "takvimi"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "test_verifier"
+      ],
+      "companions": {
+        "agents": [],
+        "skills": [
+          "claude-shorts",
+          "yt-shorts",
+          "ffmpeg-skill"
+        ],
+        "mcp": []
+      }
+    },
+    {
       "id": "visual-asset-design",
       "match": {
         "priority": 54,
@@ -5686,7 +5797,7 @@
           ],
           [
             "kucuk resim tasarla",
-            15
+            26
           ],
           [
             "kucuk resim yap",
@@ -5989,6 +6100,10 @@
           [
             "vault saglik",
             20
+          ],
+          [
+            "beyin saglikli",
+            16
           ]
         ],
         "terms": [
@@ -7498,6 +7613,10 @@
           [
             "yol haritasi cikar",
             22
+          ],
+          [
+            "icin plan yap",
+            26
           ]
         ],
         "terms": [

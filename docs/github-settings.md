@@ -4,7 +4,7 @@ These settings shape the project’s public first impression. Apply them manuall
 
 Release candidate baseline: **v1.3.5**.
 
-Development version **v1.14.0** routes everyday requests to the right skill and agent and adds hook guards; v1.13.1 hardened script entry points, spawn environments and the verifier gate; v1.13.0 gave each team-run worker a model tier, records pilot metrics, adds a verifier gate and makes four sensitive skills explicit-only, on top of the 1.12.0 domain roles and budgets.
+Development version **v1.14.1** names your own specialist agents in Codex too; v1.14.0 routed everyday requests to the right skill and agent and added hook guards; v1.13.1 hardened script entry points, spawn environments and the verifier gate; v1.13.0 gave each team-run worker a model tier, records pilot metrics, adds a verifier gate and makes four sensitive skills explicit-only, on top of the 1.12.0 domain roles and budgets.
 
 Live read-back after the approved account writes on 2026-07-29: secret scanning,
 push protection, vulnerability alerts, Dependabot security updates, and private

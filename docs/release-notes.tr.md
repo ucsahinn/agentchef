@@ -1,5 +1,17 @@
 # Sürüm Notları
 
+## v1.14.1 - 2026-12-17
+
+AgentChef 1.14.1 bir düzeltme sürümüdür: Codex artık Claude Code ile aynı uzman
+önerilerini alır.
+
+### Neler Değişti
+
+- Codex yönlendirme ipucu, kuruluysa kendi uzman ajanlarınızın adını verir.
+  Önceden bunu yalnızca Claude Code yapıyordu.
+- Uzun videodan Shorts çıkarmanın kendi yolu var ve dört gündelik Türkçe ifade
+  daha yolunu buluyor.
+
 ## v1.14.0 - 2026-12-16
 
 AgentChef 1.14.0 sıradan bir cümleden doğru skill ve ajanı seçer, ana oturumun

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 1.14.1 - 2026-12-17
+
+- Routing: the Codex hint now names the user's own specialist agents, as the
+  Claude Code hint already did. It looks for `agents/<name>.toml` under
+  `CODEX_HOME` and the project's `.codex`, and skips a name that is missing.
+- Routing: cutting Shorts out of a long video has its own profile,
+  `youtube-shorts`. Four more everyday Turkish phrases find their route:
+  designing a thumbnail, re-editing a video, asking whether Beyin is healthy
+  and asking for a plan.
+
 ## 1.14.0 - 2026-12-16
 
 - Routing: watching, listening to or summarizing a video has its own profile,

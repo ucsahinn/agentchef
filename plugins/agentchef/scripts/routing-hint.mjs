@@ -312,8 +312,10 @@ export function companionInstalled(kind, name, { target = "claude", cwd = null, 
   const roots = claude
     ? [env.CLAUDE_CONFIG_DIR || path.join(home, ".claude")]
     : [env.AGENTS_HOME || path.join(home, ".agents"), env.CODEX_HOME || path.join(home, ".codex")];
-  if (typeof cwd === "string" && path.isAbsolute(cwd) && !/^[\\/]{2}/.test(cwd)) roots.push(path.join(cwd, claude ? ".claude" : ".agents"));
-  const entry = kind === "agents" ? `${name}.md` : path.join(name, "SKILL.md");
+  if (typeof cwd === "string" && path.isAbsolute(cwd) && !/^[\\/]{2}/.test(cwd)) roots.push(...(claude ? [".claude"] : [".agents", ".codex"]).map((folder) => path.join(cwd, folder)));
+  // Codex keeps an agent as a TOML file whose name uses underscores.
+  const agentFile = claude ? `${name}.md` : `${name.replace(/-/g, "_")}.toml`;
+  const entry = kind === "agents" ? agentFile : path.join(name, "SKILL.md");
   return roots.some((root) => fs.existsSync(path.join(root, kind, entry)));
 }
 

@@ -305,8 +305,11 @@ test("domain profiles route Godot, video, YouTube, reverse engineering, Beyin, a
     assert.equal(hit.profileId, id, text);
     assert.match(hit.line, shape, text);
     assert.ok(hit.line.length <= ROUTING_HINT_MAX_LENGTH);
-    // Codex never gets the user's Claude-only companion agents.
-    assert.doesNotMatch(decide(prompt(text), index, null, { target: "codex" }).line, /oyun-gelistirici|kare-dogrulayici/);
+    // Codex gets the same specialists under its own underscore names, and only when installed.
+    const codex = (options) => decide(prompt(text), index, null, { target: "codex", ...options }).line;
+    assert.doesNotMatch(codex(), /oyun-gelistirici|kare-dogrulayici/);
+    if (/oyun-gelistirici|kare-dogrulayici/.test(hit.line)) assert.match(codex(), /agents: (?:oyun_gelistirici|kare_dogrulayici)/);
+    assert.doesNotMatch(codex({ installed: () => false }), /oyun_gelistirici|kare_dogrulayici/);
   }
   assert.notEqual(decide(prompt("beyin takim ile takım koşusu başlat"), index, null).profileId, "beyin-memory");
 });
@@ -371,11 +374,17 @@ test("a companion is named only where it is installed", () => {
   put(".claude", "skills", "mine", "SKILL.md");
   put("project", ".claude", "agents", "local.md");
   put(".codex", "skills", "theirs", "SKILL.md");
+  put(".codex", "agents", "two_words.toml");
+  put("project", ".codex", "agents", "near.toml");
   const has = (kind, name, extra) => companionInstalled(kind, name, { home, cwd, env: {}, ...extra });
   assert.equal(has("skills", "mine"), true);
   assert.equal(has("skills", "theirs"), false);
   assert.equal(has("skills", "theirs", { target: "codex" }), true);
   assert.equal(has("agents", "local"), true);
+  assert.equal(has("agents", "local", { target: "codex" }), false);
+  assert.equal(has("agents", "two-words", { target: "codex" }), true);
+  assert.equal(has("agents", "two-words"), false);
+  assert.equal(has("agents", "near", { target: "codex" }), true);
   for (const odd of [undefined, "", "relative", "//server/share"]) assert.equal(has("agents", "local", { cwd: odd }), false);
   // Neither has a folder of its own to look for.
   assert.equal(has("skills", "simplify"), true);

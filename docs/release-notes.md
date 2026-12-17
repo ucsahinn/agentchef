@@ -1,5 +1,17 @@
 # Release Notes
 
+## v1.14.1 - 2026-12-17
+
+AgentChef 1.14.1 is a fix release: Codex now gets the same specialist
+suggestions as Claude Code.
+
+### What Changed
+
+- The Codex routing hint names your own specialist agents when they are
+  installed. Before, only Claude Code did.
+- Cutting Shorts out of a long video has its own route, and four more everyday
+  Turkish phrases find theirs.
+
 ## v1.14.0 - 2026-12-16
 
 AgentChef 1.14.0 picks the right skill and agent from an ordinary sentence,
