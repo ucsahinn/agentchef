@@ -1,5 +1,17 @@
 # Release Notes
 
+## v1.14.3 - 2026-12-19
+
+AgentChef 1.14.3 sends more kinds of requests straight to the right specialist.
+
+### What Changed
+
+- Game balance, economy, drop rate and EXP curve requests go to the game
+  designer agent.
+- Blender, glTF/GLB, UV, rig and other 3D asset requests go to the 3D asset agent.
+- Video edits now start with the video editor agent and end with the frame
+  checker.
+
 ## v1.14.2 - 2026-12-17
 
 AgentChef 1.14.2 is a fix release: every Codex agent loads again, and team-run

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.3 - 2026-12-19
 
 - Routing: two new profiles. `game-design-balance` sends balance, economy, drop
   rate, EXP curve, dungeon and boss prompts to the `oyun-tasarimcisi` agent with

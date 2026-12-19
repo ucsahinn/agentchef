@@ -1,5 +1,16 @@
 # Sürüm Notları
 
+## v1.14.3 - 2026-12-19
+
+AgentChef 1.14.3, daha fazla isteği doğrudan doğru uzmana gönderir.
+
+### Neler Değişti
+
+- Oyun dengesi, ekonomi, düşme oranı ve EXP eğrisi istekleri oyun tasarımcısı
+  ajanına gider.
+- Blender, glTF/GLB, UV, rig ve diğer 3D varlık istekleri 3D varlık ajanına gider.
+- Video kurgusu artık video kurgucu ajanıyla başlar, kare denetçisiyle biter.
+
 ## v1.14.2 - 2026-12-17
 
 AgentChef 1.14.2 bir düzeltme sürümüdür: Codex ajanlarının tümü yeniden

@@ -4,7 +4,7 @@ Bu ayarlar projenin public ilk izlenimini belirler. Yalnız source tree doğrula
 
 Yayın adayı temel sürümü: **v1.3.5**.
 
-Geliştirme sürümü **v1.14.2** Codex ajanlarının tümünü yükler ve Windows takım işçilerinin önünü açar; v1.14.1 kendi uzman ajanlarınızı Codex'te de önerdi; v1.14.0 gündelik istekleri doğru skill ve ajana yönlendirdi ve hook korumaları ekledi; v1.13.1 betik giriş noktalarını, başlatma ortamlarını ve doğrulayıcı kapısını sağlamlaştırdı; v1.13.0, 1.12.0 alan rolleri ve bütçelerinin üzerine her takım koşusu işçisine model kademesi verir, pilot metriklerini kaydeder, doğrulayıcı kapısı ekler ve dört hassas skill'i yalnız açık çağrıya alır.
+Geliştirme sürümü **v1.14.3** oyun dengesi, 3D varlık ve video kurgu isteklerini kendi uzmanlarına yönlendirir; v1.14.2 Codex ajanlarının tümünü yükledi ve Windows takım işçilerinin önünü açtı; v1.14.1 kendi uzman ajanlarınızı Codex'te de önerdi; v1.14.0 gündelik istekleri doğru skill ve ajana yönlendirdi ve hook korumaları ekledi; v1.13.1 betik giriş noktalarını, başlatma ortamlarını ve doğrulayıcı kapısını sağlamlaştırdı; v1.13.0, 1.12.0 alan rolleri ve bütçelerinin üzerine her takım koşusu işçisine model kademesi verir, pilot metriklerini kaydeder, doğrulayıcı kapısı ekler ve dört hassas skill'i yalnız açık çağrıya alır.
 
 2026-07-29 tarihli onaylı hesap yazmalarından sonraki canlı read-back: secret
 scanning, push protection, vulnerability alerts, Dependabot security updates ve
