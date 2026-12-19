@@ -293,7 +293,7 @@ test("domain profiles route Godot, video, YouTube, reverse engineering, Beyin, a
   const cases = [
     ["Godot projesinde oyuncu zıplaması bozuk, gdscript düzelt", "game-dev-godot", /Skill aracıyla agentchef:godot-patterns yükle.*Agent: oyun-gelistirici/],
     ["fix the jump in my Godot 4 project scene", "game-dev-godot", /oyun-gelistirici/],
-    ["videoyu türkçe kurgu yap ve ffmpeg ile render al", "video-edit-render", /Skill aracıyla yt-turkce-kurgu yükle.*Agent: kare-dogrulayici/],
+    ["videoyu türkçe kurgu yap ve ffmpeg ile render al", "video-edit-render", /Skill aracıyla yt-turkce-kurgu yükle.*Agent: video-kurgucu, kare-dogrulayici/],
     ["youtube seo için başlık ve thumbnail öner", "youtube-channel", /Skill aracıyla yt-plan yükle/],
     ["bu apk dosyasını decompile et, tersine mühendislik yap", "reverse-engineering", /Skill aracıyla reverse-engineer-anything yükle.*MCP: rea, reva/],
     ["reverse engineer this binary with ghidra", "reverse-engineering", /reverse-engineer-anything/],
@@ -307,9 +307,9 @@ test("domain profiles route Godot, video, YouTube, reverse engineering, Beyin, a
     assert.ok(hit.line.length <= ROUTING_HINT_MAX_LENGTH);
     // Codex gets the same specialists under its own underscore names, and only when installed.
     const codex = (options) => decide(prompt(text), index, null, { target: "codex", ...options }).line;
-    assert.doesNotMatch(codex(), /oyun-gelistirici|kare-dogrulayici/);
-    if (/oyun-gelistirici|kare-dogrulayici/.test(hit.line)) assert.match(codex(), /agents: (?:oyun_gelistirici|kare_dogrulayici)/);
-    assert.doesNotMatch(codex({ installed: () => false }), /oyun_gelistirici|kare_dogrulayici/);
+    assert.doesNotMatch(codex(), /oyun-gelistirici|kare-dogrulayici|video-kurgucu/);
+    if (/oyun-gelistirici|kare-dogrulayici/.test(hit.line)) assert.match(codex(), /agents: (?:oyun_gelistirici|(?:video_kurgucu, )?kare_dogrulayici)/);
+    assert.doesNotMatch(codex({ installed: () => false }), /oyun_gelistirici|kare_dogrulayici|video_kurgucu/);
   }
   assert.notEqual(decide(prompt("beyin takim ile takım koşusu başlat"), index, null).profileId, "beyin-memory");
 });

@@ -5273,12 +5273,14 @@
       ],
       "companions": {
         "agents": [
+          "video-kurgucu",
           "kare-dogrulayici"
         ],
         "skills": [
           "yt-turkce-kurgu",
           "ffmpeg-skill",
-          "yt-edit"
+          "yt-edit",
+          "video-kontrol"
         ],
         "mcp": []
       }
@@ -9082,6 +9084,325 @@
       "companions": {
         "agents": [],
         "skills": [],
+        "mcp": []
+      }
+    },
+    {
+      "id": "game-design-balance",
+      "match": {
+        "priority": 71,
+        "phrases": [
+          [
+            "drop orani",
+            16
+          ],
+          [
+            "dusme orani",
+            16
+          ],
+          [
+            "exp tablosu",
+            16
+          ],
+          [
+            "exp egrisi",
+            16
+          ],
+          [
+            "seviye egrisi",
+            16
+          ],
+          [
+            "oyun dengesi",
+            16
+          ],
+          [
+            "denge ayarla",
+            14
+          ],
+          [
+            "ekonomi dengesi",
+            16
+          ],
+          [
+            "oyun ekonomisi",
+            16
+          ],
+          [
+            "boss dengesi",
+            16
+          ],
+          [
+            "zindan tasarla",
+            16
+          ],
+          [
+            "zindan tasarimi",
+            16
+          ],
+          [
+            "item dengesi",
+            16
+          ],
+          [
+            "esya dengesi",
+            16
+          ],
+          [
+            "odul dongusu",
+            14
+          ],
+          [
+            "pet sistemi",
+            12
+          ],
+          [
+            "fazla guclu",
+            10
+          ],
+          [
+            "drop rate",
+            14
+          ],
+          [
+            "game balance",
+            14
+          ],
+          [
+            "exp curve",
+            14
+          ],
+          [
+            "loot table",
+            14
+          ],
+          [
+            "game economy",
+            14
+          ],
+          [
+            "oyun tasarimi",
+            12
+          ]
+        ],
+        "terms": [
+          [
+            "denge",
+            6
+          ],
+          [
+            "dengesi",
+            6
+          ],
+          [
+            "dengele",
+            8
+          ],
+          [
+            "drop",
+            6
+          ],
+          [
+            "exp",
+            4
+          ],
+          [
+            "zindan",
+            6
+          ],
+          [
+            "boss",
+            6
+          ],
+          [
+            "ekonomi",
+            4
+          ],
+          [
+            "loot",
+            6
+          ],
+          [
+            "nerf",
+            8
+          ]
+        ],
+        "excludeTerms": [
+          "emscripten",
+          "webgl",
+          "cmake"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "code_mapper"
+      ],
+      "companions": {
+        "agents": [
+          "oyun-tasarimcisi"
+        ],
+        "skills": [
+          "game-designer"
+        ],
+        "mcp": []
+      }
+    },
+    {
+      "id": "3d-asset-pipeline",
+      "match": {
+        "priority": 69,
+        "phrases": [
+          [
+            "3d model",
+            16
+          ],
+          [
+            "3d modeli",
+            16
+          ],
+          [
+            "glb export",
+            16
+          ],
+          [
+            "glb disa aktar",
+            16
+          ],
+          [
+            "gltf export",
+            16
+          ],
+          [
+            "fbx export",
+            16
+          ],
+          [
+            "blender python",
+            16
+          ],
+          [
+            "blender betigi",
+            16
+          ],
+          [
+            "uv ac",
+            14
+          ],
+          [
+            "uv acma",
+            14
+          ],
+          [
+            "lod uret",
+            14
+          ],
+          [
+            "lod olustur",
+            14
+          ],
+          [
+            "rig ekle",
+            14
+          ],
+          [
+            "karakter modeli",
+            14
+          ],
+          [
+            "bina modeli",
+            14
+          ],
+          [
+            "polygon sayisi",
+            14
+          ],
+          [
+            "poligon sayisi",
+            14
+          ],
+          [
+            "texture bake",
+            14
+          ],
+          [
+            "doku bake",
+            14
+          ],
+          [
+            "3d asset",
+            14
+          ],
+          [
+            "3d varlik",
+            14
+          ]
+        ],
+        "terms": [
+          [
+            "blender",
+            14
+          ],
+          [
+            "bpy",
+            12
+          ],
+          [
+            "glb",
+            10
+          ],
+          [
+            "gltf",
+            10
+          ],
+          [
+            "fbx",
+            10
+          ],
+          [
+            "mpfb",
+            14
+          ],
+          [
+            "makehuman",
+            14
+          ],
+          [
+            "uv",
+            4
+          ],
+          [
+            "lod",
+            6
+          ],
+          [
+            "rig",
+            5
+          ]
+        ],
+        "excludeTerms": [
+          "logo",
+          "thumbnail",
+          "kucuk resim",
+          "kapak"
+        ]
+      },
+      "autoSkill": null,
+      "autoSkillMode": "load",
+      "verifier": "test_verifier",
+      "autoVerify": false,
+      "agents": [
+        "code_mapper"
+      ],
+      "companions": {
+        "agents": [
+          "varlik-uzmani"
+        ],
+        "skills": [
+          "threejs-asset-pipeline"
+        ],
         "mcp": []
       }
     }

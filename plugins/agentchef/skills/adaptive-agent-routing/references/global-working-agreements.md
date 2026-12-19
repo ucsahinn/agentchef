@@ -65,6 +65,8 @@ Rendered from `catalog/routing-profiles.json` by `scripts/render-target-artifact
 - `slide-deck`: agents `frontend_verifier`; skills `frontend-slides-ui-demo`; auto-skill `frontend-slides-ui-demo`; verifier `design_reviewer` (suggested).
 - `agent-loop-design`: agents `context_architect`; skills `loop-design-check`; auto-skill `loop-design-check`; verifier `code_reviewer` (suggested).
 - `site-perimeter-audit`: agents `security_auditor`; skills `web-perimeter-owasp`; auto-skill `web-perimeter-owasp`; verifier `security_auditor` (suggested).
+- `game-design-balance`: agents `code_mapper`; skills none; auto-skill none; verifier `test_verifier` (suggested).
+- `3d-asset-pipeline`: agents `code_mapper`; skills none; auto-skill none; verifier `test_verifier` (suggested).
 <!-- agentchef:routing-profiles:end -->
 
 ## Canonical Skill Ownership

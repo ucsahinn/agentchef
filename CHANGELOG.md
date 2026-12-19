@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Routing: two new profiles. `game-design-balance` sends balance, economy, drop
+  rate, EXP curve, dungeon and boss prompts to the `oyun-tasarimcisi` agent with
+  the `game-designer` skill. `3d-asset-pipeline` sends Blender, glTF/GLB/FBX, UV,
+  LOD, rig and MPFB prompts to the `varlik-uzmani` agent with the
+  `threejs-asset-pipeline` skill.
+- Routing: `video-edit-render` now names `video-kurgucu` for the edit and render
+  ahead of `kare-dogrulayici` for the frame check, and adds `video-kontrol`.
+- Evals: ten routing corpus cases cover the new profiles and the video companion.
+
 ## 1.14.2 - 2026-12-17
 
 - Codex agents: nickname candidates are ASCII again. Codex accepts only letters,

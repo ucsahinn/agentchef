@@ -689,7 +689,17 @@
     ["otomatik ajan donusu sonsuza girmesin diye ne yapmali", "agent-loop-design"],
     ["kendi sitemde acik kalmis dosya var mi tara, .git falan", "site-perimeter-audit"],
     ["check my site for CORS and header problems", "site-perimeter-audit", ["security-sensitive"]],
-    ["sitemin guvenlik basliklari eksik mi bak", "site-perimeter-audit"]
+    ["sitemin guvenlik basliklari eksik mi bak", "site-perimeter-audit"],
+    ["metin2 sunucusunda drop oranı çok yüksek, dengele", "game-design-balance"],
+    ["exp tablosunu yeniden ayarla 99 seviyeye kadar", "game-design-balance"],
+    ["bu boss çok güçlü, boss dengesi bozuk", "game-design-balance"],
+    ["yeni zindan tasarla ödülleri ile birlikte", "game-design-balance"],
+    ["oyun ekonomisi enflasyon yapıyor yang çok birikiyor", "game-design-balance"],
+    ["blender'da bina modelini glb dışa aktar", "3d-asset-pipeline"],
+    ["karakter modeli için lod oluştur poligon sayısını düşür", "3d-asset-pipeline"],
+    ["mpfb ile insan karakteri üret ve rig ekle", "3d-asset-pipeline"],
+    ["fbx export sonrası dokular kayboluyor", "3d-asset-pipeline"],
+    ["bu klibi dikey yap altyazı göm ve ses seviyesini düzelt", "video-edit-render"]
   ],
   "negatives": [
     "devam et",
