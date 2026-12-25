@@ -1,5 +1,17 @@
 # Release Notes
 
+## v1.14.4 - 2026-12-25
+
+AgentChef 1.14.4 is a small fix release: two everyday Turkish phrasings no
+longer bring up unrelated suggestions.
+
+### What Changed
+
+- Saying that you are not telling something ("söylemiyorum") is no longer read
+  as a fault report. A program that does not tell you something still is.
+- Mentioning a connection to a server no longer suggests the MCP workflow.
+  Requests that name MCP still do.
+
 ## v1.14.3 - 2026-12-19
 
 AgentChef 1.14.3 sends more kinds of requests straight to the right specialist.
