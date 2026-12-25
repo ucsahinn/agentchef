@@ -69,7 +69,7 @@ node scripts/plan-install.mjs --all --json --redact-paths
 
 ```text
 AgentChef enterprise routing board
-Profiles: 48
+Profiles: 50
 Policy: route matches are recommendations; delegation is conditional; roles run on the catalog worker model and inherit reasoning effort.
 
 Routing visibility contract:
