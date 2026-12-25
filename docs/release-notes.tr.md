@@ -9,8 +9,8 @@ ilgisiz öneri getirmez.
 
 - Bir şeyi söylemediğinizi anlatmanız ("söylemiyorum") artık hata bildirimi
   sayılmaz. Programın bir şeyi söylememesi hâlâ hata bildirimidir.
-- Sunucu bağlantısından söz etmek artık MCP iş akışını önermez. MCP'yi adıyla
-  anan istekler önermeye devam eder.
+- Sunucu bağlantısından söz etmek artık MCP iş akışını güçlü eşleşme saymaz.
+  MCP sunucu bağlantısını adıyla anan istekler artık bu iş akışına gider.
 
 ## v1.14.3 - 2026-12-19
 

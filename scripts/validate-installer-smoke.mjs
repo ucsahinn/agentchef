@@ -112,6 +112,18 @@ function runInstallerPreview(codexHome, agentsHome) {
   });
 }
 
+// A global npm install puts the Codex shim next to node, so the no-Codex
+// environment gets a directory that holds node alone.
+let isolatedNode = null;
+function isolatedNodeDirectory() {
+  if (isolatedNode) return isolatedNode;
+  isolatedNode = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-node-only-"));
+  process.on("exit", () => fs.rmSync(isolatedNode, { recursive: true, force: true }));
+  if (process.platform === "win32") fs.copyFileSync(process.execPath, path.join(isolatedNode, "node.exe"));
+  else fs.symlinkSync(process.execPath, path.join(isolatedNode, "node"));
+  return isolatedNode;
+}
+
 function envWithoutCodexCli() {
   const env = {
     ...process.env,
@@ -124,12 +136,7 @@ function envWithoutCodexCli() {
 
   delete env.AGENTCHEF_TEAM_CODEX_COMMAND;
 
-  // A global npm install puts the Codex shim next to node, so that directory
-  // stays on PATH only when it holds no Codex. The child starts by full path.
-  const pathEntries = [];
-  const nodeDirectory = path.dirname(process.execPath);
-  const codexNames = process.platform === "win32" ? ["codex.exe", "codex.cmd"] : ["codex"];
-  if (!codexNames.some((name) => fs.existsSync(path.join(nodeDirectory, name)))) pathEntries.push(nodeDirectory);
+  const pathEntries = [isolatedNodeDirectory()];
   if (process.platform === "win32") {
     const systemRoot = process.env.SystemRoot || "C:\\Windows";
     pathEntries.push(path.join(systemRoot, "System32"));
