@@ -1,6 +1,6 @@
 ---
 name: godot-patterns
-description: "Godot 4 GDScript patterns and headless tests. Use when writing, reviewing, or testing GDScript, scenes, signals, or .tres files, or fixing a Godot bug. (TR: Godot, oyun, sahne, oyuncu, düşman)"
+description: "Godot 4 GDScript patterns and headless tests. Use for reusable GDScript code patterns and test setup; a project's own Godot rules skill comes first. (TR: Godot, oyun, sahne, oyuncu, düşman)"
 ---
 
 # Godot Patterns

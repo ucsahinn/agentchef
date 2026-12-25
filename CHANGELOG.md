@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Codex agreement: helpers start with `fork_turns="none"` and a self-contained
+  brief. The default copies the whole parent history into every helper.
+- Routing skill: the per-task agent limit now lives only in the working
+  agreement; the skill named a different number.
+- `godot-patterns` yields to a project's own Godot rules skill.
+
 ## 1.14.4 - 2026-12-25
 
 - Routing: a speaker's own "söylemiyorum" no longer reads as a fault report, and a sentence that

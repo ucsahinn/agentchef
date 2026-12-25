@@ -28,6 +28,7 @@
 - Role selection is automatic when delegation is useful; keep the session's own model and profile, let roles run on the catalog worker model with inherited reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
 <!-- target:codex -->
 - Role ids are snake_case (`code_mapper`).
+- Start every helper with `fork_turns="none"` and a self-contained brief. The default (`all`) copies the whole parent history into the helper, often more than 100K uncached tokens before it does any work. Use `all` only when the brief cannot carry the context the helper needs, and say why.
 <!-- /target:codex -->
 <!-- target:claude -->
 - Role ids are hyphenated (`code-mapper`).
