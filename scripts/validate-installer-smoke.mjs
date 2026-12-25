@@ -122,14 +122,19 @@ function envWithoutCodexCli() {
     if (key.toLowerCase() === "path") delete env[key];
   }
 
+  delete env.AGENTCHEF_TEAM_CODEX_COMMAND;
+
+  // A global npm install puts the Codex shim next to node, so that directory
+  // stays on PATH only when it holds no Codex. The child starts by full path.
   const pathEntries = [];
+  const nodeDirectory = path.dirname(process.execPath);
+  const codexNames = process.platform === "win32" ? ["codex.exe", "codex.cmd"] : ["codex"];
+  if (!codexNames.some((name) => fs.existsSync(path.join(nodeDirectory, name)))) pathEntries.push(nodeDirectory);
   if (process.platform === "win32") {
     const systemRoot = process.env.SystemRoot || "C:\\Windows";
-    pathEntries.push(path.dirname(process.execPath));
     pathEntries.push(path.join(systemRoot, "System32"));
     env.Path = pathEntries.join(path.delimiter);
   } else {
-    pathEntries.push(path.dirname(process.execPath));
     env.PATH = pathEntries.join(path.delimiter);
   }
   return env;
