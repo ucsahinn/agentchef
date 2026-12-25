@@ -22,6 +22,7 @@
 - Classify non-trivial work against installed agents, skills, MCPs, and profile/config flags, then use the narrowest useful route; use `$adaptive-agent-routing` when routing details, aliases, specialist ownership, or surface placement materially affect the task.
 - Role selection is automatic when delegation is useful; keep the session's own model and profile, let roles run on the catalog worker model with inherited reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
 - Role ids are snake_case (`code_mapper`).
+- Start every helper with `fork_turns="none"` and a self-contained brief. The default (`all`) copies the whole parent history into the helper, often more than 100K uncached tokens before it does any work. Use `all` only when the brief cannot carry the context the helper needs, and say why.
 - Prefer the matching specialist over `general-purpose` whenever one fits (search work: Explore or `code-mapper`); spawn `general-purpose` only when none fits.
 - Treat `agents.max_threads = 10` (alias of `agents.max_concurrent_threads_per_session`) as a capacity ceiling, not a target. Size the workers per task to the work and to the live capacity recommendation (`beyin kapasite`, or free RAM at 1.5 GB per worker), never above 8; a request above the recommendation is refused with the measured reason (a coordinator is not counted).
 - "Takım koşusu" (team run) means `beyin takim`, the AgentChef team run with Codex workers and the `baslat`/`birlestir` gates.
