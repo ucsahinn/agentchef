@@ -125,12 +125,14 @@ test("an attention opener, a noun use or a later version is no confident request
   const high = (task) => recommendProfiles(profiles, task).filter((entry) => entry.confidence === "high").map((entry) => entry.profile.id);
   for (const task of [
     "bak, dün deploy ettik", "bak dün deploy ettik her şey yolunda", "tag filter çalışıyor", "release date alanını göster",
+    "sebebini şimdilik söylemiyorum", "eski cihazın bağlantısı var sunucuya",
     "notları ekibe dağıt", "bunu geri getir", "Ali bugün toplantıya gelmiyor", "diğer sürüme bakarız buna", "paketi kur", "özetle şimdi, sürüm ne oldu",
   ]) assert.deepEqual(high(task), [], task);
   for (const [task, id] of [
     ["giriş formunu güvenlik açısından değerlendir", "security-sensitive"], ["güvenlik açıklarını göster", "security-sensitive"],
     ["giriş ekranını güvenlik açısından değerlendir", "security-sensitive"], ["menüyü küçült", "frontend-ui"],
-    ["sunucu bağlantısı kopuyor", "server-operations"], ["yeni sürüme geç", "release-or-publish"],
+    ["sunucu bağlantısı kopuyor", "server-operations"], ["yeni sürüme geç", "release-or-publish"], ["mcp bağlantısı kopuyor düzelt", "mcp-connector-change"],
+    ["mcp baglantisi kopuyor duzelt", "mcp-connector-change"], ["derleyici hangi satırda patladığını söylemiyor", "bug-root-cause"],
   ]) assert.equal(high(task)[0], id, task);
 });
 
