@@ -287,7 +287,7 @@ const FAULT_PROFILE = "bug-root-cause";
 const FAULT_WEIGHT = 9;
 const FAULT_RIVAL = 9;
 const FAULT = whole(`[a-z]{2,}m${I}yo(?:r(?:l${V}r)?)?|[a-z]{2,}${V}m${I}yo(?:ru[mz])?`);
-const SPEAKER = /^(?:iste|soyle(?!n?miyor$)|bil(?!d)|gerek|anla(?!sil)|sev|inan|hatirla|dusun|uyu(?!s)|merak|begen|hosla|tani(?!ml|n)|katil(?!amiyor$)|acik|yetis|farket|konus(?!muyor$)|ilgilen)/;
+const SPEAKER = /^(?:iste|soyle(?=[a-z]*yoru[mz]$)|bil(?!d)|gerek|anla(?!sil)|sev|inan|hatirla|dusun|uyu(?!s)|merak|begen|hosla|tani(?!ml|n)|katil(?!amiyor$)|acik|yetis|farket|konus(?!muyor$)|ilgilen)/;
 // "param yetmiyor", "hoşuma gitmiyor": the owner of the trouble is the speaker.
 const PERSONAL = /^(?:param(?:iz)?|vaktim(?:iz)?|zamanim(?:iz)?|omrum|hosuma|canim|keyfim|aklim[ai]?|kafam|icim(?:den)?|moralim|sabrim)$/;
 // Told in the past, only verbs that describe software: "yüklenmedi" is a fault,

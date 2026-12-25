@@ -9,8 +9,8 @@ longer bring up unrelated suggestions.
 
 - Saying that you are not telling something ("söylemiyorum") is no longer read
   as a fault report. A program that does not tell you something still is.
-- Mentioning a connection to a server no longer suggests the MCP workflow.
-  Requests that name MCP still do.
+- Mentioning a connection to a server no longer makes the MCP workflow a
+  confident match. Requests that name an MCP server connection now do.
 
 ## v1.14.3 - 2026-12-19
 

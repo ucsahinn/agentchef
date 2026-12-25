@@ -3,10 +3,12 @@
 ## 1.14.4 - 2026-12-25
 
 - Routing: a speaker's own "söylemiyorum" no longer reads as a fault report, and a sentence that
-  only mentions a connection to a server no longer routes to `mcp-connector-change`.
+  only mentions a connection to a server no longer routes to `mcp-connector-change`
+  with high confidence. A request that names an MCP server connection now does.
 - Checks: the expected-output pages list all 50 routing profiles; the 1.14.3 CI
   run failed on the old count. The installer smoke test for a machine without
-  Codex also works when Codex is installed next to Node.
+  Codex also works when Codex is installed next to Node: it runs with a
+  directory that holds Node alone.
 
 ## 1.14.3 - 2026-12-19
 
