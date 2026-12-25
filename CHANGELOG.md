@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Routing: a speaker's own "söylemiyorum" no longer reads as a fault report, and a sentence that
+  only mentions a connection to a server no longer routes to `mcp-connector-change`.
+
 ## 1.14.3 - 2026-12-19
 
 - Routing: two new profiles. `game-design-balance` sends balance, economy, drop
