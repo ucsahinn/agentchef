@@ -1,5 +1,17 @@
 # Sürüm Notları
 
+## v1.14.4 - 2026-12-25
+
+AgentChef 1.14.4 küçük bir düzeltme sürümüdür: iki gündelik ifade artık
+ilgisiz öneri getirmez.
+
+### Neler Değişti
+
+- Bir şeyi söylemediğinizi anlatmanız ("söylemiyorum") artık hata bildirimi
+  sayılmaz. Programın bir şeyi söylememesi hâlâ hata bildirimidir.
+- Sunucu bağlantısından söz etmek artık MCP iş akışını önermez. MCP'yi adıyla
+  anan istekler önermeye devam eder.
+
 ## v1.14.3 - 2026-12-19
 
 AgentChef 1.14.3, daha fazla isteği doğrudan doğru uzmana gönderir.

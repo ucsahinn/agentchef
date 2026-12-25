@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.4 - 2026-12-25
 
 - Routing: a speaker's own "söylemiyorum" no longer reads as a fault report, and a sentence that
   only mentions a connection to a server no longer routes to `mcp-connector-change`.
