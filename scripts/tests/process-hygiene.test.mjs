@@ -578,3 +578,19 @@ test("a manual stale cleanup on Windows uses taskkill /T /F", async () => {
   terminateStaleCandidates(report.cleanupCandidates, { processes, now, platform: "win32", spawnSync(command, args) { calls.push([command, args]); return { status: 0 }; } });
   assert.deepEqual(calls, [["taskkill.exe", ["/PID", "400", "/T", "/F"]]]);
 });
+
+test("session-end outcome records are capped at the newest 50", (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-outcomes-"));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const outcomes = path.join(temp, "agentchef-session-end", "outcomes");
+  fs.mkdirSync(outcomes, { recursive: true, mode: 0o700 });
+  for (let i = 0; i < 60; i += 1) fs.writeFileSync(path.join(outcomes, `${1700000000000 + i}-aaaa.json`), "{}");
+  fs.writeFileSync(path.join(outcomes, "keep.txt"), "not ours");
+  const script = path.join(testDir, "..", "..", "plugins", "agentchef", "scripts", "codex-process-hygiene.mjs");
+  const result = spawnSync(process.execPath, [script, "--owned-sweep-state", path.join(temp, "missing.json"), "--apply", "--delay-ms", "0"], { encoding: "utf8", env: { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp } });
+  assert.equal(result.status, 0, result.stderr);
+  const names = fs.readdirSync(outcomes).filter((name) => name.endsWith(".json")).sort();
+  assert.equal(names.length, 50);
+  assert.equal(names[0], "1700000000011-aaaa.json");
+  assert.ok(fs.existsSync(path.join(outcomes, "keep.txt")));
+});

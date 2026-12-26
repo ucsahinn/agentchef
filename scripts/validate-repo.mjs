@@ -217,7 +217,7 @@ const deniedExtensions = new Set([
 ]);
 
 const ignoredDirs = new Set([
-  ".git", ".serena", ".agentspace", "node_modules", "dist", "build", "coverage", ".next", "tmp", "temp",
+  ".git", ".serena", ".agentspace", ".beyin", "node_modules", "dist", "build", "coverage", ".next", "tmp", "temp",
   "agent-results"
 ]);
 // Machine-local agent state: AgentSpace notifications and Claude Code's

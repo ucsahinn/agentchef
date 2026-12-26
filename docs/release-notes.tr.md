@@ -18,6 +18,8 @@ izni kapatır.
   PowerShell süreci açık tutmaz. Her biri yaklaşık 60 MB yer kaplıyordu.
 - Claude Code, izinli bir okuma komutunu program çalıştıran ya da dosya yazan
   bir komuta çeviren `rg --pre` gibi nadir seçeneklerde yeniden sorar.
+- Kaydedilmemiş işten başlayan takım koşusu, değiştirilmiş bir kimlik bilgisi
+  dosyasını Git zaten izliyor olsa bile işçilere kopyalamaz.
 
 ## v1.14.4 - 2026-12-25
 
