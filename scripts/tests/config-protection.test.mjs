@@ -59,6 +59,10 @@ test("G8: a settings change asks only when it takes a guard away", () => {
   assert.equal(decide({ tool_name: "Write", tool_input: { file_path: "/r/.claude/settings.json", content: '{"model": "x"}' } }, {}, no), null);
   const oneOff = '{"env":{"AGENTCHEF_INTENT_INDEX":"off"}}', twoOff = '{"env":{"AGENTCHEF_INTENT_INDEX":"off","AGENTCHEF_VERIFIER_GATE":"off"}}';
   assert.equal(decide({ tool_name: "Write", tool_input: { file_path: "/h/.claude/settings.json", content: twoOff } }, {}, yes, () => oneOff)?.decision, "ask");
+  const listed = (ids) => JSON.stringify({ env: { AGENTCHEF_HOOKS_DISABLED: ids } });
+  assert.equal(decide({ tool_name: "Write", tool_input: { file_path: "/h/.claude/settings.json", content: listed("skill-usage,git-bypass-guard") } }, {}, yes, () => listed("skill-usage"))?.decision, "ask");
+  const never = 'model = "x"\napproval_policy = "never"\n';
+  assert.equal(decide({ tool_name: "Edit", tool_input: { file_path: "/h/.codex/config.toml", old_string: '"x"\n', new_string: '"x"\n\n' } }, {}, yes, () => never), null, "a blank line above an existing setting is no change");
   const toml = 'model = "x"\r\nsandbox_mode = "workspace-write"\r\n';
   const tomlEdit = (old_string, new_string) => decide({ tool_name: "Edit", tool_input: { file_path: "/h/.codex/config.toml", old_string, new_string } }, {}, yes, () => toml)?.decision ?? null;
   assert.equal(tomlEdit('"x"\nsandbox_mode = "workspace-write"', '"x"\nsandbox_mode = "danger-full-access"'), "ask");

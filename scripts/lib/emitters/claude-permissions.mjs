@@ -104,7 +104,9 @@ const criticalAskRules = [
 ];
 // A plain push is an ordinary step; only the forms that rewrite or remove
 // remote history keep asking: +ref forces and :ref deletes.
-const rewritingPushForms = ["*--force*", "-f *", "* -f", "* -f *", "-uf *", "* -uf *", "-fu *", "* -fu *", "* +*", "*--delete*", "-d *", "* -d *", "* :*", "*--mirror*"];
+// Each flag needs its bare form too: with a second wildcard in front, a trailing
+// " *" no longer matches a command that ends there.
+const rewritingPushForms = ["*--force*", "*--delete*", "*--mirror*", "* +*", "* :*", ...["-f", "-uf", "-fu", "-d"].flatMap((flag) => [flag, `${flag} *`, `* ${flag}`, `* ${flag} *`])];
 const criticalAskNarrowing = {
   "Bash(git push *)": ["git push", "git -C * push"].flatMap((push) => rewritingPushForms.map((form) => `Bash(${push} ${form})`))
 };

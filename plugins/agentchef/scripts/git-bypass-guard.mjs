@@ -47,17 +47,26 @@ function normalize(text) {
 // A commit message may mention the flags; drop -m/--message values before
 // matching. A quoted-delimiter heredoc body is literal text, so it is dropped
 // too. A value that still runs a command substitution is kept and checked.
-const MESSAGE = /(?:^|\s)(-[a-z]*m|--message)(?:=|\s+)("(?:[^"\\$]|\\.|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'|[^\s;&|]+)/g;
+// A double-quoted value may hold a $(command) with quotes of its own.
+const QUOTED = String.raw`"(?:[^"\\$]|\\.|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'`;
+const MESSAGE = new RegExp(String.raw`(?:^|\s)(-[a-z]*m|--message)(?:=|\s+)(${QUOTED}|[^\s;&|]+)`, "g");
+// Only git's own -C names a folder; for pwsh -C is the command to run.
+const GIT_FOLDER = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-C\s+dir\s+|-(?!C\s)[\w.-]+(?:=\S+)?\s+)*?-C\s+)(${QUOTED}|\$\([^()]*\))`, "g");
 function withoutMessages(text) {
   const executed = [];
-  const rest = text
+  const keepExecuted = (value) => { if (/\$\(|`/.test(value)) executed.push(value); };
+  let rest = text
     .replace(/<<-?\s*(['"])(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, " ")
     .replace(/[\\`]\r?\n/g, " ")                      // a continued line is one command
-    .replace(/(\s-C\s+)(?:"[^"\n$`]*"|'[^'\n]*')/g, "$1dir") // a quoted folder may hold ( ) & ;
     .replace(MESSAGE, (match, flag, value) => {
-      if (/\$\(|`/.test(value)) executed.push(value);
+      keepExecuted(value);
       return flag !== "--message" && skipsHooks(flag) ? " -n " : " ";
     });
+  // A folder may hold ( ) & ; and git takes several -C, one per pass.
+  for (let before = ""; before !== rest;) {
+    before = rest;
+    rest = rest.replace(GIT_FOLDER, (match, head, value) => { keepExecuted(value); return `${head}dir`; });
+  }
   return [rest, ...executed].join("\n");
 }
 

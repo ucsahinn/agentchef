@@ -2,7 +2,7 @@ const LABEL = String.raw`(?<![A-Za-z0-9])(?:(?:pg)?password|passwd|parola|[sş][
 // A value that only names where the secret lives is not one: an environment
 // lookup with nothing after it, or a member expression in code. A fallback
 // literal behind the lookup is still checked.
-const REFERENCE = String.raw`(?:["'\x60]?(?:(?:process|import\.meta)\.env(?:\.\w+|\[["']\w+["']\])|os\.environ(?:\[["']\w+["']\]|\.get\(["']\w+["']\))|os\.getenv\(["']\w+["']\)|\$env:\w+|\$\{\w+\}|\$\{\{[^}\n]*\}\})["'\x60]?[ \t]*(?:[,;)}\r\n]|$)|[a-z]+(?:\.[a-z]+)+[ \t]*[,;)])`;
+const REFERENCE = String.raw`(?:["'\x60]?(?:(?:process|import\.meta)\.env(?:\.\w+|\[["']\w+["']\])|os\.environ(?:\[["']\w+["']\]|\.get\(["']\w+["']\))|os\.getenv\(["']\w+["']\)|\$env:\w+|\$\{\w+\}|\$\{\{[^}\n]*\}\})["'\x60]?[ \t]*(?:[,;)}\r\n]|$)|[a-z]+(?:\.[a-z_]+)+[ \t]*[,;)]|(?:this|self|response|res|result|data|body|page|request|req|config|settings|options|args)(?:\.[a-z_]+)+[ \t]*(?:[\r\n]|$))`;
 const SECRET_PATTERNS = [
   ["private-key", /-----BEGIN(?: [A-Z0-9]+)? PRIVATE KEY(?: BLOCK)?-----/i],
   ["openai-key", /\bsk-[A-Za-z0-9_-]{20,}\b/],
