@@ -133,8 +133,11 @@ test("a labelled key is reported as the key it is; JSON and prefixed names count
   const key = `AIza${"Sy3dK9fQ2mZx7Lw1Rb8Tn4Vc6Hj0Pg5Ua".padEnd(35, "e")}`;
   assert.equal(secretLikeCategory(`apiKey = "${key}"`), "google-api-key");
   const value = ["hunter2", "correct", "horse"].join("-");
-  for (const line of [`DB_PASSWORD=${value}`, `"password": "${value}"`, `"refresh_token": "${value}"`, `ŞİFRE=${value}`]) {
+  for (const line of [`DB_PASSWORD=${value}`, `"password": "${value}"`, `"refresh_token": "${value}"`, `PGPASSWORD=${value}`, `AWS_SECRET_ACCESS_KEY=${value}`, `password = process.env.X || "${value}"`, `password: ${value.replaceAll("-", ".")}`, `ŞİFRE=${value}`]) {
     assert.equal(secretLikeCategory(line), "labeled-secret", line.split(/[=:]/)[0]);
   }
   assert.equal(secretLikeCategory("tokenizer: something-longer-here"), null);
+  for (const line of ['"input_tokens": 190000', "DB_PASSWORD: process.env.DB_PASSWORD", "next_page_token: response.nextPageToken,", 'secret = os.environ["X_SECRET"]', "API_TOKEN=${{ secrets.API_TOKEN }}"]) {
+    assert.equal(secretLikeCategory(line), null, line);
+  }
 });

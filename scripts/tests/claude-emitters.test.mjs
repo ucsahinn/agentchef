@@ -95,8 +95,7 @@ test("the ask list keeps only the questions for what cannot be taken back or lea
     ...["login", "logout", "refresh", "setup-git", "switch", "token"].map((verb) => `Bash(gh auth ${verb} *)`),
     "Bash(gh config get *token*)", "Bash(gh release delete *)", "Bash(gh repo delete *)",
     "Bash(git branch --delete *)", "Bash(git branch -D *)",
-    "Bash(git push * -f *)", "Bash(git push -f *)", "Bash(git push * -f)", "Bash(git push * +*)", "Bash(git push *--force*)", "Bash(git push *--mirror*)",
-    "Bash(git push *--delete*)", "Bash(git push -d *)", "Bash(git push * -d *)", "Bash(git push * :*)", "Bash(git -C * push *--force*)", "Bash(git -C * push * -f*)",
+    ...["git push", "git -C * push"].flatMap((push) => ["*--force*", "-f *", "* -f", "* -f *", "-uf *", "* -uf *", "-fu *", "* -fu *", "* +*", "*--delete*", "-d *", "* -d *", "* :*", "*--mirror*"].map((form) => `Bash(${push} ${form})`)),
     "Bash(git tag --delete *)", "Bash(git tag -d *)",
     "Bash(kill *)", "Bash(killall *)",
     "Bash(npm publish *)", ...scripts.map((script) => `Bash(npm run ${script} *)`),
@@ -115,7 +114,7 @@ test("the ask list keeps only the questions for what cannot be taken back or lea
   // The PowerShell tool has its own rules: every critical command asks there too.
   const powershell = expected.filter((rule) => rule.startsWith("Bash(") && !rule.includes("config get")).map((rule) => rule.replace("Bash(", "PowerShell("));
   assert.deepEqual(permissions.ask, [...new Set([...expected, ...powershell, ...guards])].sort());
-  assert.equal(permissions.ask.length, 167);
+  assert.equal(permissions.ask.length, 199);
   for (const dropped of ["Bash(git push *)", "Bash(git commit *)", "Bash(npm install *)", "Bash(rm *)", "Bash(node --check *)", "Bash(npx.cmd skills list *)", "Bash(gh auth status *)", "Bash(npm run *)"]) {
     assert.equal(permissions.ask.includes(dropped), false, `${dropped} no longer asks`);
     assert.equal(permissions.allow.includes(dropped), false, `${dropped} is not auto-allowed either`);

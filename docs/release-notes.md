@@ -9,8 +9,8 @@ closes the gaps found in a full review of both runtimes.
 
 - On Windows, Codex now really stops a commit or push that skips the hooks.
   Before, the guard ran but its answer was lost.
-- Claude Code asks before every form of force push and before a remote branch
-  is deleted, in the PowerShell tool too.
+- Claude Code also asks before the less common spellings of a force push or a
+  remote branch deletion, in the PowerShell tool too.
 - Credential files are off limits on every drive, not only in the open folder.
 - Claude Code asks before an edit to its own or Codex's settings that would
   remove a protection. Other settings edits pass as before.

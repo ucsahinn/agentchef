@@ -104,8 +104,9 @@ const criticalAskRules = [
 ];
 // A plain push is an ordinary step; only the forms that rewrite or remove
 // remote history keep asking: +ref forces and :ref deletes.
+const rewritingPushForms = ["*--force*", "-f *", "* -f", "* -f *", "-uf *", "* -uf *", "-fu *", "* -fu *", "* +*", "*--delete*", "-d *", "* -d *", "* :*", "*--mirror*"];
 const criticalAskNarrowing = {
-  "Bash(git push *)": ["Bash(git push *--force*)", "Bash(git push -f *)", "Bash(git push * -f)", "Bash(git push * -f *)", "Bash(git push * +*)", "Bash(git push *--delete*)", "Bash(git push -d *)", "Bash(git push * -d *)", "Bash(git push * :*)", "Bash(git push *--mirror*)", "Bash(git -C * push *--force*)", "Bash(git -C * push * -f*)"]
+  "Bash(git push *)": ["git push", "git -C * push"].flatMap((push) => rewritingPushForms.map((form) => `Bash(${push} ${form})`))
 };
 export function emitClaudePermissions(rulesText) {
   const allow = new Set();

@@ -4,20 +4,25 @@
 
 - Codex git guard: on Windows the hook now blocks. PowerShell turned its exit
   code 2 into 1, which Codex does not treat as a block. The guard also covers
-  every Codex shell tool, reads a quoted `git -C "path"`, and ignores commit
-  messages and patch text.
-- Claude Code permissions: every form of force push and remote branch deletion
-  asks, `rg --hostname-bin` and `gitleaks --redact=` ask, and the critical
+  every Codex shell tool, sees `-n` around a heredoc or substituted message, on a
+  continued line, and after a quoted `git -C "path"`, and catches
+  `git config unset core.hooksPath`. Attached messages (`-m"text"`), `-uno`, and
+  patch text no longer block.
+- Claude Code permissions: the short, clustered, and refspec forms of force push
+  and remote branch deletion ask too, also after `git -C <dir>`. `rg --hostname-bin` and `gitleaks --redact=` ask, and the critical
   questions also cover the PowerShell tool.
 - Claude Code permissions: the credential-file deny rules cover every drive, not
   only the opened folder, and add the GitHub, Codex, and Claude sign-in files.
 - Config protection asks before a settings edit that removes a hook or deny rule,
   switches hooks off, or opens the sandbox or approval policy.
 - Secret detection: names such as `DB_PASSWORD`, quoted JSON names, and Turkish
-  names count; a key-shaped value is reported as the key it is.
+  names count; a key-shaped value is reported as the key it is. A plain
+  environment lookup is no longer reported.
 - Team runs: a paused run still applies abort, time limits, and lease renewal; a
   worker the supervisor stopped is not started again; output above 1 MiB no
   longer fails a step; one failed progress write no longer ends the supervisor.
+- Team runs: a process check that times out no longer makes a live worker or
+  supervisor count as dead, which could start a second one.
 - Locks: a lock left without an owner, or whose process id now belongs to another
   program, is taken over. Coordination notes keep ordinary sentences that contain
   "session" or "memory".
