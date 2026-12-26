@@ -53,6 +53,17 @@ export function writeRunRecord(file, record) {
   return next;
 }
 export function updateRunRecord(file, mutator) { const lock=board.acquireCoordinationStateLock(file); try { const r=readRunRecord(file); const n=mutator(clone(r)); return writeRunRecord(file,n); } finally { lock.release(); } }
+// The owner is written right after the file is created, so a lock that stays ownerless belongs to a process that died
+// in between. A PID that now belongs to another process is no owner either.
+const OWNERLESS_LOCK_MS = 60_000;
+export function teamOperationLockIsStale(file) {
+  let owner = null;
+  try { owner = JSON.parse(fs.readFileSync(file,"utf8")); } catch (error) { if(error.code==="ENOENT") return false; }
+  if(!Number.isInteger(owner?.pid)) { try { return Date.now()-fs.statSync(file).mtimeMs>OWNERLESS_LOCK_MS; } catch { return false; } }
+  if(!isProcessAlive(owner.pid)) return true;
+  const current = owner.createdAt ? processCreatedAt(owner.pid) : null;
+  return Boolean(current&&current!==owner.createdAt);
+}
 export function acquireTeamOperationLock(file) {
   fs.mkdirSync(path.dirname(file),{recursive:true});
   for(let attempt=0;attempt<2;attempt+=1) {
@@ -61,11 +72,13 @@ export function acquireTeamOperationLock(file) {
     try { fd=fs.openSync(file,"wx"); }
     catch(error) {
       if(error.code!=="EEXIST"||attempt!==0) throw error;
-      let owner; try { owner=JSON.parse(fs.readFileSync(file,"utf8")); } catch {}
-      const current=owner?.pid&&Number.isInteger(owner.pid)?processCreatedAt(owner.pid):null;
-      const stale=Boolean(owner?.pid&&((owner.createdAt&&current&&current!==owner.createdAt)||!isProcessAlive(owner.pid)));
-      if(!stale) throw error;
-      try { fs.rmSync(file); } catch { throw error; }
+      let judged; try { judged=fs.readFileSync(file,"utf8"); } catch { continue; }
+      if(!teamOperationLockIsStale(file)) throw error;
+      // Only one process can rename the lock aside. If another one replaced it during the check, put it back.
+      const aside=`${file}.stale-${crypto.randomUUID()}`;
+      try { fs.renameSync(file,aside); } catch { throw error; }
+      if(fs.readFileSync(aside,"utf8")!==judged) { try { fs.renameSync(aside,file); } catch {} throw error; }
+      fs.rmSync(aside,{force:true});
       continue;
     }
     try { fs.writeFileSync(fd,JSON.stringify({pid:process.pid,createdAt:processCreatedAt(process.pid),lockedAt,nonce})); }

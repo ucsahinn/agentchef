@@ -101,14 +101,16 @@ export function retryTransient(factory, { max = 3, sleep = (ms) => new Promise((
   let current = null;
   const run = (async () => {
     let attempt = 0, last = null;
+    const stopped = () => current?.child?.agentChefStopped === true;
     for (;;) {
       current = factory({ attempt, threadId: last?.threadId || null });
       last = await current;
-      if ((last.exitCode === 0 && !last.failure) || attempt >= max || !isTransientFailure(last.failure)) return { ...last, retries: attempt };
+      if ((last.exitCode === 0 && !last.failure) || attempt >= max || stopped() || !isTransientFailure(last.failure)) return { ...last, retries: attempt };
       attempt += 1;
       const delay = backoffMs(attempt, { random, retryAfterMs: parseRetryAfterMs(last.failure?.message) });
       try { onRetry({ attempt, delay, failure: last.failure }); } catch { /* observer only */ }
       await sleep(delay);
+      if (stopped()) return { ...last, retries: attempt - 1 };
     }
   })();
   Object.defineProperty(run, "child", { get: () => current?.child ?? null });
@@ -299,6 +301,7 @@ export function openViewerPane({ root, state, worktree, runId, taskId, title = `
 
 export function stopChild(child, { createdAt, cmdShim = child?.agentChefCmdShim === true, platform = process.platform } = {}) {
   if (!child || !Number.isInteger(child.pid)) return false;
+  child.agentChefStopped = true; // retryTransient must not bring a stopped worker back
   if (cmdShim && platform === "win32") {
     try {
       if (!createdAt) return false;
@@ -380,6 +383,7 @@ export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId
     let done = false;
     const child = spawnImpl(invocation.command, invocation.args, { cwd: worktree, env: workerEnv({ runId, taskId, worktree, role, boardState, resources }, env), stdio: ["pipe", "pipe", "pipe"], detached: platform !== "win32", windowsHide: true, windowsVerbatimArguments: invocation.options?.windowsVerbatimArguments });
     childRef = child;
+    const noteActivity = () => { try { onActivity(); } catch { /* the next output chunk records it again */ } };
     child.agentChefCmdShim = invocation.command.toLowerCase().endsWith(".cmd") || invocation.command.toLowerCase().endsWith("cmd.exe");
     const finish = () => {
       if (done) return;
@@ -398,7 +402,7 @@ export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId
     };
     child.stdout?.on("data", (chunk) => {
       const text = String(chunk);
-      onActivity();
+      noteActivity();
       const lines = (pendingLine + text).split(/\r?\n/);
       pendingLine = lines.pop() || "";
       for (const line of lines) if (line.trim()) {
@@ -408,7 +412,7 @@ export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId
         if (result.usage && /"turn.completed"/.test(line)) { try { onUsage(result.usage, result.turns || 0); } catch { /* a budget hook must not break the stream */ } }
       }
     });
-    child.stderr?.on("data", (chunk) => { const text = String(chunk); stderr = (stderr + text).slice(-200_000); onActivity(); });
+    child.stderr?.on("data", (chunk) => { const text = String(chunk); stderr = (stderr + text).slice(-200_000); noteActivity(); });
     child.once("error", (error) => { if (!done) { result.failure = { kind: "spawn_error", message: error.message }; reject(error); } });
     child.once("close", (code, signal) => { result.exitCode = code; result.signal = signal; finish(); });
     child.stdin?.on("error", (error) => { if (error.code !== "EPIPE" && !result.failure) result.failure = { kind: "stdin_error", message: error.message }; });

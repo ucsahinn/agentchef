@@ -11,7 +11,7 @@ import { codexBinariesOnPath, isProcessAlive, openViewerPane, processCreatedAt, 
 import { createStuckDetector, nudgePrompt } from "./lib/stuck-detector.mjs";
 import { cmdShimInvocation, resolveWindowsCli } from "./lib/platform-command.mjs";
 import {
-  acquireTeamOperationLock, assignTask, assertTeamTextSafe, approvalIsValid, consumeApprovalWith, createTask,
+  acquireTeamOperationLock, teamOperationLockIsStale, assignTask, assertTeamTextSafe, approvalIsValid, consumeApprovalWith, createTask,
   addEvidence, attachReport, effectiveSandbox, headCommit, loadTeamContract, maxConcurrency, parseWorkerHandoff,
   composeWorkerPrompt, composeVerifierPrompt, renderHandoffMarkdown, readApproval,
   readRoleToml, readRunRecord, renewLease, setBrief, transitionRun,
@@ -103,7 +103,9 @@ function readRun(state, runId) {
   if (typeof runId !== "string" || !safeRunId(runId)) throw new CliUsageError("Invalid run identifier.");
   return readRunRecord(runFile(state, runId));
 }
-function git(args, cwd) { return execFileSync("git", args, { cwd, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' }, encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }).trim(); }
+// Node stops a child at 1 MiB of output by default; patches and check logs are larger.
+const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
+function git(args, cwd) { return execFileSync("git", args, { cwd, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' }, encoding: "utf8", maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }).trim(); }
 function resolveRepo(value) { const repo = path.resolve(value); if (!fs.statSync(repo).isDirectory()) throw new Error("--repo must be a directory."); git(["rev-parse", "--show-toplevel"], repo); return git(["rev-parse", "--show-toplevel"], repo); }
 function readPlan(file) {
   const stat = fs.statSync(file); if (stat.size > 128 * 1024) throw new Error("Plan file exceeds 128 KiB.");
@@ -253,7 +255,7 @@ function createSnapshot(repo, runId) {
   const ref = `refs/agentchef/snapshots/${runId}`;
   const indexFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-snapshot-")), "index");
   const env = { ...process.env, GIT_INDEX_FILE: indexFile };
-  const run = (args) => execFileSync("git", args, { cwd: repo, env, encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const run = (args) => execFileSync("git", args, { cwd: repo, env, encoding: "utf8", maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }).trim();
   try {
     run(["read-tree", "HEAD"]);
     run(["add", "--all", "--", "."]);
@@ -475,8 +477,13 @@ async function statusCommand(options) {
   return 0;
 }
 function isPidAlive(pid) { return isProcessAlive(pid); }
-// A recycled PID is not the supervisor: when a creation time was recorded it must still match.
-function supervisorProcessAlive(supervisor) { return isPidAlive(supervisor?.pid) && (!supervisor.createdAt || processCreatedAt(supervisor.pid) === supervisor.createdAt); }
+// A recycled PID is not the supervisor: when a creation time was recorded it must still match. A probe that could not
+// answer (a loaded machine) proves nothing, so the live PID counts.
+function supervisorProcessAlive(supervisor) {
+  if (!isPidAlive(supervisor?.pid)) return false;
+  const createdAt = supervisor.createdAt ? processCreatedAt(supervisor.pid) : null;
+  return !createdAt || createdAt === supervisor.createdAt;
+}
 function acquireSupervisorLock(file) {
   const lockFile = path.join(path.dirname(file), path.basename(file, ".json"), "supervisor.lock");
   fs.mkdirSync(path.dirname(lockFile), { recursive: true });
@@ -510,10 +517,9 @@ function superviseCommand(options) {
     const heartbeatAt = now();
     updateRunRecord(file, (current) => ({ ...current, supervisor: { ...current.supervisor, heartbeatAt } }));
     run = readRun(options.state, options.run);
-    if (run.status === "paused") {
-      if (active.size) { timer = setTimeout(tick, 1000); return; }
-      return;
-    }
+    // Workers still running in a paused run keep their lease, limits and abort check; nothing new starts.
+    const paused = run.status === "paused";
+    if (paused && !active.size) return;
     for (const worker of run.workers) {
       if (worker.sandbox !== "read-only" && active.has(worker.taskId) && Date.now() - Date.parse(worker.leaseRenewedAt || worker.startedAt || heartbeatAt) > CONTRACT.limits.leaseRenewMinutes * 60_000) {
         const allowOverlapTaskIds = dependencyRelatedTaskIds(run, worker.taskId);
@@ -530,7 +536,7 @@ function superviseCommand(options) {
     const controlDir = path.join(path.dirname(file), run.runId, "control");
     const abortFile = path.join(controlDir, "abort.json"), pauseFile = path.join(controlDir, "pause.json");
     if (fs.existsSync(abortFile)) { stop(); abortWorkers(options.state, file, run, JSON.parse(fs.readFileSync(abortFile, "utf8")).reason || "aborted"); return; }
-    if (fs.existsSync(pauseFile)) { stop(); updateRunRecord(file, (current) => ({ ...transitionRun(current, "paused"), history: [...current.history, { at: now(), event: "paused" }] })); return; }
+    if (!paused && fs.existsSync(pauseFile)) { stop(); updateRunRecord(file, (current) => ({ ...transitionRun(current, "paused"), history: [...current.history, { at: now(), event: "paused" }] })); return; }
     for (const worker of run.workers) {
       if (worker.status === "running" && worker.lastEventAt && Date.now() - Date.parse(worker.lastEventAt) >= CONTRACT.limits.idleWarningMinutes * 60_000 && !worker.idleWarningAt) {
         appendEvent(file, worker.taskId, { type: "idle_warning", at: now() });
@@ -540,6 +546,7 @@ function superviseCommand(options) {
       const idle = Date.now() - Date.parse(worker.lastEventAt);
       if (idle >= Number(process.env.AGENTCHEF_TEAM_IDLE_KILL_MINUTES || CONTRACT.limits.idleStopMinutes) * 60_000) { const item = active.get(worker.taskId); if (item) stopChild(item.child, { createdAt: item.createdAt }); settleWorker(file, worker.taskId, "timed_out", 1, "idle_timeout"); }
     }
+    if (paused) { timer = setTimeout(tick, 1000); return; }
     run = readRun(options.state, options.run);
     const available = Math.max(0, run.maxWorkers - active.size);
     for (const waiting of run.workers.filter(w => ['planned', 'queued'].includes(w.status) && w.dependsOn?.length)) {
@@ -656,7 +663,8 @@ function superviseCommand(options) {
       const entry = activeMap.get(worker.taskId); if (entry) stopChild(entry.child, { createdAt: entry.createdAt });
     };
     // H24: an "Exact change" brief runs on the cheap tier; H17: a scheduled fix round may carry its own effort.
-    const execBase = { worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: tierModel(worker.tier) || run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, effort: reasoningEffortFor({ briefText: item.briefText, worker }), onUsage: onBudgetUsage, onEvent, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) };
+    let activityAt = 0; // one record write a second is enough for the idle limit
+    const execBase = { worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: tierModel(worker.tier) || run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, effort: reasoningEffortFor({ briefText: item.briefText, worker }), onUsage: onBudgetUsage, onEvent, onActivity: () => { if (Date.now() - activityAt < 1000) return; updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })); activityAt = Date.now(); } };
     let execution;
     try { execution = retryTransient(({ attempt, threadId }) => spawnCodexExec({ ...execBase, resumeThreadId: threadId || worker.resumeThreadId || undefined, prompt: attempt > 0 && threadId ? TRANSIENT_RETRY_PROMPT : prompt }), { onRetry: ({ attempt, delay, failure }) => appendEvent(file, worker.taskId, { type: "transient_retry", at: now(), attempt, delayMs: delay, message: failure?.message }) }); }
     catch (error) { settleWorker(file, worker.taskId, "failed", 1, error.message); return; }
@@ -777,7 +785,7 @@ function abortCommand(options) {
   const file = runFile(options.state, options.run); const run = readRun(options.state, options.run);
   const reason = options.reason || "cancelled by conductor"; assertTeamTextSafe(reason);
   const startLock = path.join(path.dirname(file), run.runId, "start.lock");
-  if (fs.existsSync(startLock)) {
+  if (fs.existsSync(startLock) && !teamOperationLockIsStale(startLock)) {
     const controlDir = path.join(path.dirname(file), run.runId, "control"); fs.mkdirSync(controlDir, { recursive: true });
     fs.writeFileSync(path.join(controlDir, "abort.json"), JSON.stringify({ runId: run.runId, reason, requestedAt: now() }, null, 2));
     output({ ok: true, requested: "abort", runId: run.runId, deferred: true }, options.json); return 0;
@@ -802,7 +810,7 @@ function watchCommand(options) {
   tick(); return new Promise((resolve) => { const finish = () => { const latest = readRun(options.state, options.run).workers.find((entry) => entry.taskId === worker.taskId); if ((latest && TERMINAL_WORKERS.has(latest.status)) || Date.now() - started >= maxMs) resolve(0); else setTimeout(finish, 250); }; finish(); });
 }
 
-function gitBytes(args, cwd) { return execFileSync("git", args, { cwd, encoding: "buffer", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); }
+function gitBytes(args, cwd) { return execFileSync("git", args, { cwd, encoding: "buffer", maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }); }
 function porcelainPaths(cwd) {
   const fields = gitBytes(["status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd).toString("utf8").split("\0");
   const paths = [];
@@ -831,7 +839,7 @@ function committedPaths(cwd, base) {
 function deliveryPatch(worker, base, directory) {
   fs.mkdirSync(directory, { recursive: true });
   const index = path.join(directory, `${worker.taskId}.${crypto.randomUUID()}.index`);
-  const command = args => execFileSync('git', args, { cwd: worker.worktree, env: { ...process.env, GIT_INDEX_FILE: index }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const command = args => execFileSync('git', args, { cwd: worker.worktree, env: { ...process.env, GIT_INDEX_FILE: index }, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     command(['read-tree', base]); command(['add', '-A']);
     return { patch: command(['diff', '--cached', '--binary', '--full-index', '--no-ext-diff', '--no-textconv', base]), paths: command(['diff', '--cached', '--name-only', '-z', base]).toString('utf8').split('\0').filter(Boolean) };
@@ -839,7 +847,7 @@ function deliveryPatch(worker, base, directory) {
 }
 function integrationPatchTree(cwd, before, patchFile, directory) {
   const index = path.join(directory, `integration-${crypto.randomUUID()}.index`);
-  const command = args => execFileSync('git', args, { cwd, env: { ...process.env, GIT_INDEX_FILE: index, GIT_OPTIONAL_LOCKS: '0' }, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const command = args => execFileSync('git', args, { cwd, env: { ...process.env, GIT_INDEX_FILE: index, GIT_OPTIONAL_LOCKS: '0' }, encoding: 'utf8', maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   try {
     command(['read-tree', before]); command(['apply', '--cached', patchFile]);
     return command(['write-tree']);
@@ -1034,7 +1042,7 @@ function runCheck(command, cwd, timeoutMs) {
   if (!parts.length) throw new Error("An integration check cannot be empty.");
   let invocation = { command: parts[0], args: parts.slice(1) };
   if (process.platform === "win32" && /\.(?:cmd|bat)$/i.test(invocation.command)) invocation = cmdShimInvocation(invocation.command, invocation.args);
-  const result = spawnSync(invocation.command, invocation.args, { cwd, encoding: "utf8", timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: invocation.options?.windowsVerbatimArguments });
+  const result = spawnSync(invocation.command, invocation.args, { cwd, encoding: "utf8", timeout: timeoutMs, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, windowsVerbatimArguments: invocation.options?.windowsVerbatimArguments });
   const safeOutput = (value) => { try { return assertTeamTextSafe(String(value || "")).slice(0, 10_000); } catch { return "[sensitive command output omitted]"; } };
   return { command, status: result.status ?? 1, signal: result.signal || null, stdout: safeOutput(result.stdout), stderr: safeOutput(result.stderr), error: result.error?.message ? safeOutput(result.error.message) : null };
 }

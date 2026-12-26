@@ -7,7 +7,7 @@ import { EventEmitter } from "node:events";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as codexRuntime from '../lib/codex-exec.mjs';
-const { buildExecArgs, buildViewerPaneArgs, classifyFailure, isProcessAlive, parseExecEvent, processCreatedAt, resolveCodexCommand, spawnCodexExec, stopChild, workerEnv } = codexRuntime;
+const { buildExecArgs, buildViewerPaneArgs, classifyFailure, isProcessAlive, parseExecEvent, processCreatedAt, resolveCodexCommand, retryTransient, spawnCodexExec, stopChild, workerEnv } = codexRuntime;
 
 const fixture = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "fake-codex", "fake-codex.cjs");
 
@@ -275,4 +275,18 @@ test("spawnCodexExec reports usage and the turn count at each turn.completed (H1
     await execution;
     assert.deepEqual(seen, [[7, 1], [9, 2]]);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a worker the supervisor stopped is not retried, even when its error looks transient", async () => {
+  for (const when of ["running", "waiting"]) {
+    let starts = 0;
+    const child = { pid: 1 };
+    const run = retryTransient(() => {
+      starts += 1;
+      if (when === "running") child.agentChefStopped = true;
+      return Object.assign(Promise.resolve({ exitCode: 1, failure: { kind: "error", message: "stream disconnected before completion" } }), { child });
+    }, { sleep: async () => { child.agentChefStopped = true; } });
+    await run;
+    assert.equal(starts, 1, when);
+  }
 });

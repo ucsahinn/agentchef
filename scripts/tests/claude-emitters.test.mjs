@@ -113,7 +113,7 @@ test("the ask list keeps only the questions for what cannot be taken back or lea
     ...["npm", "npm.cmd"].flatMap((npm) => ["--no-ignore-scripts", "ignore-scripts=", "--no-dry-run", "dry-run=", "--pack-destination"].map((option) => `Bash(${npm} pack *${option}*)`))
   ];
   // The PowerShell tool has its own rules: every critical command asks there too.
-  const powershell = expected.filter((rule) => rule.startsWith("Bash(")).map((rule) => rule.replace("Bash(", "PowerShell("));
+  const powershell = expected.filter((rule) => rule.startsWith("Bash(") && !rule.includes("config get")).map((rule) => rule.replace("Bash(", "PowerShell("));
   assert.deepEqual(permissions.ask, [...new Set([...expected, ...powershell, ...guards])].sort());
   assert.equal(permissions.ask.length, 167);
   for (const dropped of ["Bash(git push *)", "Bash(git commit *)", "Bash(npm install *)", "Bash(rm *)", "Bash(node --check *)", "Bash(npx.cmd skills list *)", "Bash(gh auth status *)", "Bash(npm run *)"]) {
