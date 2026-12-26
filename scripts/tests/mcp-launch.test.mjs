@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -82,4 +84,17 @@ test("an npx-cached server runs in the launcher's own process only for the exact
   } finally {
     fs.rmSync(cacheRoot, { recursive: true, force: true });
   }
+});
+
+test("the Windows Codex config starts the Serena bridge from CODEX_HOME without a shell", (t) => {
+  const config = fs.readFileSync(path.join(root, "templates", "codex", "config.windows.toml"), "utf8").replace(/\r\n/g, "\n");
+  const block = config.split("[mcp_servers.serena]\n")[1].split("\n[")[0];
+  assert.match(block, /^command = "node"$/m);
+  const args = JSON.parse(block.match(/^args = (\[.*\])$/m)[1]);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-serena home-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(home, "serena-pool.mjs"), "process.stdout.write(JSON.stringify(process.argv.slice(1)));\n");
+  const result = spawnSync(process.execPath, args, { encoding: "utf8", env: { ...process.env, CODEX_HOME: home } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), [path.join(home, "serena-pool.mjs"), "bridge"]);
 });

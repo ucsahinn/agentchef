@@ -14,6 +14,8 @@ permission.
   check, because they can contain any script.
 - The routing skill and the working agreement no longer name different agent
   limits.
+- On Windows, Codex no longer keeps an extra PowerShell process open for the
+  Serena connection of every session. Each one held about 60 MB.
 
 ## v1.14.4 - 2026-12-25
 
