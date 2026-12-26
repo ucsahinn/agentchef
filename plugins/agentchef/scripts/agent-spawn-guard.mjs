@@ -23,7 +23,7 @@ const agentsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 // Search-shaped prompts (find, locate, where is; Turkish ara, bul, nerede) go
 // to the read-only explorers rather than a general-purpose agent.
-const SEARCH_PROMPT = /\b(?:search|find|locate|grep|where (?:is|are|does)|which files?|ara|arat|bul|nerede|hangi dosya)\b/i;
+const SEARCH_PROMPT = /(?<!\p{L})(?:search|find|locate|grep|where (?:is|are|does)|which files?|ara|arat|bul|nerede|hangi dosya)(?!\p{L})/iu;
 
 // The fail-open path records one short line per distinct failure (the error message, never the prompt) in the plugin
 // data directory, or the OS temp directory when there is none, so a broken install is visible once per cause instead of

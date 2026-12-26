@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { countUnscannable, maskSecret, scanDiffForSecrets, scanGitHistory } from "../lib/leak-gate.mjs";
+import { secretLikeCategory } from "../lib/secret-classifier.mjs";
 import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -126,4 +127,14 @@ test("an added line that itself starts with '++ ' is scanned, not taken as a fil
   ].join("\n");
   const findings = scanDiffForSecrets(diff);
   assert.deepEqual(findings.map((f) => [f.category, f.file]), [["aws-access-key", "notes.md"]]);
+});
+
+test("a labelled key is reported as the key it is; JSON and prefixed names count", () => {
+  const key = `AIza${"Sy3dK9fQ2mZx7Lw1Rb8Tn4Vc6Hj0Pg5Ua".padEnd(35, "e")}`;
+  assert.equal(secretLikeCategory(`apiKey = "${key}"`), "google-api-key");
+  const value = ["hunter2", "correct", "horse"].join("-");
+  for (const line of [`DB_PASSWORD=${value}`, `"password": "${value}"`, `"refresh_token": "${value}"`, `ŞİFRE=${value}`]) {
+    assert.equal(secretLikeCategory(line), "labeled-secret", line.split(/[=:]/)[0]);
+  }
+  assert.equal(secretLikeCategory("tokenizer: something-longer-here"), null);
 });

@@ -1,6 +1,5 @@
 const SECRET_PATTERNS = [
   ["private-key", /-----BEGIN(?: [A-Z0-9]+)? PRIVATE KEY(?: BLOCK)?-----/i],
-  ["labeled-secret", /\b(?:password|passwd|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|connection[_-]?string|token|secret|account[_-]?key)\s*[:=]\s*[^\s]{12,}/i],
   ["openai-key", /\bsk-[A-Za-z0-9_-]{20,}\b/],
   ["stripe-key", /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/],
   ["npm-token", /\bnpm_[A-Za-z0-9]{30,}\b/],
@@ -11,7 +10,10 @@ const SECRET_PATTERNS = [
   ["aws-access-key", /\bAKIA[0-9A-Z]{16}\b/],
   ["bearer-token", /\bbearer\s+[A-Za-z0-9._~+/-]{20,}=*/i],
   ["jwt", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
-  ["url-credentials", /\b[a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:[^\s@/]+@/i]
+  ["url-credentials", /\b[a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:[^\s@/]+@/i],
+  // Last, so a key-shaped value is reported as the key it is. A quote may close
+  // the name (JSON) and an underscore may precede it (DB_PASSWORD).
+  ["labeled-secret", /(?<![A-Za-z0-9])(?:password|passwd|parola|[sş][iıİ]fre|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|connection[_-]?string|token|secret|account[_-]?key)["']?\s*[:=]\s*[^\s]{12,}/i]
 ];
 
 // Test and fixture files legitimately carry credential-shaped values. For those paths only the weak "labeled-secret"
@@ -24,7 +26,7 @@ export function isTestPath(filePath) {
   return typeof filePath === "string" && TEST_PATH.test(filePath.replaceAll("\\", "/"));
 }
 function labeledValue(text) {
-  const match = /\b(?:password|passwd|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|connection[_-]?string|token|secret|account[_-]?key)\s*[:=]\s*([^\s]{12,})/i.exec(text);
+  const match = /(?<![A-Za-z0-9])(?:password|passwd|parola|[sş][iıİ]fre|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|connection[_-]?string|token|secret|account[_-]?key)["']?\s*[:=]\s*([^\s]{12,})/i.exec(text);
   return match ? match[1] : null;
 }
 function isPlaceholderValue(value) {
