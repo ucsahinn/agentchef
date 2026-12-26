@@ -14,7 +14,7 @@
 - Claude Code permissions: `rg --pre`, `git diff/log/show --output`,
   `gitleaks --report-path`, and `npm pack --pack-destination` ask again. The
   allow rule matched them too, so they ran a program or wrote a file unchecked.
-- `team-run --snapshot` also refuses a tracked credential file with local edits;
+- `team-run plan --snapshot` also refuses a tracked credential file with local edits;
   it checked only new files.
 - Session-end cleanup keeps its newest 50 outcome records instead of all of them,
   and repository validation skips the local `.beyin` folder.
