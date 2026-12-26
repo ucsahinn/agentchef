@@ -334,3 +334,15 @@ test("plan refuses a brief that references a file missing from the worktree, and
   const planned=node(cli,["plan","--state",state,"--json","--repo",repo,"--plan-file",path.join(temp,"plan.json"),"--run","R-lint-b"],{env});
   assert.equal(planned.status,0,planned.stderr||planned.stdout); assert.match(JSON.parse(planned.stdout).briefWarnings[0],/Done when must name at least one command/);
 });
+
+test("abort stops a worker that is still running in a paused run",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-paused-abort-")); t.after(()=>fs.rmSync(temp,{recursive:true,force:true,maxRetries:20,retryDelay:250}));
+  const {state,env,run}=makeRun(temp,"R-paused-abort",["TASK-LIMIT","TASK-SLOW"],"ok",{FAKE_CODEX_FILE_BY_TASK:"1",FAKE_CODEX_SCENARIO_BY_TASK:JSON.stringify({"TASK-LIMIT":"usage-limit","TASK-SLOW":"slow"})});
+  approveStart(state,run); assert.equal(node(cli,["start","--state",state,"--json","--run",run.runId],{env}).status,0);
+  const read=()=>JSON.parse(node(cli,["status","--state",state,"--json","--run",run.runId]).stdout).run;
+  const waitFor=async(check,ms)=>{ const until=Date.now()+ms; for(;;){ const current=read(); if(check(current)) return current; if(Date.now()>until) return null; await new Promise(res=>setTimeout(res,100)); } };
+  const paused=await waitFor(r=>r.status==="paused",20000); assert.ok(paused,"run did not pause");
+  assert.equal(paused.workers.find(w=>w.taskId==="TASK-SLOW").status,"running","the other worker keeps running");
+  assert.equal(node(cli,["abort","--state",state,"--json","--run",run.runId,"--reason","test abort while paused"],{env}).status,0);
+  assert.ok(await waitFor(r=>r.status==="aborted"&&r.workers.every(w=>w.status!=="running"),12000),"abort was not applied while paused");
+});

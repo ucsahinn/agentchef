@@ -130,7 +130,10 @@ function tableHeader(line) {
   if (!match) return null;
   const isArray = match[1] === "[[";
   if (isArray !== (match[3] === "]]")) return null;
-  return { name: isArray ? `[[${match[2]}]]` : match[2], isArray };
+  // [mcp_servers."x"] and [mcp_servers.x] are the same table; treating them as
+  // two would append a duplicate definition and break the file.
+  const name = match[2].replace(/(["'])([A-Za-z0-9_-]+)\1/g, "$2");
+  return { name: isArray ? `[[${name}]]` : name, isArray };
 }
 
 function normalizeNewlines(text) {
@@ -171,7 +174,10 @@ function parseTables(text) {
 
   function flush() {
     if (!current) return;
-    tables.set(current, currentLines.join("\n").trimEnd());
+    // Comments above the next header belong to that table, not to this one.
+    let end = currentLines.length;
+    while (end > 1 && /^\s*(?:#.*)?$/.test(currentLines[end - 1])) end -= 1;
+    tables.set(current, currentLines.slice(0, end).join("\n"));
   }
 
   for (const line of lines) {

@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { findPersistenceHooks, parseJsonc } from "../lib/supply-chain-persistence.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const scanner = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "scan-supply-chain-iocs.mjs");
 
 function repo(files) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-ioc-"));
+  const dir = tempDir("agentchef-ioc-");
   fs.mkdirSync(path.join(dir, "scripts"));
   fs.writeFileSync(path.join(dir, "scripts", "install.ps1"), "# none\n");
   fs.writeFileSync(path.join(dir, "scripts", "install.sh"), "# none\n");

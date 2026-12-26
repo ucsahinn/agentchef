@@ -3,10 +3,10 @@ import { spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const moduleUrl = new URL("../../templates/codex/serena-pool.mjs", import.meta.url);
 
@@ -42,7 +42,7 @@ function listenLoopback() {
 
 test("project-keyed Serena pool coalesces same-project starts and separates worktrees", async () => {
   const { createSerenaPool } = await import(moduleUrl.href);
-  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-"));
+  const sandbox = tempDir("serena-pool-");
   const project = path.join(sandbox, "project");
   const worktree = path.join(sandbox, "project-worktree");
   fs.mkdirSync(project);
@@ -66,7 +66,7 @@ test("project-keyed Serena pool coalesces same-project starts and separates work
 
 test("project-keyed Serena pool reclaims only its idle child after the configured TTL", async () => {
   const { createSerenaPool } = await import(moduleUrl.href);
-  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-idle-"));
+  const sandbox = tempDir("serena-pool-idle-");
   const project = path.join(sandbox, "project");
   fs.mkdirSync(project);
   const stopped = [];
@@ -92,7 +92,7 @@ test("project-keyed Serena pool reclaims only its idle child after the configure
 
 test("project-keyed Serena pool evicts a backend that exits before the next request", async () => {
   const { createSerenaPool } = await import(moduleUrl.href);
-  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-exit-"));
+  const sandbox = tempDir("serena-pool-exit-");
   const project = path.join(sandbox, "project");
   fs.mkdirSync(project);
   let starts = 0;
@@ -113,7 +113,7 @@ test("project-keyed Serena pool evicts a backend that exits before the next requ
 test("project-keyed Serena pool refuses a backend that already exited during startup", async () => {
   const { createSerenaPool } = await import(moduleUrl.href);
   for (const childState of [{ exitCode: 1, signalCode: null }, { exitCode: null, signalCode: "SIGTERM" }]) {
-    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-startup-exit-"));
+    const sandbox = tempDir("serena-pool-startup-exit-");
     const project = path.join(sandbox, "project");
     fs.mkdirSync(project);
     const exitedChild = Object.assign(new EventEmitter(), childState);
@@ -142,7 +142,7 @@ test("a failed Serena child is rejected immediately instead of consuming the rea
 
 test("a Serena child that loses its reserved port is restarted once with a fresh backend", async () => {
   const { createSerenaPool, recoverFromStartupExit } = await import(moduleUrl.href);
-  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-port-collision-"));
+  const sandbox = tempDir("serena-pool-port-collision-");
   const project = path.join(sandbox, "project");
   fs.mkdirSync(project);
   const collidedChild = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null });
@@ -177,7 +177,7 @@ test("a Serena child that loses its reserved port is restarted once with a fresh
 
 test("a second Serena startup exit reports the bounded port-collision retry failure", async () => {
   const { createSerenaPool, recoverFromStartupExit } = await import(moduleUrl.href);
-  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-port-collision-failure-"));
+  const sandbox = tempDir("serena-pool-port-collision-failure-");
   const project = path.join(sandbox, "project");
   fs.mkdirSync(project);
   let starts = 0;
@@ -270,7 +270,7 @@ async function stopManager(home) {
 }
 
 test("stdio bridge exposes the safe tool surface without starting Serena on MCP initialization", async () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-bridge-"));
+  const home = tempDir("serena-pool-bridge-");
   const port = await freeLoopbackPort();
   const { bridge, replies, stderr } = startBridge(home, { AGENTCHEF_SERENA_POOL_PORT: String(port) });
   try {
@@ -291,7 +291,7 @@ test("stdio bridge exposes the safe tool surface without starting Serena on MCP 
 
 test("the manager falls back to the next port in the sequence when the preferred one cannot bind, and records it", async () => {
   const { fallbackPort } = await import(moduleUrl.href);
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-fallback-"));
+  const home = tempDir("serena-pool-fallback-");
   // Another process holds the preferred port, as a Windows port reservation does.
   const blocker = await listenLoopback();
   const { bridge, replies, stderr } = startBridge(home, { AGENTCHEF_SERENA_POOL_PORT: String(blocker.port) });
@@ -325,7 +325,7 @@ test("the manager falls back to the next port in the sequence when the preferred
 });
 
 test("two bridges that start at once with an unbindable preferred port end up on one manager", async () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-race-"));
+  const home = tempDir("serena-pool-race-");
   const blocker = await listenLoopback();
   const env = { AGENTCHEF_SERENA_POOL_PORT: String(blocker.port) };
   const first = startBridge(home, env);
@@ -355,7 +355,7 @@ test("two bridges that start at once with an unbindable preferred port end up on
 test("the status probe reports the preferred port, whether it binds, and the manager's fallback port", async () => {
   const { probeSerenaPool } = await import(new URL("../lib/serena-pool-probe.mjs", import.meta.url).href);
   const probeFile = fileURLToPath(new URL("../lib/serena-pool-probe.mjs", import.meta.url));
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-probe-"));
+  const home = tempDir("serena-pool-probe-");
   // The probe reads the bridge installed in the home; an identical copy has the manager's profile.
   fs.copyFileSync(fileURLToPath(moduleUrl), path.join(home, "serena-pool.mjs"));
   const probe = (env) => {
@@ -383,7 +383,7 @@ test("the status probe reports the preferred port, whether it binds, and the man
       bridge.stdin.end();
       await stopManager(home);
     }
-    assert.equal((await probeSerenaPool({ codexHome: fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-probe-empty-")) })).inspected, false, "a home without the bridge is not inspected");
+    assert.equal((await probeSerenaPool({ codexHome: tempDir("serena-pool-probe-empty-") })).inspected, false, "a home without the bridge is not inspected");
   } finally {
     await new Promise((resolve, reject) => blocker.server.close((error) => error ? reject(error) : resolve()));
   }
@@ -410,7 +410,7 @@ test("a tool call is answered with the client's own request id", async () => {
   // The backend's response carries the id of the pool's request to Serena
   // (always 2); spreading it over the client's id answered every call as id 2,
   // so a client waited out the tool timeout for any other id.
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-call-id-"));
+  const home = tempDir("serena-pool-call-id-");
   const port = await freeLoopbackPort();
   const source = fs.readFileSync(fileURLToPath(moduleUrl), "utf8");
   const constant = (name) => {
@@ -532,7 +532,7 @@ test("processes that run a bare command from a project folder turn off the Windo
 test("identical pool copies share one manager port and different copies get their own", async () => {
   // With one fixed port the Codex and Claude copies of different versions kept
   // replacing each other's manager, stopping the other side's backends.
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-port-"));
+  const dir = tempDir("serena-pool-port-");
   const source = fs.readFileSync(fileURLToPath(moduleUrl), "utf8");
   const copy = (name, text) => {
     const target = path.join(dir, name);
@@ -568,7 +568,7 @@ test("managers with different state directories get different ports", () => {
     assert.equal(run.status, 0, run.stderr);
     return Number(run.stdout.trim());
   };
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-home-"));
+  const base = tempDir("serena-pool-home-");
   try {
     const first = portFor(path.join(base, "one"));
     assert.equal(portFor(path.join(base, "one")), first, "the same state directory shares a manager");
@@ -583,7 +583,7 @@ test("managers with different state directories get different ports", () => {
 
 test("the bridge uses the repository root, an explicit project root, and ignores an unsubstituted variable", async () => {
   const { resolveBridgeProjectRoot } = await import(moduleUrl.href);
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), "serena-pool-root-"));
+  const base = tempDir("serena-pool-root-");
   try {
     const repo = path.join(base, "repo");
     const sub = path.join(repo, "packages", "app");

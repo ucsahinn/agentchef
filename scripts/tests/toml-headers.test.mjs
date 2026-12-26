@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const merger = path.join(root, "scripts", "merge-codex-config.mjs");
 
 function merge(templateText, destinationText, extra = []) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-toml-"));
+  const dir = tempDir("agentchef-toml-");
   const template = path.join(dir, "template.toml");
   const destination = path.join(dir, "config.toml");
   fs.writeFileSync(template, templateText);
@@ -79,7 +79,7 @@ test("an array of tables after a managed table is never folded into it", () => {
 });
 
 function mergeWithRetired(destinationText, retired, extra = []) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-retired-"));
+  const dir = tempDir("agentchef-retired-");
   const templateFile = path.join(dir, "template.toml");
   const destination = path.join(dir, "config.toml");
   fs.writeFileSync(templateFile, template);
@@ -142,4 +142,22 @@ test("a retired table still matches its digest when the next table's comment fol
   assert.deepEqual(report.retiredRemovedTables, ["mcp_servers.memory"]);
   assert.doesNotMatch(text, /mcp_servers\.memory/);
   assert.match(text, /# Optional graph-backed code intelligence\./, "the comment that belongs to the next table stays");
+});
+
+test("a quoted server name is the same table, not a second definition", () => {
+  const destination = template.replace("[mcp_servers.context7]", '[mcp_servers."context7"]');
+  const { text } = merge(template, destination);
+  assert.equal(text.match(/^\[mcp_servers\./gm).length, 1);
+});
+
+test("a comment above the next table stays out of a generated profile", () => {
+  const dir = tempDir("agentchef-toml-");
+  const source = path.join(dir, "config.toml");
+  const profile = path.join(dir, "profile.toml");
+  fs.writeFileSync(source, '[mcp_servers.context7]\ncommand = "npx"\nenabled = false\n\n# mine\n[features]\nhooks = true\n');
+  fs.writeFileSync(profile, "[mcp_servers.context7]\nenabled = true\n");
+  const run = spawnSync(process.execPath, [merger, "--render-mcp-profile", "--source", source, "--template", profile, "--output", path.join(dir, "out.toml"), "--dry-run"], { encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /enabled = true/);
+  assert.doesNotMatch(run.stdout, /mine/);
 });

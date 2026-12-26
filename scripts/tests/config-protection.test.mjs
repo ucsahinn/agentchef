@@ -41,3 +41,30 @@ test("G8/G9: the hook prints an ask decision as JSON, exits 2 on deny, and passe
   assert.match(denied.stderr, /config protection/);
   assert.equal(run("nope").status, 0);
 });
+
+test("G8: a settings change asks only when it takes a guard away", () => {
+  const settings = { permissions: { allow: ["Read(*)"], deny: ["Bash(curl *)"] }, hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "node", args: ["guard.mjs"] }] }] } };
+  const before = JSON.stringify(settings, null, 2);
+  const change = (mutate) => { const next = structuredClone(settings); mutate(next); return JSON.stringify(next, null, 2); };
+  const ask = (content, file = "/h/.claude/settings.json", env = {}) => decide({ tool_name: "Write", tool_input: { file_path: file, content } }, env, yes, () => before)?.decision ?? null;
+  assert.equal(ask(change((s) => { s.permissions.deny = []; })), "ask");
+  assert.equal(ask(change((s) => { s.hooks = {}; })), "ask");
+  assert.equal(ask(change((s) => { s.disableAllHooks = true; })), "ask");
+  assert.equal(ask(change((s) => { s.env = { AGENTCHEF_VERIFIER_GATE: "off" }; })), "ask");
+  assert.equal(ask(change((s) => { s.hooks = {}; }), undefined, { AGENTCHEF_HOOK_PROFILE: "strict" }), "deny");
+  assert.equal(ask(change((s) => { s.permissions.allow.push("Glob(*)"); s.permissions.deny.push("Bash(wget *)"); })), null);
+  assert.equal(ask(change((s) => { s.hooks = {}; }), "/r/src/settings.json"), null, "an application's own settings file is not covered");
+  const created = decide({ tool_name: "Write", tool_input: { file_path: "/r/.claude/settings.local.json", content: '{"disableAllHooks": true}' } }, {}, no);
+  assert.equal(created?.decision, "ask", "a new file can switch the hooks off too");
+  assert.equal(decide({ tool_name: "Write", tool_input: { file_path: "/r/.claude/settings.json", content: '{"model": "x"}' } }, {}, no), null);
+  const oneOff = '{"env":{"AGENTCHEF_INTENT_INDEX":"off"}}', twoOff = '{"env":{"AGENTCHEF_INTENT_INDEX":"off","AGENTCHEF_VERIFIER_GATE":"off"}}';
+  assert.equal(decide({ tool_name: "Write", tool_input: { file_path: "/h/.claude/settings.json", content: twoOff } }, {}, yes, () => oneOff)?.decision, "ask");
+  const listed = (ids) => JSON.stringify({ env: { AGENTCHEF_HOOKS_DISABLED: ids } });
+  assert.equal(decide({ tool_name: "Write", tool_input: { file_path: "/h/.claude/settings.json", content: listed("skill-usage,git-bypass-guard") } }, {}, yes, () => listed("skill-usage"))?.decision, "ask");
+  const never = 'model = "x"\napproval_policy = "never"\n';
+  assert.equal(decide({ tool_name: "Edit", tool_input: { file_path: "/h/.codex/config.toml", old_string: '"x"\n', new_string: '"x"\n\n' } }, {}, yes, () => never), null, "a blank line above an existing setting is no change");
+  const toml = 'model = "x"\r\nsandbox_mode = "workspace-write"\r\n';
+  const tomlEdit = (old_string, new_string) => decide({ tool_name: "Edit", tool_input: { file_path: "/h/.codex/config.toml", old_string, new_string } }, {}, yes, () => toml)?.decision ?? null;
+  assert.equal(tomlEdit('"x"\nsandbox_mode = "workspace-write"', '"x"\nsandbox_mode = "danger-full-access"'), "ask");
+  assert.equal(tomlEdit('"x"', '"y"'), null);
+});

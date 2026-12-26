@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,26 @@ const encoded = (text) => Buffer.from(text, "utf16le").toString("base64");
 
 const BLOCKED = [
   ["long flag", "git commit --no-verify -m wip"],
+  ["quoted -C path", 'git -C "C:/My Project" commit -n -m wip'],
+  ["short flag before a heredoc message", "git commit -nm \"$(cat <<'EOF'\nfix\nEOF\n)\""],
+  ["short flag after a substituted message", 'git commit -m "$(date)" -n'],
+  ["short flag after a nested quote", 'git commit -m "$(cat "a b")" -n'],
+  ["short flag on a continued line", "git commit -m wip \\\n  -n"],
+  ["quoted -C path with parentheses", 'git -C "C:/Program Files (x86)/a" commit -n'],
+  ["quoted -C path with an ampersand", 'git -C "C:/R&D/a" commit --no-verify'],
+  ["substituted -C path", 'git -C "$(pwd)" commit -n -m x'],
+  ["unquoted substituted -C path", "git -C $(pwd) commit -n -m x"],
+  ["two quoted -C paths", 'git -C "a (1)" -C "b (2)" commit -n -m x'],
+  ["PowerShell -C path ending in a backslash", 'git -C "C:\\My Repo\\" commit --no-verify -m wip; echo "done"'],
+  ["-c value with parentheses", 'git -c user.name="Bot (CI)" commit -n -m x'],
+  ["-c value before a quoted -C path", 'git -c a=b -C "x (y)" commit -n -m x'],
+  ["alias that skips the hooks", 'git -c alias.x="!git commit --no-verify" x'],
+  ["quoted one-shot hooksPath value", 'git -c core.hooksPath="/x (y)" commit -m x'],
+  ["real command between two quoted strings", 'rg "git -C " docs; git commit --no-verify; echo "done"'],
+  ["pwsh -C command", 'pwsh -C "git commit --no-verify -m wip"'],
+  ["command inside a -C path", 'git -C "$(git config core.hooksPath /x)" status'],
+  ["hooksPath unset subcommand", "git config unset --global core.hooksPath"],
+  ["core section removal", "git config --global --remove-section core"],
   ["push hooks", "git push --no-verify origin main"],
   ["merge hooks", "git merge --no-verify feature"],
   ["short flag", "git commit -n -m wip"],
@@ -55,6 +76,13 @@ const ALLOWED = [
   ["plain commit", "git commit -m wip"],
   ["-n inside the message", 'git commit -m "handle the -n flag"'],
   ["--no-verify inside the message", "git commit -m 'document --no-verify ban'"],
+  ["quoted -C path, ordinary commit", 'git -C "C:/Program Files (x86)/a" commit -m "note -n"'],
+  ["-c identity, ordinary commit", 'git -c user.name="Bot (CI)" commit -m "note -n"'],
+  ["attached message", 'git commit -m"pin deps"'],
+  ["attached bare message", "git commit -mpin"],
+  ["untracked-files value", "git commit -uno -m x"],
+  ["read the key with a redirect", "git config core.hooksPath 2>/dev/null"],
+  ["read the key with the get subcommand", "git config get core.hooksPath"],
   ["push dry run", "git push -n origin main"],
   ["log count", "git log --oneline -n 5"],
   ["read hooksPath", "git config --get core.hooksPath"],
@@ -108,4 +136,26 @@ test("G2: the hook process exits 2 with the reason on stderr, and 0 for allowed 
   assert.match(blocked.stderr, /agentchef git guard/);
   assert.equal(run(JSON.stringify(bash("git status"))).status, 0);
   assert.equal(run("not json").status, 0);
+});
+
+test("G2: flags in an attached message and in patch text are not commands", () => {
+  assert.equal(decide(bash('git commit -am "support head -n"'), {}), null);
+  assert.equal(decide({ tool_name: "apply_patch", tool_input: { command: "+git commit --no-verify" } }, {}), null);
+});
+
+test("G2: the Codex hook command passes exit code 2 through on Windows", { skip: process.platform !== "win32" }, () => {
+  const pluginRoot = path.resolve(path.dirname(hook), "..");
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(pluginRoot, "hooks", "git-bypass-guard.json"), "utf8"));
+  const [{ matcher, hooks: [{ commandWindows }] }] = hooks.PreToolUse;
+  assert.match("Bash", new RegExp(matcher));
+  const run = (command) => spawnSync(commandWindows, { shell: true, input: JSON.stringify(bash(command)), encoding: "utf8", windowsHide: true, env: { ...process.env, PLUGIN_ROOT: pluginRoot, AGENTCHEF_GIT_BYPASS_GUARD: "" } });
+  assert.equal(run("git commit --no-verify -m wip").status, 2);
+  assert.equal(run("git status").status, 0);
+});
+
+test("G2: repeated git options are matched in linear time", () => {
+  const started = Date.now();
+  decide(bash(`git ${"-C a ".repeat(400)}${'-c "a" '.repeat(400)}x`), {});
+  decide(bash(`git ${"--x=1 ".repeat(400)}x`), {});
+  assert.ok(Date.now() - started < 1000);
 });

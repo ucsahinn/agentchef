@@ -13,6 +13,7 @@ import {
   isSensitivePath,
   scanSecrets
 } from "../external-review-cli.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "external-review-cli.mjs");
 
@@ -22,7 +23,7 @@ function git(cwd, args) {
 }
 
 function fixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-review-"));
+  const root = tempDir("agentchef-review-");
   const repo = path.join(root, "repo");
   const templateDir = path.join(root, "git-template-empty");
   const hooksDir = path.join(root, "git-hooks-disabled");

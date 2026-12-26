@@ -145,8 +145,12 @@ export function refreshInstalledPlugin({
     throw new Error("Expected managed plugin version is required.");
   }
   const execute = runCodex || defaultCodexRunner({ codexHome, platform });
+  // The first Codex start on a loaded machine can outlast the timeout, and a
+  // skipped refresh leaves sessions on the old plugin. Listing is read-only.
+  let listed = execute(["plugin", "list", "--json"]);
+  if (listed?.error?.code === "ETIMEDOUT") listed = execute(["plugin", "list", "--json"]);
   const before = parseInstalledPlugins(
-    execute(["plugin", "list", "--json"]),
+    listed,
     codexHome,
     "list"
   );
@@ -358,7 +362,7 @@ function main(argv) {
   } else if (result.status === "planned") {
     console.log(`Plugin cache: would refresh ${result.currentVersion || "unknown"} -> ${result.expectedVersion}`);
   } else if (result.status === "unavailable") {
-    console.log(`Plugin cache: skipped (${result.warning})`);
+    console.warn(`Plugin cache: skipped (${result.warning}) Run \`node scripts/refresh-installed-plugin.mjs --apply\` to retry.`);
   } else if (result.status === "refresh-uncertain") {
     console.warn(`Plugin cache: refresh completed but verification is uncertain (${result.warning})`);
   } else {

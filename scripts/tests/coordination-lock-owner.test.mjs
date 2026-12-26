@@ -1,22 +1,22 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { acquireCoordinationStateLock } from "../lib/coordination-runtime.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 function deadPid() {
   const child = spawnSync(process.execPath, ["-e", "0"]);
   return child.pid;
 }
 
-function staleLock(pid) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-lock-"));
+function staleLock(pid, ageMs = 600_000) {
+  const dir = tempDir("agentchef-lock-");
   const state = path.join(dir, "board.json");
   const lockPath = `${path.resolve(state)}.coordination.lock`;
   fs.mkdirSync(lockPath);
-  fs.writeFileSync(path.join(lockPath, "owner.json"), JSON.stringify({ token: "old", pid, at: new Date(Date.now() - 600_000).toISOString() }));
+  fs.writeFileSync(path.join(lockPath, "owner.json"), JSON.stringify({ token: "old", pid, at: new Date(Date.now() - ageMs).toISOString() }));
   return { state, lockPath };
 }
 
@@ -24,6 +24,11 @@ test("an expired lock whose owner is still alive is not reclaimed", () => {
   const { state, lockPath } = staleLock(process.pid);
   assert.throws(() => acquireCoordinationStateLock(state, { attempts: 3, waitMs: 5 }), (error) => error.code === "COORDINATION_LOCKED");
   assert.equal(fs.existsSync(lockPath), true);
+});
+
+test("a lock hours old is reclaimed even when its PID is alive again", () => {
+  const { state } = staleLock(process.pid, 2 * 3_600_000);
+  acquireCoordinationStateLock(state, { attempts: 5, waitMs: 5 }).release();
 });
 
 test("an expired lock whose owner is dead is reclaimed", () => {
@@ -39,7 +44,7 @@ test("an expired lock with no readable pid falls back to age", () => {
 });
 
 test("a transient EPERM while creating the lock directory is retried", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-lock-"));
+  const dir = tempDir("agentchef-lock-");
   const state = path.join(dir, "board.json");
   let calls = 0;
   const mkdir = (target) => {

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -14,6 +13,7 @@ import {
   validateModuleFields
 } from "../lib/install-modules.mjs";
 import { scaledTimeout } from "../lib/test-timeouts.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifests/install-plan.json"), "utf8"));
@@ -49,7 +49,7 @@ test("a recorded module missing from the manifest is refused unless a compat map
 });
 
 function scratch(label) {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), `agentchef-modules-${label}-`));
+  const base = tempDir(`agentchef-modules-${label}-`);
   return { codexHome: path.join(base, ".codex"), agentsHome: path.join(base, ".agents") };
 }
 

@@ -166,8 +166,10 @@ export const claudePluginHooks = Object.freeze({
   ],
   // The intent index: a compact intent -> tool list printed once at session
   // start (plugins/agentchef/scripts/intent-index.mjs); AGENTCHEF_INTENT_INDEX=off skips it.
+  // A resumed session still holds the list, so only new, cleared, or compacted ones get it.
   SessionStart: [
     {
+      matcher: "startup|clear|compact",
       hooks: [
         {
           type: "command",
@@ -215,19 +217,21 @@ export const codexRoutingHintHook = Object.freeze({
   }
 });
 
-// The Git bypass guard for Codex, as its own hook file. The script ignores
-// tool calls without a command, so the matcher stays broad.
+// The Git bypass guard for Codex, as its own hook file. Codex reports shell
+// calls as Bash; the other names are the ones older releases used. Codex blocks
+// only on exit code 2, and powershell.exe -Command turns that into 1 unless the
+// code is passed on.
 export const codexGitBypassGuardHook = Object.freeze({
   description: "Before a shell command runs, block commands that switch off Git hooks and the pre-commit secret scan (--no-verify, git commit -n, core.hooksPath changes); it reads only the tool input, stores nothing, and lets unreadable input through.",
   hooks: {
     PreToolUse: [
       {
-        matcher: "*",
+        matcher: "^(Bash|shell|local_shell|exec_command)$",
         hooks: [
           {
             type: "command",
             command: "node \"$PLUGIN_ROOT/scripts/git-bypass-guard.mjs\"",
-            commandWindows: "powershell.exe -NoProfile -NonInteractive -Command \"& node (Join-Path $env:PLUGIN_ROOT 'scripts/git-bypass-guard.mjs')\"",
+            commandWindows: "powershell.exe -NoProfile -NonInteractive -Command \"& node (Join-Path $env:PLUGIN_ROOT 'scripts/git-bypass-guard.mjs'); exit $LASTEXITCODE\"",
             timeout: 10
           }
         ]

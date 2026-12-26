@@ -6,6 +6,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { countUnscannable, maskSecret, scanDiffForSecrets, scanGitHistory } from "../lib/leak-gate.mjs";
+import { secretLikeCategory } from "../lib/secret-classifier.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // Built at runtime so this file itself carries no credential-shaped literal.
@@ -51,7 +53,7 @@ test("countUnscannable counts files that are neither scanned text nor allowed me
 });
 
 test("scanGitHistory finds a secret that only exists in an old commit", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-leak-"));
+  const dir = tempDir("agentchef-leak-");
   const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
   git("init", "-q");
   git("config", "user.email", "t@example.invalid");
@@ -70,12 +72,12 @@ test("scanGitHistory finds a secret that only exists in an old commit", () => {
 });
 
 test("scanGitHistory reports a repository it cannot read as not ok", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-leak-nogit-"));
+  const dir = tempDir("agentchef-leak-nogit-");
   assert.equal(scanGitHistory(dir).ok, false);
 });
 
 test("validate-leak-gate prints PASS or FAIL and never the secret", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-leak-cli-"));
+  const dir = tempDir("agentchef-leak-cli-");
   const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
   git("init", "-q");
   git("config", "user.email", "t@example.invalid");
@@ -94,7 +96,7 @@ test("validate-leak-gate prints PASS or FAIL and never the secret", () => {
   git("commit", "-qam", "clean");
   // history still holds the secret, so the gate must still fail after the working tree is clean
   assert.equal(spawnSync(process.execPath, [cli], { cwd: dir, encoding: "utf8" }).status, 1);
-  const clean = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-leak-clean-"));
+  const clean = tempDir("agentchef-leak-clean-");
   spawnSync("git", ["init", "-q"], { cwd: clean });
   fs.writeFileSync(path.join(clean, "a.txt"), "clean\n");
   const pass = spawnSync(process.execPath, [cli, "--no-history"], { cwd: clean, encoding: "utf8" });
@@ -125,4 +127,17 @@ test("an added line that itself starts with '++ ' is scanned, not taken as a fil
   ].join("\n");
   const findings = scanDiffForSecrets(diff);
   assert.deepEqual(findings.map((f) => [f.category, f.file]), [["aws-access-key", "notes.md"]]);
+});
+
+test("a labelled key is reported as the key it is; JSON and prefixed names count", () => {
+  const key = `AIza${"Sy3dK9fQ2mZx7Lw1Rb8Tn4Vc6Hj0Pg5Ua".padEnd(35, "e")}`;
+  assert.equal(secretLikeCategory(`apiKey = "${key}"`), "google-api-key");
+  const value = ["hunter2", "correct", "horse"].join("-");
+  for (const line of [`DB_PASSWORD=${value}`, `"password": "${value}"`, `"refresh_token": "${value}"`, `PGPASSWORD=${value}`, `AWS_SECRET_ACCESS_KEY=${value}`, `password = process.env.X || "${value}"`, `password: ${value.replaceAll("-", ".")}`, `ŞİFRE=${value}`]) {
+    assert.equal(secretLikeCategory(line), "labeled-secret", line.split(/[=:]/)[0]);
+  }
+  assert.equal(secretLikeCategory("tokenizer: something-longer-here"), null);
+  for (const line of ['"input_tokens": 190000', "DB_PASSWORD: process.env.DB_PASSWORD", "next_page_token: response.nextPageToken,", "page_token = response.next_page_token", 'secret = os.environ["X_SECRET"]', "API_TOKEN=${{ secrets.API_TOKEN }}"]) {
+    assert.equal(secretLikeCategory(line), null, line);
+  }
 });

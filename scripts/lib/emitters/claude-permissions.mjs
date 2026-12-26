@@ -52,14 +52,14 @@ export function parseCodexRules(text) {
 // common read-only form still runs); a prefix whose code-loading options are
 // too many to list is demoted to ask as a whole.
 const claudeOptionGuards = [
-  { when: "Bash(rg *)", ask: ["Bash(rg *--pre *)", "Bash(rg *--pre=*)"] }, // --pre runs any command on each file; not --pretty
+  { when: "Bash(rg *)", ask: ["Bash(rg *--pre *)", "Bash(rg *--pre=*)", "Bash(rg *--hostname-bin*)"] }, // both start a program; not --pretty
   { when: "Bash(git diff *)", ask: ["Bash(git diff *--output*)", "Bash(git diff *--ext-diff*)"] },
   { when: "Bash(git log *)", ask: ["Bash(git log *--output*)", "Bash(git log *--ext-diff*)"] },
   { when: "Bash(git show *)", ask: ["Bash(git show *--output*)", "Bash(git show *--ext-diff*)"] },
   // -r also takes its value attached (-r=/path, -r/path); --log-opts passes
   // --output through to the inner git log.
-  { when: "Bash(gitleaks detect --redact --no-banner --verbose *)", ask: ["Bash(gitleaks *--report-path*)", "Bash(gitleaks * -r *)", "Bash(gitleaks * -r=*)", "Bash(gitleaks * -r/*)", "Bash(gitleaks *--log-opts*)"] },
-  { when: "Bash(gitleaks detect --redact --no-banner --no-git --verbose *)", ask: ["Bash(gitleaks *--report-path*)", "Bash(gitleaks * -r *)", "Bash(gitleaks * -r=*)", "Bash(gitleaks * -r/*)", "Bash(gitleaks *--log-opts*)"] },
+  { when: "Bash(gitleaks detect --redact --no-banner --verbose *)", ask: ["Bash(gitleaks *--report-path*)", "Bash(gitleaks * -r *)", "Bash(gitleaks * -r=*)", "Bash(gitleaks * -r/*)", "Bash(gitleaks *--log-opts*)", "Bash(gitleaks *--redact=*)"] },
+  { when: "Bash(gitleaks detect --redact --no-banner --no-git --verbose *)", ask: ["Bash(gitleaks *--report-path*)", "Bash(gitleaks * -r *)", "Bash(gitleaks * -r=*)", "Bash(gitleaks * -r/*)", "Bash(gitleaks *--log-opts*)", "Bash(gitleaks *--redact=*)"] },
   // A later flag wins: --no-ignore-scripts runs the package's prepack and
   // prepare scripts, --no-dry-run with --pack-destination writes anywhere.
   { when: "Bash(npm pack --dry-run --json --ignore-scripts *)", ask: ["Bash(npm pack *--no-ignore-scripts*)", "Bash(npm pack *ignore-scripts=*)", "Bash(npm pack *--no-dry-run*)", "Bash(npm pack *dry-run=*)", "Bash(npm pack *--pack-destination*)"] },
@@ -103,9 +103,12 @@ const criticalAskRules = [
   /^Bash\(npm(\.cmd)? run (publish|deploy|destroy|drop|db:drop|wipe|truncate|delete|db:migrate|migrate|prune|release|remove|reset|seed|ship|repair:install -- --apply|repair:install -- --prune-managed-plugin-extras) \*\)$/
 ];
 // A plain push is an ordinary step; only the forms that rewrite or remove
-// remote history keep asking.
+// remote history keep asking: +ref forces and :ref deletes.
+// Each flag needs its bare form too: with a second wildcard in front, a trailing
+// " *" no longer matches a command that ends there.
+const rewritingPushForms = ["*--force*", "*--delete*", "*--mirror*", "* +*", "* :*", ...["-f", "-uf", "-fu", "-d"].flatMap((flag) => [flag, `${flag} *`, `* ${flag}`, `* ${flag} *`])];
 const criticalAskNarrowing = {
-  "Bash(git push *)": ["Bash(git push *--force*)", "Bash(git push * -f *)", "Bash(git push *--delete*)", "Bash(git push *--mirror*)"]
+  "Bash(git push *)": ["git push", "git -C * push"].flatMap((push) => rewritingPushForms.map((form) => `Bash(${push} ${form})`))
 };
 export function emitClaudePermissions(rulesText) {
   const allow = new Set();
@@ -136,10 +139,13 @@ export function emitClaudePermissions(rulesText) {
   // guards, become questions; the other prompts are neither allowed nor asked
   // and the user's permission mode decides.
   const askRules = [...ask].flatMap((rule) => criticalAskNarrowing[rule] ?? (guards.has(rule) || criticalAskRules.some((pattern) => pattern.test(rule)) ? [rule] : []));
+  // Bash rules do not cover the PowerShell tool, where the same command cannot
+  // be taken back either. The option guards narrow Bash allow rules only.
+  const powershell = askRules.filter((rule) => rule.startsWith("Bash(") && !guards.has(rule)).map((rule) => rule.replace("Bash(", "PowerShell("));
   return {
     permissions: {
       allow: [...allow].sort(),
-      ask: askRules.sort()
+      ask: [...new Set([...askRules, ...powershell])].sort()
     },
     skipped
   };

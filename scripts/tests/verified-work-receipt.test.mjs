@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const cli = path.join(root, "scripts", "coordination-board.mjs");
-const state = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "receipt-")), "board.json");
+const state = path.join(tempDir("receipt-"), "board.json");
 const run = (args) => spawnSync(process.execPath, [cli, ...args, "--state", state, "--json"], { cwd: root, encoding: "utf8", env: { ...process.env, AGENTCHEF_BOARD_STATE: "" } });
 const ok = (result) => { assert.equal(result.status, 0, result.stderr); return JSON.parse(result.stdout); };
 const brief = ["Goal: g", "Evidence: e", "Write scope: none", "Boundaries: b", "Done when: `npm run validate` -> exit 0", "Return format: Outcome, Evidence, Changed scope, Risks, Open questions, Next verification", "User's words: \"x\""].join("\n");

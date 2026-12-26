@@ -324,3 +324,13 @@ test("predecessorNotes hands over decisions as capped, labelled data", () => {
   const long = predecessorNotes(["A", "B", "C"].map((taskId) => ({ taskId, role: "docs_author", handoff: { ...handoff, outcome: "x".repeat(9000) } })));
   assert.ok(long.length < PREDECESSOR_NOTES_MAX + 600); assert.equal(long.match(/\[shortened\]/g).length, 3);
 });
+
+test("a lock without an owner is reclaimed only once it is old", () => {
+  const file = path.join(tmp(), "start.lock");
+  fs.writeFileSync(file, "");
+  assert.throws(() => acquireTeamOperationLock(file), { code: "EEXIST" });
+  const old = new Date(Date.now() - 5 * 60_000);
+  fs.utimesSync(file, old, old);
+  acquireTeamOperationLock(file).release();
+  assert.equal(fs.existsSync(file), false);
+});
