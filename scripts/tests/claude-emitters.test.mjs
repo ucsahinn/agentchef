@@ -110,10 +110,10 @@ test("the ask list keeps only the questions for what cannot be taken back or lea
     "Bash(rg *--pre *)", "Bash(rg *--pre=*)",
     ...["diff", "log", "show"].flatMap((verb) => [`Bash(git ${verb} *--output*)`, `Bash(git ${verb} *--ext-diff*)`]),
     "Bash(gitleaks *--report-path*)", "Bash(gitleaks * -r *)", "Bash(gitleaks * -r=*)", "Bash(gitleaks * -r/*)", "Bash(gitleaks *--log-opts*)",
-    "Bash(npm pack *--no-ignore-scripts*)", "Bash(npm pack *ignore-scripts=*)", "Bash(npm pack *--no-dry-run*)", "Bash(npm pack *dry-run=*)", "Bash(npm pack *--pack-destination*)"
+    ...["npm", "npm.cmd"].flatMap((npm) => ["--no-ignore-scripts", "ignore-scripts=", "--no-dry-run", "dry-run=", "--pack-destination"].map((option) => `Bash(${npm} pack *${option}*)`))
   ];
   assert.deepEqual(permissions.ask, [...expected, ...guards].sort());
-  assert.equal(permissions.ask.length, 83);
+  assert.equal(permissions.ask.length, 88);
   for (const dropped of ["Bash(git push *)", "Bash(git commit *)", "Bash(npm install *)", "Bash(rm *)", "Bash(node --check *)", "Bash(npx.cmd skills list *)", "Bash(gh auth status *)", "Bash(npm run *)"]) {
     assert.equal(permissions.ask.includes(dropped), false, `${dropped} no longer asks`);
     assert.equal(permissions.allow.includes(dropped), false, `${dropped} is not auto-allowed either`);

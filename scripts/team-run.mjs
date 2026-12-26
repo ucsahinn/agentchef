@@ -258,7 +258,7 @@ function createSnapshot(repo, runId) {
     run(["read-tree", "HEAD"]);
     run(["add", "--all", "--", "."]);
     // A tracked credential file with local edits counts too: its new content would reach the workers' worktrees.
-    const changed = run(["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=d", "HEAD"]).split(/\r?\n/).filter(Boolean);
+    const changed = run(["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--no-renames", "-z", "--diff-filter=d", "HEAD"]).split("\0").filter(Boolean);
     const secretLike = changed.filter((file) => SNAPSHOT_SECRET_NAME.test(file));
     if (secretLike.length) throw new Error(`Snapshot refused: new or changed ${secretLike.join(", ")} look like credential files; add them to .gitignore, restore them, or move them out first.`);
     const tree = run(["write-tree"]);
