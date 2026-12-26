@@ -362,7 +362,7 @@ export function isProcessAlive(pid, platform = process.platform) {
   try {
     const state = execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8", timeout: 3000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).trim();
     return Boolean(state) && !state.startsWith("Z");
-  } catch { return false; }
+  } catch (error) { return error.status !== 1; } // 1: no such process; a timeout proves nothing
 }
 export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId, taskId, role, boardState, sandbox, model, profile, resumeThreadId, onActivity = () => {}, onUsage = () => {}, env = process.env, platform = process.platform, spawnImpl = spawn, maxWorkers = 1, resources, effort = null, onEvent = null }) {
   fs.mkdirSync(runDir, { recursive: true });

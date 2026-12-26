@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { secretLikeCategory } from "./secret-classifier.mjs";
+import { processCreatedAt } from "./codex-exec.mjs";
 import { parseBrief, validateVerdictAndMutation } from "./agent-brief.mjs";
 
 // v3 added who works a task (owner), what it may write (writeScope) and until
@@ -289,8 +290,8 @@ export function writeState(statePath, state) {
 // A mutation takes milliseconds, so a lock older than this was left by a
 // process that died before releasing it.
 const STALE_LOCK_MS = 30_000;
-// A mutation takes milliseconds. A lock this old whose PID is alive belongs to a
-// process that got the PID later.
+// After this long the owner's PID may belong to another process; only one that
+// started after the lock was taken proves it.
 const ABANDONED_LOCK_MS = 60 * 60_000;
 
 // A live owner keeps its lock however long it holds it; only a dead owner (or
@@ -301,7 +302,7 @@ export function isProcessAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; }
 }
 
-export function acquireCoordinationStateLock(statePath, { attempts = 40, waitMs = 50, now = () => Date.now(), mkdir = fs.mkdirSync, isAlive = isProcessAlive } = {}) {
+export function acquireCoordinationStateLock(statePath, { attempts = 40, waitMs = 50, now = () => Date.now(), mkdir = fs.mkdirSync, isAlive = isProcessAlive, createdAt = processCreatedAt } = {}) {
   const lockPath = `${path.resolve(statePath)}.coordination.lock`;
   const ownerFile = path.join(lockPath, "owner.json");
   const token = crypto.randomUUID();
@@ -341,7 +342,8 @@ export function acquireCoordinationStateLock(statePath, { attempts = 40, waitMs 
         try { since = fs.statSync(lockPath).mtimeMs; } catch { continue; }
       }
       const held = now() - since;
-      if (held > ABANDONED_LOCK_MS || (held > STALE_LOCK_MS && !(ownerPid !== null && isAlive(ownerPid)))) {
+      const ownerGone = () => ownerPid === null || !isAlive(ownerPid) || (held > ABANDONED_LOCK_MS && Date.parse(createdAt(ownerPid)) > since + 1000);
+      if (held > STALE_LOCK_MS && ownerGone()) {
         // Take a stale lock over by renaming it aside, which only one process
         // can do. If what was renamed is not the lock judged stale (another
         // process replaced it meanwhile), put it back.

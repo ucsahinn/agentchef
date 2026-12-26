@@ -40,7 +40,7 @@ want the preview and installer to target it.
 | Selection | What is managed |
 | --- | --- |
 | `codex` (default) | `~/.codex` files, the shared `~/.agents` plugin source and marketplace (every AgentChef skill lives in the plugin source), optional Git guards |
-| `claude` | the shared `~/.agents` trees plus the Claude Code surface: a user-level rule file, additive `settings.json` permissions (shell and MCP tool rules) recorded in a receipt, the Claude plugin marketplace, and plugin registration through the `claude plugin` CLI; the plugin ships the `context7` and `serena` MCP servers (Playwright and Chrome DevTools are added per project, see [MCP Catalog](mcp-catalog.md)), and `.claude.json` entries a 1.0–1.2 install wrote for them are retired |
+| `claude` | the shared `~/.agents` trees plus the Claude Code surface: a user-level rule file, additive `settings.json` permissions (shell and MCP tool rules) recorded in a receipt, the Claude plugin marketplace, and plugin registration through the `claude plugin` CLI; the plugin ships the `context7` and `serena` MCP servers (Playwright and Chrome DevTools are added per project, see [MCP Catalog](mcp-catalog.md)), and `.claude.json` entries a 1.0–1.2 install wrote for them are retired. Since 1.14.6 the permissions also ask before more force-push and remote-deletion spellings, in the PowerShell tool too, and deny credential files on every drive (see [Security Model](security-model.md)) |
 | `both` | everything above; shared operations run once |
 
 `npm run chef -- --install` detects which CLIs are on `PATH`, proposes a

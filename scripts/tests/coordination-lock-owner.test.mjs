@@ -26,9 +26,13 @@ test("an expired lock whose owner is still alive is not reclaimed", () => {
   assert.equal(fs.existsSync(lockPath), true);
 });
 
-test("a lock hours old is reclaimed even when its PID is alive again", () => {
+test("a lock hours old is reclaimed only when its PID belongs to a later process", () => {
   const { state } = staleLock(process.pid, 2 * 3_600_000);
-  acquireCoordinationStateLock(state, { attempts: 5, waitMs: 5 }).release();
+  const since = (ageMs) => () => new Date(Date.now() - ageMs).toISOString();
+  for (const createdAt of [since(3 * 3_600_000), () => null]) {
+    assert.throws(() => acquireCoordinationStateLock(state, { attempts: 2, waitMs: 5, createdAt }), (error) => error.code === "COORDINATION_LOCKED");
+  }
+  acquireCoordinationStateLock(state, { attempts: 5, waitMs: 5, createdAt: since(3_600_000) }).release();
 });
 
 test("an expired lock whose owner is dead is reclaimed", () => {
