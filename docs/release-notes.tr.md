@@ -1,5 +1,25 @@
 # Sürüm Notları
 
+## v1.14.6 - 2026-12-26
+
+AgentChef 1.14.6, Windows'ta uyarıp engellemeyen bir korumayı onarır ve iki
+çalışma ortamının baştan sona incelenmesinde bulunan açıkları kapatır.
+
+### Neler Değişti
+
+- Windows'ta Codex, hook'ları atlayan bir commit ya da push'u artık gerçekten
+  durdurur. Önceden koruma çalışıyor ama cevabı kayboluyordu.
+- Claude Code, zorla göndermenin her biçiminden ve uzak dal silmeden önce
+  sorar; PowerShell aracında da.
+- Kimlik bilgisi dosyaları yalnız açık klasörde değil, bütün disklerde yasak.
+- Claude Code, kendisinin ya da Codex'in ayarlarından bir korumayı kaldıracak
+  düzenlemeden önce sorar. Diğer ayar düzenlemeleri eskisi gibi geçer.
+- Sır algılama, JSON ve Türkçe adlar dahil daha çok yazımı tanır.
+- Takım koşuları: duraklatılmış koşuda iptal çalışır, durdurulan işçi yeniden
+  başlamaz, büyük çıktılar adımı bozmaz.
+- Güncelleme, güncellediği ortamı denetler ve yorumlarınızı artık sorun diye
+  bildirmez.
+
 ## v1.14.5 - 2026-12-26
 
 AgentChef 1.14.5 Codex yardımcılarının açılış maliyetini düşürür ve geniş bir

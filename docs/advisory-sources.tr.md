@@ -10,6 +10,7 @@ kalır.
 | --- | --- | --- |
 | Codex davranışı | https://developers.openai.com/codex/codex-manual.md | Config, skills, MCP, hooks, rules, permissions, Windows ve noninteractive davranışı doğrula. |
 | Codex config reference | https://developers.openai.com/codex/config-reference#configtoml | Config key'lerini, agent role bloklarini, config_file path'lerini ve guvenlik sinirlarini tekrar kontrol et. |
+| Claude Code davranışı | https://code.claude.com/docs/en/overview | Ayar, izin, hook, alt ajan, skill, plugin ve MCP davranışını doğrula. |
 | OpenAI skill örnekleri | https://github.com/openai/skills | Skill yapısı ve progressive disclosure pattern'lerini karşılaştır. |
 | MCP güvenliği | https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices | Connector consent, auth, SSRF ve confused-deputy risklerini incele. |
 | GitHub secret scanning | https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning | Current-tree ve history-secret rehberliğini doğrula. |
@@ -21,7 +22,7 @@ kalır.
 | SLSA provenance | https://slsa.dev/spec/v1.2/ | Source/build provenance ve artifact verification beklentilerini kontrol et. |
 | npm provenance ve trusted publishing | https://docs.npmjs.com/generating-provenance-statements/ ve https://docs.npmjs.com/trusted-publishers/ | Long-lived publish token yerine provenance ve tokenless OIDC publishing rehberini tercih et. |
 | Sigstore | https://docs.sigstore.dev/ | Keyless signing, identity binding ve transparency-log verification iddialarini kontrol et. |
-| Public starter karşılaştırması | https://github.com/affaan-m/ecc | Sadece bu Codex-only scope'a uyan manifest, validation, docs ve release-gate pattern'lerini al. |
+| Public starter karşılaştırması | https://github.com/affaan-m/ecc | Sadece bu deponun kapsamına uyan manifest, validation, docs ve release-gate pattern'lerini al. |
 
 ## Varsayılan Olarak Otomatikleştirme
 

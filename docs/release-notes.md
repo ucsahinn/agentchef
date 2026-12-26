@@ -1,5 +1,25 @@
 # Release Notes
 
+## v1.14.6 - 2026-12-26
+
+AgentChef 1.14.6 repairs a Windows guard that warned without blocking and
+closes the gaps found in a full review of both runtimes.
+
+### What Changed
+
+- On Windows, Codex now really stops a commit or push that skips the hooks.
+  Before, the guard ran but its answer was lost.
+- Claude Code asks before every form of force push and before a remote branch
+  is deleted, in the PowerShell tool too.
+- Credential files are off limits on every drive, not only in the open folder.
+- Claude Code asks before an edit to its own or Codex's settings that would
+  remove a protection. Other settings edits pass as before.
+- Secret detection recognizes more spellings, including JSON and Turkish names.
+- Team runs: abort works while a run is paused, a stopped worker stays stopped,
+  and large outputs no longer break a step.
+- An update checks the runtime it updated and no longer reports your comments
+  as a problem.
+
 ## v1.14.5 - 2026-12-26
 
 AgentChef 1.14.5 makes Codex helpers cheaper to start and closes one broad

@@ -621,7 +621,11 @@ tool calls, not your own terminal.
 config (`.eslintrc*`, `eslint.config.*`, `.prettierrc*`, `tsconfig*.json`,
 `biome.json`, `ruff.toml`, and similar) is edited; creating one is allowed. It
 also denies writes into AgentChef's own hook state directory
-(`agentchef-routing`). A `PostToolUse` hook on the `Skill` tool
+(`agentchef-routing`). Since 1.14.6 it also asks before an edit to
+`settings.json`, `hooks.json`, or `config.toml` under `.claude` or `.codex` that
+removes a hook or deny rule, switches hooks off, or opens the sandbox or approval
+policy; it reads that file to compare and stores nothing. It does not see changes
+made through a shell command. A `PostToolUse` hook on the `Skill` tool
 (`skill-usage.mjs`) appends the skill id, time, and success flag to a local
 file in the plugin data directory (last 2000 lines); no prompt, argument, or
 output is stored and nothing is sent. `node scripts/skill-usage-report.mjs`

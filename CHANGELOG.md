@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.14.6 - 2026-12-26
+
+- Codex git guard: on Windows the hook now blocks. PowerShell turned its exit
+  code 2 into 1, which Codex does not treat as a block. The guard also covers
+  every Codex shell tool, reads a quoted `git -C "path"`, and ignores commit
+  messages and patch text.
+- Claude Code permissions: every form of force push and remote branch deletion
+  asks, `rg --hostname-bin` and `gitleaks --redact=` ask, and the critical
+  questions also cover the PowerShell tool.
+- Claude Code permissions: the credential-file deny rules cover every drive, not
+  only the opened folder, and add the GitHub, Codex, and Claude sign-in files.
+- Config protection asks before a settings edit that removes a hook or deny rule,
+  switches hooks off, or opens the sandbox or approval policy.
+- Secret detection: names such as `DB_PASSWORD`, quoted JSON names, and Turkish
+  names count; a key-shaped value is reported as the key it is.
+- Team runs: a paused run still applies abort, time limits, and lease renewal; a
+  worker the supervisor stopped is not started again; output above 1 MiB no
+  longer fails a step; one failed progress write no longer ends the supervisor.
+- Locks: a lock left without an owner, or whose process id now belongs to another
+  program, is taken over. Coordination notes keep ordinary sentences that contain
+  "session" or "memory".
+- Updates: `agentchef update` verifies the target it updated, retries a slow
+  Codex plugin list once, and names the command that finishes the refresh.
+  Verification no longer reports comments or retired tables as drift.
+- The request map is not loaded again when a session resumes, and the spawn guard
+  recognizes Turkish words at a word boundary.
+- Tests remove their scratch directories.
+
 ## 1.14.5 - 2026-12-26
 
 - Codex agreement: helpers start with `fork_turns="none"` and a self-contained

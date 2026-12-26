@@ -166,8 +166,10 @@ export const claudePluginHooks = Object.freeze({
   ],
   // The intent index: a compact intent -> tool list printed once at session
   // start (plugins/agentchef/scripts/intent-index.mjs); AGENTCHEF_INTENT_INDEX=off skips it.
+  // A resumed session still holds the list, so only new, cleared, or compacted ones get it.
   SessionStart: [
     {
+      matcher: "startup|clear|compact",
       hooks: [
         {
           type: "command",
