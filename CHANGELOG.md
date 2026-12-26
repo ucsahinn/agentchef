@@ -8,9 +8,10 @@
   continued line, and after a quoted `git -C "path"`, and catches
   `git config unset core.hooksPath`. Attached messages (`-m"text"`), `-uno`, and
   patch text no longer block.
-- Claude Code permissions: the short, clustered, and refspec forms of force push
-  and remote branch deletion ask too, also after `git -C <dir>`. `rg --hostname-bin` and `gitleaks --redact=` ask, and the critical
-  questions also cover the PowerShell tool.
+- Claude Code permissions: the `-f`, `-uf`, `-fu`, and refspec forms of
+  force push and remote branch deletion ask too, also after `git -C <dir>`.
+  `rg --hostname-bin` and `gitleaks --redact=` ask, and the critical questions
+  also cover the PowerShell tool.
 - Claude Code permissions: the credential-file deny rules cover every drive, not
   only the opened folder, and add the GitHub, Codex, and Claude sign-in files.
 - Config protection asks before a settings edit that removes a hook or deny rule,

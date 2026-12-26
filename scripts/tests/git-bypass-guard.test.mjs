@@ -19,6 +19,11 @@ const BLOCKED = [
   ["short flag on a continued line", "git commit -m wip \\\n  -n"],
   ["quoted -C path with parentheses", 'git -C "C:/Program Files (x86)/a" commit -n'],
   ["quoted -C path with an ampersand", 'git -C "C:/R&D/a" commit --no-verify'],
+  ["substituted -C path", 'git -C "$(pwd)" commit -n -m x'],
+  ["unquoted substituted -C path", "git -C $(pwd) commit -n -m x"],
+  ["two quoted -C paths", 'git -C "a (1)" -C "b (2)" commit -n -m x'],
+  ["pwsh -C command", 'pwsh -C "git commit --no-verify -m wip"'],
+  ["command inside a -C path", 'git -C "$(git config core.hooksPath /x)" status'],
   ["hooksPath unset subcommand", "git config unset --global core.hooksPath"],
   ["core section removal", "git config --global --remove-section core"],
   ["push hooks", "git push --no-verify origin main"],
@@ -65,6 +70,7 @@ const ALLOWED = [
   ["plain commit", "git commit -m wip"],
   ["-n inside the message", 'git commit -m "handle the -n flag"'],
   ["--no-verify inside the message", "git commit -m 'document --no-verify ban'"],
+  ["quoted -C path, ordinary commit", 'git -C "C:/Program Files (x86)/a" commit -m "note -n"'],
   ["attached message", 'git commit -m"pin deps"'],
   ["attached bare message", "git commit -mpin"],
   ["untracked-files value", "git commit -uno -m x"],
@@ -143,5 +149,6 @@ test("G2: the Codex hook command passes exit code 2 through on Windows", { skip:
 test("G2: repeated git options are matched in linear time", () => {
   const started = Date.now();
   decide(bash(`git ${"-C a ".repeat(400)}${'-c "a" '.repeat(400)}x`), {});
+  decide(bash(`git ${"--x=1 ".repeat(400)}x`), {});
   assert.ok(Date.now() - started < 1000);
 });

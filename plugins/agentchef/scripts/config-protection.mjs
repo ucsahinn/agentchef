@@ -21,11 +21,11 @@ const STATE_DIRECTORIES = ["agentchef-routing"];
 const SETTINGS_FILE = /[\\/]\.(?:claude|codex)[\\/](?:settings(?:\.local)?\.json|hooks\.json|config\.toml)$/i;
 const LOOSENING = [
   [/"disableAllHooks"\s*:\s*true/, "switches every hook off"],
-  [/\bAGENTCHEF_(?:HOOKS_DISABLED|HOOK_PROFILE"?\s*[:=]\s*"?minimal|[A-Z_]+"?\s*[:=]\s*"?off\b)/i, "switches an AgentChef guard off"],
+  [/\bAGENTCHEF_(?:HOOKS_DISABLED"?\s*[:=][^\n}]*|HOOK_PROFILE"?\s*[:=]\s*"?minimal|[A-Z_]+"?\s*[:=]\s*"?off\b)/i, "switches an AgentChef guard off"],
   [/"agentchef@[^"]+"\s*:\s*false/, "disables the AgentChef plugin"],
   [/"defaultMode"\s*:\s*"bypassPermissions"/, "skips every permission question"],
-  [/^\s*sandbox_mode\s*=\s*"danger-full-access"/m, "removes the Codex sandbox"],
-  [/^\s*approval_policy\s*=\s*"never"/m, "stops Codex from asking for approval"]
+  [/^[ \t]*sandbox_mode\s*=\s*"danger-full-access"/m, "removes the Codex sandbox"],
+  [/^[ \t]*approval_policy\s*=\s*"never"/m, "stops Codex from asking for approval"]
 ];
 
 function guardsIn(text) {
