@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { LOCAL_PROVENANCE_FILE, isLocalOnlySkill, readLocalSkillProvenance, writeLocalSkillProvenance } from "../lib/skill-provenance.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 function skillDir() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-prov-"));
+  const dir = tempDir("agentchef-prov-");
   fs.writeFileSync(path.join(dir, "SKILL.md"), "---\nname: x\ndescription: y\n---\nbody\n");
   return dir;
 }
@@ -55,7 +55,7 @@ test("the provenance file does not change the pinned-skill tree hash", async () 
 test("validate-plugin-skills rejects a shipped skill that carries local-only provenance", async () => {
   const { spawnSync } = await import("node:child_process");
   const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, "$1")), "..", "..");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-prov-plugin-"));
+  const dir = tempDir("agentchef-prov-plugin-");
   fs.cpSync(path.join(root, "plugins"), path.join(dir, "plugins"), { recursive: true });
   fs.cpSync(path.join(root, "catalog"), path.join(dir, "catalog"), { recursive: true });
   writeLocalSkillProvenance(path.join(dir, "plugins/agentchef/skills/fetch"), { kind: "learned", source: "session:abc", trust: "reviewed" });

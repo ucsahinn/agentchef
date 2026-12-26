@@ -7,6 +7,7 @@ import { inspectMarketplaceEntry, writeMarketplaceEntry } from "./upsert-marketp
 import { resolveInstallContract } from "./lib/install-contract.mjs";
 import { inspectInstallerSafety } from "./lib/installer-safety-preflight.mjs";
 import { claudeInstallActionIds } from "./install-claude-target.mjs";
+import { tempDir } from "./tests/fixtures/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const failures = [];
@@ -52,7 +53,7 @@ function operation(id) {
 }
 
 function runMarketplaceHelperSmokes() {
-  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-marketplace-"));
+  const fixtureRoot = tempDir("agentchef-marketplace-");
   const marketplacePath = path.join(fixtureRoot, "agents", "plugins", "marketplace.json");
   const pluginTarget = path.join(fixtureRoot, "agents", "plugins", "sources", "agentchef");
   const expectedPluginSource = `./${path.relative(fixtureRoot, pluginTarget).replaceAll(path.sep, "/")}`;

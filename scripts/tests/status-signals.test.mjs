@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { signalState, summarizeSignals } from "../lib/status-signals.mjs";
 import { scaledTimeout } from "../lib/test-timeouts.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -34,7 +34,7 @@ test("summarizeSignals counts unknown signals separately", () => {
 });
 
 test("codex-status --json reports skipped probes as unknown signals", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-signals-"));
+  const home = tempDir("agentchef-signals-");
   const result = spawnSync(process.execPath, ["scripts/codex-status.mjs", "--json", "--repo-only", "--no-log", "--redact-paths"], {
     cwd: root, encoding: "utf8", windowsHide: true, timeout: scaledTimeout(120_000),
     env: { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, ".codex"), AGENTS_HOME: path.join(home, ".agents"), CLAUDE_CONFIG_DIR: path.join(home, ".claude") }
@@ -51,7 +51,7 @@ test("codex-status --json reports skipped probes as unknown signals", () => {
 });
 
 test("the Beyin relay runs only for this user's own home and never with the runtime checks skipped", { skip: process.platform !== "win32" }, () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-beyin-"));
+  const home = tempDir("agentchef-beyin-");
   const marker = path.join(home, "called.txt");
   fs.mkdirSync(path.join(home, ".beyin"));
   fs.writeFileSync(path.join(home, ".beyin", "beyin.ps1"), [

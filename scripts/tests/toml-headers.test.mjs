@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const merger = path.join(root, "scripts", "merge-codex-config.mjs");
 
 function merge(templateText, destinationText, extra = []) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-toml-"));
+  const dir = tempDir("agentchef-toml-");
   const template = path.join(dir, "template.toml");
   const destination = path.join(dir, "config.toml");
   fs.writeFileSync(template, templateText);
@@ -79,7 +79,7 @@ test("an array of tables after a managed table is never folded into it", () => {
 });
 
 function mergeWithRetired(destinationText, retired, extra = []) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-retired-"));
+  const dir = tempDir("agentchef-retired-");
   const templateFile = path.join(dir, "template.toml");
   const destination = path.join(dir, "config.toml");
   fs.writeFileSync(templateFile, template);

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { spawn, spawnSync } from "node:child_process";
@@ -9,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { companionInstalled, decide, gameProjectKind, resolveTarget } from "../../plugins/agentchef/scripts/routing-hint.mjs";
 import { ROUTING_HINT_MAX_LENGTH, formatRoutingHint } from "../../plugins/agentchef/scripts/routing-recommendation.mjs";
 import { spawnAdvice as guard } from "../../plugins/agentchef/scripts/agent-spawn-guard.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = path.join(root, "plugins", "agentchef", "scripts", "routing-hint.mjs");
@@ -18,7 +18,7 @@ const source = fs.readFileSync(script, "utf8");
 const prompt = (text, extra = {}) => ({ hook_event_name: "UserPromptSubmit", session_id: "s-1", prompt: text, ...extra });
 
 function run(stdin, env = {}) {
-  const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-hint-test-"));
+  const stateHome = tempDir("agentchef-hint-test-");
   const result = spawnSync(process.execPath, [script], { input: stdin, encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: stateHome, ...env } });
   return { ...result, stateHome };
 }
@@ -99,7 +99,7 @@ test("in a game folder, plain work without a subject takes the game route", () =
 });
 
 test("the project kind comes from file names near the folder, never from shared folders", () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-kind-"));
+  const base = tempDir("agentchef-kind-");
   const file = (...parts) => { const target = path.join(base, ...parts); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, ""); };
   file("g", "project.godot"); file("g", "scenes", "main.tscn");
   file("n", "server", "CMakeLists.txt"); file("n", "web", "index.html");
@@ -172,7 +172,7 @@ test("the process never blocks a prompt: exit 0 and empty stderr on every path",
 });
 
 test("state holds identifiers and counters only; the second run of a session is deduplicated", () => {
-  const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-hint-state-"));
+  const stateHome = tempDir("agentchef-hint-state-");
   const env = { ...process.env, CLAUDE_PLUGIN_DATA: stateHome };
   const text = "yayına al: sürüm çıkar, etiket oluştur ve GitHub release yap";
   const first = spawnSync(process.execPath, [script], { input: JSON.stringify(prompt(text, { session_id: "session-abc" })), encoding: "utf8", env });
@@ -193,7 +193,7 @@ test("state holds identifiers and counters only; the second run of a session is 
 });
 
 test("prompt text with credential shapes never reaches stdout or state", () => {
-  const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-hint-leak-"));
+  const stateHome = tempDir("agentchef-hint-leak-");
   const secretish = ["ghp", "abcdefghijklmnopqrstuvwxyz0123456789"].join("_");
   const text = `deploy the release with token ${secretish} and password=hunter2hunter2`;
   const result = spawnSync(process.execPath, [script], { input: JSON.stringify(prompt(text, { session_id: "leak" })), encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: stateHome } });
@@ -206,7 +206,7 @@ test("prompt text with credential shapes never reaches stdout or state", () => {
 test("a missing or corrupt index, or a throwing decision, still ends with exit 0 and no output", () => {
   // The hook reads the index next to itself, so a scratch copy of the hook and
   // its engine gets a broken index.
-  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-hint-copy-"));
+  const copy = tempDir("agentchef-hint-copy-");
   fs.copyFileSync(script, path.join(copy, "routing-hint.mjs"));
   fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", "routing-recommendation.mjs"), path.join(copy, "routing-recommendation.mjs"));
   fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", "hook-flags.mjs"), path.join(copy, "hook-flags.mjs"));
@@ -285,7 +285,7 @@ test("the hint target follows --target, then AGENTCHEF_ROUTING_TARGET, then the 
   assert.match(codexHook.commandWindows, /\$env:PLUGIN_ROOT.*--target codex/);
   const claudeHook = JSON.parse(fs.readFileSync(path.join(root, "plugins", "agentchef", ".claude-plugin", "plugin.json"), "utf8")).hooks.UserPromptSubmit[0].hooks[0];
   assert.deepEqual(claudeHook.args, ["${CLAUDE_PLUGIN_ROOT}/scripts/routing-hint.mjs", "--target", "claude"]);
-  const run = spawnSync(process.execPath, [script, "--target", "codex"], { input: JSON.stringify(prompt(text, { session_id: "codex-target" })), encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-hint-target-")) } });
+  const run = spawnSync(process.execPath, [script, "--target", "codex"], { input: JSON.stringify(prompt(text, { session_id: "codex-target" })), encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: tempDir("agentchef-hint-target-") } });
   assert.match(run.stdout, /agents: release_verifier, test_verifier/);
 });
 
@@ -319,7 +319,7 @@ test("the spawn guard reads its specialist list from the plugin's own routing in
   const guardSource = fs.readFileSync(path.join(root, "plugins", "agentchef", "scripts", "agent-spawn-guard.mjs"), "utf8");
   assert.doesNotMatch(guardSource, /"catalog"|agents.json|repositoryRoot/, "the guard must not read the repository catalog");
   // A scratch copy with only the plugin's scripts directory (as in the installed cache) still nudges.
-  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-copy-"));
+  const copy = tempDir("agentchef-guard-copy-");
   for (const name of ["agent-spawn-guard.mjs", "hook-flags.mjs", "routing-recommendation.mjs", "routing-index.json"]) fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", name), path.join(copy, name));
   const call = (text, type = "general-purpose") => spawnSync(process.execPath, [path.join(copy, "agent-spawn-guard.mjs")], { input: JSON.stringify({ tool_name: "Agent", tool_input: { subagent_type: type, prompt: text } }), encoding: "utf8" });
   const godot = call("Godot projesinde gdscript hatasını düzelt");
@@ -334,7 +334,7 @@ test("the spawn guard reads its specialist list from the plugin's own routing in
 });
 
 test("the spawn guard fails open, logs each distinct cause once, and falls back to the OS temp directory", () => {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-log-"));
+  const data = tempDir("agentchef-guard-log-");
   const input = { tool_name: "Agent", tool_input: { subagent_type: "general-purpose", prompt: "do it" } };
   const first = { routing: { profiles: [] }, dataDirectory: data, quiet: true };
   assert.equal(guard(input, first), null);
@@ -349,9 +349,9 @@ test("the spawn guard fails open, logs each distinct cause once, and falls back 
   assert.equal(log.split("\n").filter(Boolean).length, 2);
   assert.ok(!log.includes("do it"));
   // Installed copy without routing-index.json and without CLAUDE_PLUGIN_DATA: exit 0, one stderr line, OS temp log.
-  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-noindex-"));
+  const copy = tempDir("agentchef-guard-noindex-");
   for (const name of ["agent-spawn-guard.mjs", "hook-flags.mjs", "routing-recommendation.mjs"]) fs.copyFileSync(path.join(root, "plugins", "agentchef", "scripts", name), path.join(copy, name));
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-guard-tmp-"));
+  const tmp = tempDir("agentchef-guard-tmp-");
   const env = { ...process.env, TEMP: tmp, TMP: tmp, TMPDIR: tmp }; delete env.CLAUDE_PLUGIN_DATA; delete env.PLUGIN_DATA;
   const run = spawnSync(process.execPath, [path.join(copy, "agent-spawn-guard.mjs")], { input: JSON.stringify(input), encoding: "utf8", env });
   assert.equal(run.status, 0);
@@ -368,7 +368,7 @@ test("beyin-memory needs a second signal and never takes team-run, board, capaci
 });
 
 test("a companion is named only where it is installed", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-companion-"));
+  const home = tempDir("agentchef-companion-");
   const cwd = path.join(home, "project");
   const put = (...parts) => { const file = path.join(home, ...parts); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, "x"); };
   put(".claude", "skills", "mine", "SKILL.md");

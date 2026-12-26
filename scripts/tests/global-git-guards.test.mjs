@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -14,6 +13,7 @@ import {
   restoreGlobalGitGuards,
   validateGlobalGitGuardReceipt
 } from "../lib/global-git-guards.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const cliPath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -49,7 +49,7 @@ function configValues(fixture, key) {
 }
 
 function fixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-git-guards-"));
+  const root = tempDir("agentchef-git-guards-");
   const home = path.join(root, "home");
   const source = path.join(root, "source");
   fs.mkdirSync(home, { recursive: true });
