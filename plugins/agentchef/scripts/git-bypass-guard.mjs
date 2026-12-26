@@ -50,8 +50,9 @@ function normalize(text) {
 // A double-quoted value may hold a $(command) with quotes of its own.
 const QUOTED = String.raw`"(?:[^"\\$]|\\.|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'`;
 const MESSAGE = new RegExp(String.raw`(?:^|\s)(-[a-z]*m|--message)(?:=|\s+)(${QUOTED}|[^\s;&|]+)`, "g");
-// Only git's own -C names a folder; for pwsh -C is the command to run.
-const GIT_FOLDER = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-C\s+dir\s+|-(?!C\s)[\w.-]+(?:=\S+)?\s+)*?-C\s+)(${QUOTED}|\$\([^()]*\))`, "g");
+// Only git's own -C names a folder; for pwsh -C is the command to run. The value
+// ends at the first quote: PowerShell reads the backslash in "C:\repo\" literally.
+const GIT_OPTION_VALUE = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-[Cc]\s+[^\s"'()]+\s+|-(?![Cc]\s)[\w.-]+(?:=\S+)?\s+)*?-(?:C\s+|c\s+[\w.-]+=))("(?:[^"$]|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'|\$\([^()]*\))`, "g");
 function withoutMessages(text) {
   const executed = [];
   const keepExecuted = (value) => { if (/\$\(|`/.test(value)) executed.push(value); };
@@ -62,10 +63,14 @@ function withoutMessages(text) {
       keepExecuted(value);
       return flag !== "--message" && skipsHooks(flag) ? " -n " : " ";
     });
-  // A folder may hold ( ) & ; and git takes several -C, one per pass.
+  // A folder or a -c value may hold ( ) & ; and git takes several, one per pass.
   for (let before = ""; before !== rest;) {
     before = rest;
-    rest = rest.replace(GIT_FOLDER, (match, head, value) => { keepExecuted(value); return `${head}dir`; });
+    rest = rest.replace(GIT_OPTION_VALUE, (match, head, value) => {
+      // An alias passed with -c can itself hold a git command.
+      if (/=$/.test(head)) executed.push(value.slice(1, -1)); else keepExecuted(value);
+      return `${head}dir`;
+    });
   }
   return [rest, ...executed].join("\n");
 }
