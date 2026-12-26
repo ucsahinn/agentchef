@@ -556,7 +556,8 @@ inspection. It prompts for:
 Claude Code asks on every `permissions.ask` rule in every permission mode,
 including `bypassPermissions`, so each one is a question the user answers by
 hand. The generated Claude fragment therefore keeps only the prompts for what
-cannot be taken back or leaves the machine: force, delete, and mirror pushes,
+cannot be taken back or leaves the machine: force, delete, and mirror pushes
+(not the `git push <remote> :<ref>` form of a deletion, which no rule covers),
 branch and tag deletion, repository and release deletion, `gh auth` and token
 commands, publishing, `Stop-Process`, the repository scripts that deploy,
 destroy, migrate, seed, prune, release, reset, or repair, and the options that

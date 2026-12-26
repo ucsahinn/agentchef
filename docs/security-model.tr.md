@@ -549,7 +549,8 @@ object inspection'i kapsar. Sunlari prompt'a baglar:
 Claude Code her `permissions.ask` kuralını `bypassPermissions` dahil her izin
 modunda sorar; yani her biri kullanıcının elle yanıtladığı bir sorudur. Üretilen
 Claude fragment'ı bu yüzden yalnızca geri alınamayan ya da makineden dışarı
-çıkan işlemlerin sorularını tutar: force, delete ve mirror push, dal ve etiket
+çıkan işlemlerin sorularını tutar: force, delete ve mirror push (silmenin
+`git push <remote> :<ref>` biçimini hiçbir kural kapsamaz), dal ve etiket
 silme, depo ve sürüm silme, `gh auth` ve token komutları, yayınlama,
 `Stop-Process`, deploy, destroy, migrate, seed, prune, release, reset ya da
 repair yapan depo betikleri ve `rg --pre` ya da `git diff --output` gibi izinli
