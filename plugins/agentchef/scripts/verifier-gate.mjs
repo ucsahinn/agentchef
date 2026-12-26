@@ -66,10 +66,10 @@ function readTranscriptTail(file) {
 }
 
 // Claude Code keeps each helper's transcript beside the session's, with a meta
-// file that names the Agent call that started it. Returns the ids of the calls
-// whose helper edited files.
+// file that names the Agent call that started it. Returns the id of each call
+// whose helper edited files, with the time of its last edit.
 function editingHelperCalls(transcriptPath) {
-  const calls = new Set();
+  const calls = new Map();
   const directory = path.join(transcriptPath.replace(/\.jsonl$/i, ""), "subagents");
   let names;
   try { names = fs.readdirSync(directory).filter((name) => name.endsWith(".meta.json")); } catch { return calls; }
@@ -77,7 +77,8 @@ function editingHelperCalls(transcriptPath) {
     try {
       const { toolUseId } = JSON.parse(fs.readFileSync(path.join(directory, name), "utf8"));
       const lines = toolUseId ? readTranscriptTail(path.join(directory, name.replace(/\.meta\.json$/, ".jsonl"))) : [];
-      if (lines.some(holdsEdit)) calls.add(toolUseId);
+      const last = lines.findLast(holdsEdit);
+      if (last) calls.set(toolUseId, Date.parse(JSON.parse(last).timestamp));
     } catch { /* a helper that cannot be read demands nothing */ }
   }
   return calls;
@@ -93,16 +94,19 @@ function holdsEdit(line) {
 
 // Pure decision over transcript lines, the routing index, and the Agent calls
 // whose helper edited files: returns the reason to block, or null.
-export function decide(lines, profiles, editingCalls = new Set()) {
+export function decide(lines, profiles, editingCalls = new Map()) {
   const prompts = [];
   let lastEdit = -1;
   const verifierCalls = [];
+  const helperEdits = [];
+  const times = [];
   const verifiers = new Set(profiles.map((profile) => profile.verifier).filter(Boolean));
   lines.forEach((line, index) => {
     if (!line) return;
     let record;
     try { record = JSON.parse(line); } catch { return; }
     if (!record || record.isSidechain) return;
+    times.push({ index, time: Date.parse(record.timestamp) });
     if (record.type === "user" && !record.isMeta && !record.isCompactSummary) {
       const text = promptText(record.message);
       if (isRealPrompt(text)) prompts.push({ text, lastEdit: -1 });
@@ -115,13 +119,21 @@ export function decide(lines, profiles, editingCalls = new Set()) {
         const role = agent ? verifierRole(part.input?.subagent_type) : null;
         if (role) verifierCalls.push({ index: position, role });
         // A verifier may write its own notes; that is not a change to verify.
-        if (EDIT_TOOLS.has(part.name) || (agent && !verifiers.has(role) && editingCalls.has(part.id))) {
+        const helperEdit = agent && !verifiers.has(role) && editingCalls.has(part.id);
+        if (helperEdit) helperEdits.push({ prompt: prompts[prompts.length - 1], time: editingCalls.get(part.id) });
+        if (EDIT_TOOLS.has(part.name) || helperEdit) {
           lastEdit = position;
           if (prompts.length) prompts[prompts.length - 1].lastEdit = position;
         }
       });
     }
   });
+  // A background helper can edit after a verifier that was called later, so its
+  // edit counts from when it happened, not from when the helper was started.
+  for (const { prompt, time } of helperEdits) {
+    const reached = times.findLast((entry) => entry.time <= time);
+    if (prompt && reached) prompt.lastEdit = Math.max(prompt.lastEdit, reached.index * 10000 + 9999);
+  }
   if (lastEdit < 0 || !prompts.length) return null;
   const required = new Map();
   // Only the latest prompt is gated: an earlier turn the gate already stopped

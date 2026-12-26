@@ -58,6 +58,17 @@ test("files a helper changed need the verifier too; a read-only helper does not"
   assert.equal(run([frontendPrompt, helper, call("agentchef:frontend-verifier", "v1")], {}, {}, { h1: [edit()], v1: [tool("Write", { file_path: "notes" })] }).status, 0);
 });
 
+test("a helper that edits after the verifier was called needs another verifier run", () => {
+  const at = (record, second, id) => {
+    if (id) record.message.content[0].id = id;
+    return { ...record, timestamp: `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z` };
+  };
+  const session = [at(frontendPrompt, 1), at(tool("Agent", { subagent_type: "frontend-gelistirici" }), 2, "h1"), at(verifier("agentchef:frontend-verifier"), 10, "v1")];
+  assert.equal(run(session, {}, {}, { h1: [at(edit(), 5)] }).status, 0);
+  assert.equal(run(session, {}, {}, { h1: [at(edit(), 20)] }).status, 2);
+  assert.equal(run([...session, at(verifier("agentchef:frontend-verifier"), 30, "v2")], {}, {}, { h1: [at(edit(), 20)] }).status, 0);
+});
+
 test("a verifier call before the last edit does not count", () => {
   assert.equal(run([frontendPrompt, verifier("agentchef:frontend-verifier"), edit()]).status, 2);
 });

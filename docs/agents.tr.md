@@ -281,7 +281,8 @@ agent türünü başlatabilir. 1.3.3 ile plugin bu açığı
   onu kapatır. 1.14.0'dan beri: yalnızca son istem ve yalnızca
   kendi turunda dosya değiştirdiyse sayılır, böylece eşleşen eski bir istem
   sonraki turları artık kapıya takmaz ve sıkıştırma özeti istem sayılmaz. 1.14.7'den beri
-  kendi transkriptinde düzenleme olan yardımcı da düzenleme sayılır. Ayrıca son yanıt testlerin "şimdilik"
+  kendi transkriptinde düzenleme olan yardımcı da, o düzenlemenin yapıldığı
+  andan başlayarak sayılır; kabuk komutuyla yapılan değişiklik görülmez. Ayrıca son yanıt testlerin "şimdilik"
   atlandığını ya da hatanın "önceden var olan" olduğunu söylerse stderr'e
   uyarı yazılır (exit 0).
 - **Niyet dizini (Claude Code).** Bir `SessionStart` hook'u
