@@ -39,7 +39,7 @@ bilerek o profili hedeflemesini istediğinde yönlendir.
 | Seçim | Yönetilen yüzey |
 | --- | --- |
 | `codex` (varsayılan) | `~/.codex` dosyaları, paylaşılan `~/.agents` plugin kaynağı ve marketplace'i (AgentChef'in tüm skill'leri plugin kaynağında durur), isteğe bağlı Git guard'ları |
-| `claude` | paylaşılan `~/.agents` ağaçları artı Claude Code yüzeyi: kullanıcı seviyesi kural dosyası, makbuzla kaydedilen eklemeli `settings.json` izinleri (shell ve MCP araç kuralları), Claude plugin marketplace'i ve `claude plugin` CLI üzerinden plugin kaydı; `context7` ve `serena` MCP sunucularını plugin getirir (Playwright ve Chrome DevTools proje başına eklenir, bkz. [MCP Kataloğu](mcp-catalog.tr.md)), 1.0–1.2 kurulumunun bunlar için `.claude.json` içine yazdığı girdiler kaldırılır |
+| `claude` | paylaşılan `~/.agents` ağaçları artı Claude Code yüzeyi: kullanıcı seviyesi kural dosyası, makbuzla kaydedilen eklemeli `settings.json` izinleri (shell ve MCP araç kuralları), Claude plugin marketplace'i ve `claude plugin` CLI üzerinden plugin kaydı; `context7` ve `serena` MCP sunucularını plugin getirir (Playwright ve Chrome DevTools proje başına eklenir, bkz. [MCP Kataloğu](mcp-catalog.tr.md)), 1.0–1.2 kurulumunun bunlar için `.claude.json` içine yazdığı girdiler kaldırılır. 1.14.6'dan beri izinler zorla gönderme ve uzak dal silmenin daha çok yazılışında da sorar (PowerShell aracında da) ve kimlik bilgisi dosyalarını bütün disklerde yasaklar (bkz. [Güvenlik Modeli](security-model.tr.md)) |
 | `both` | yukarıdakilerin tamamı; paylaşılan işlemler bir kez koşar |
 
 `npm run chef -- --install`, `PATH` üzerindeki CLI'ları algılar, bir hedef

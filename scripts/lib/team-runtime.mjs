@@ -53,8 +53,8 @@ export function writeRunRecord(file, record) {
   return next;
 }
 export function updateRunRecord(file, mutator) { const lock=board.acquireCoordinationStateLock(file); try { const r=readRunRecord(file); const n=mutator(clone(r)); return writeRunRecord(file,n); } finally { lock.release(); } }
-// The owner is written right after the file is created, so a lock that stays ownerless belongs to a process that died
-// in between. A PID that now belongs to another process is no owner either.
+// A lock appears together with its owner, so an ownerless one was left by an
+// older release that died in between.
 const OWNERLESS_LOCK_MS = 60_000;
 export function teamOperationLockIsStale(file) {
   let owner = null;
@@ -64,29 +64,34 @@ export function teamOperationLockIsStale(file) {
   const current = owner.createdAt ? processCreatedAt(owner.pid) : null;
   return Boolean(current&&current!==owner.createdAt);
 }
+// Fails with EEXIST when the file exists; readers never see it without content.
+function createWithContent(file, content) {
+  const temp=`${file}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp,content,{flag:"wx"});
+  try { fs.linkSync(temp,file); }
+  catch(error) { if(error.code==="EEXIST") throw error; fs.writeFileSync(file,content,{flag:"wx"}); } // no hard links on this disk
+  finally { fs.rmSync(temp,{force:true}); }
+}
+// Only the holder of the takeover file removes another process's lock, so the
+// lock that was judged stale is the one removed.
+function removeStaleLock(file) {
+  const takeover=`${file}.takeover`;
+  try { if(Date.now()-fs.statSync(takeover).mtimeMs>OWNERLESS_LOCK_MS) fs.rmSync(takeover,{force:true}); } catch { /* none left behind */ }
+  try { fs.writeFileSync(takeover,"",{flag:"wx"}); } catch { return false; }
+  try { if(!teamOperationLockIsStale(file)) return false; fs.rmSync(file); return true; }
+  catch { return false; }
+  finally { fs.rmSync(takeover,{force:true}); }
+}
 export function acquireTeamOperationLock(file) {
   fs.mkdirSync(path.dirname(file),{recursive:true});
-  for(let attempt=0;attempt<2;attempt+=1) {
-    const nonce=crypto.randomUUID(), lockedAt=new Date().toISOString();
-    let fd;
-    try { fd=fs.openSync(file,"wx"); }
-    catch(error) {
-      if(error.code!=="EEXIST"||attempt!==0) throw error;
-      let judged; try { judged=fs.readFileSync(file,"utf8"); } catch { continue; }
-      if(!teamOperationLockIsStale(file)) throw error;
-      // Only one process can rename the lock aside. If another one replaced it during the check, put it back.
-      const aside=`${file}.stale-${crypto.randomUUID()}`;
-      try { fs.renameSync(file,aside); } catch { throw error; }
-      if(fs.readFileSync(aside,"utf8")!==judged) { try { fs.renameSync(aside,file); } catch {} throw error; }
-      fs.rmSync(aside,{force:true});
-      continue;
-    }
-    try { fs.writeFileSync(fd,JSON.stringify({pid:process.pid,createdAt:processCreatedAt(process.pid),lockedAt,nonce})); }
-    catch(error) { try { fs.closeSync(fd); } catch {} try { if(JSON.parse(fs.readFileSync(file,"utf8")).nonce===nonce) fs.rmSync(file); } catch {} throw error; }
-    fs.closeSync(fd);
-    return { nonce, lockedAt, release() { try { if(JSON.parse(fs.readFileSync(file,"utf8")).nonce===nonce) fs.rmSync(file); } catch {} } };
+  const nonce=crypto.randomUUID(), lockedAt=new Date().toISOString();
+  const content=JSON.stringify({pid:process.pid,createdAt:processCreatedAt(process.pid),lockedAt,nonce});
+  try { createWithContent(file,content); }
+  catch(error) {
+    if(error.code!=="EEXIST"||!teamOperationLockIsStale(file)||!removeStaleLock(file)) throw error;
+    createWithContent(file,content);
   }
-  throw new Error("Could not acquire team operation lock.");
+  return { nonce, lockedAt, release() { try { if(JSON.parse(fs.readFileSync(file,"utf8")).nonce===nonce) fs.rmSync(file); } catch {} } };
 }
 export function readApproval(stateDir, runId, type) {
   if(!["baslat","birlestir"].includes(type)) fail("Unknown approval type.");

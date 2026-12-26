@@ -24,21 +24,40 @@ const LOOSENING = [
   [/\bAGENTCHEF_(?:HOOKS_DISABLED"?\s*[:=][^\n}]*|HOOK_PROFILE"?\s*[:=]\s*"?minimal|[A-Z_]+"?\s*[:=]\s*"?off\b)/i, "switches an AgentChef guard off"],
   [/"agentchef@[^"]+"\s*:\s*false/, "disables the AgentChef plugin"],
   [/"defaultMode"\s*:\s*"bypassPermissions"/, "skips every permission question"],
+  [/^[ \t]*(?:features[ \t]*\.[ \t]*)?(?:codex_)?hooks[ \t]*=[ \t]*false/m, "switches the Codex hooks off"],
   [/^[ \t]*sandbox_mode\s*=\s*"danger-full-access"/m, "removes the Codex sandbox"],
   [/^[ \t]*approval_policy\s*=\s*"never"/m, "stops Codex from asking for approval"]
 ];
 
-function guardsIn(text) {
+// Codex can keep its hooks in config.toml: their commands and matchers count.
+function tomlGuards(text) {
+  const guards = new Set();
+  let table = "";
+  for (const line of text.split(/\r?\n/)) {
+    table = /^\s*\[+\s*([^\]]+?)\s*\]/.exec(line)?.[1] ?? table;
+    if (/^hooks\b/.test(table) && /^\s*(?:command\w*|matcher|type)\s*=/.test(line)) guards.add(`${table} setting ${line.trim()}`);
+  }
+  return guards;
+}
+
+function guardsIn(text, toml) {
+  if (toml) return tomlGuards(text);
   let data;
   try { data = JSON.parse(text); } catch { return null; }
   const guards = new Set();
   for (const rule of data?.permissions?.deny || []) guards.add(`deny rule ${rule}`);
   for (const [event, groups] of Object.entries(data?.hooks || {})) {
     for (const group of Array.isArray(groups) ? groups : []) {
-      for (const hook of group?.hooks || []) guards.add(`${event} hook ${[hook.command, ...(hook.args || [])].join(" ")}`);
+      for (const hook of group?.hooks || []) guards.add(`${event} hook (${group.matcher || "every call"}, ${hook.type}) ${[hook.command, ...(hook.args || [])].join(" ")}`);
     }
   }
   return guards;
+}
+
+// A link must not hide which file is edited; a new file resolves by its folder.
+function realPath(target) {
+  try { return fs.realpathSync(target); } catch { /* not there yet */ }
+  try { return path.join(fs.realpathSync(path.dirname(target)), path.basename(target)); } catch { return path.resolve(target); }
 }
 
 // Text of the file after the edit, or null when the edit would not apply.
@@ -53,13 +72,14 @@ function editedText(before, input) {
   return text;
 }
 
-export function loosenedGuard(before, after) {
+export function loosenedGuard(before, after, toml = false) {
   for (const [pattern, effect] of LOOSENING) {
     const found = (text) => [...text.matchAll(new RegExp(pattern, `${pattern.flags}g`))].map(([match]) => match);
     const already = found(before);
     if (found(after).some((match) => !already.includes(match))) return effect;
   }
-  const had = guardsIn(before), has = guardsIn(after);
+  const had = guardsIn(before, toml), has = guardsIn(after, toml);
+  if (had && !has) return "leaves the file unreadable, so none of its guards load";
   const removed = had && has ? [...had].find((guard) => !has.has(guard)) : null;
   return removed ? `removes the ${removed.slice(0, 160)}` : null;
 }
@@ -73,10 +93,11 @@ export function decide(input, env = process.env, exists = fs.existsSync, read = 
   if (parts.some((part) => STATE_DIRECTORIES.includes(part.toLowerCase()))) {
     return { decision: "deny", reason: "agentchef config protection: AgentChef hook state is written only by its hooks." };
   }
-  if (SETTINGS_FILE.test(path.resolve(target))) {
+  const real = realPath(target);
+  if (SETTINGS_FILE.test(real) || SETTINGS_FILE.test(path.resolve(target))) {
     const before = exists(target) ? read(target) : "{}";
     const after = editedText(before, input.tool_input);
-    const effect = after === null ? null : loosenedGuard(before, after);
+    const effect = after === null ? null : loosenedGuard(before, after, /\.toml$/i.test(real));
     if (!effect) return null;
     return { decision: hookProfile(env) === "strict" ? "deny" : "ask", reason: `agentchef config protection: this change to ${path.basename(target)} ${effect}. Confirm it only if you asked for it.` };
   }

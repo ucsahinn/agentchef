@@ -503,7 +503,9 @@ function superviseCommand(options) {
     run = readRun(options.state, options.run);
     // Workers still running in a paused run keep their lease, limits and abort check; nothing new starts.
     const paused = run.status === "paused";
-    if (paused && !active.size) return;
+    const controlDir = path.join(path.dirname(file), run.runId, "control");
+    const abortFile = path.join(controlDir, "abort.json"), pauseFile = path.join(controlDir, "pause.json");
+    if (paused && !active.size && !fs.existsSync(abortFile)) return;
     for (const worker of run.workers) {
       if (worker.sandbox !== "read-only" && active.has(worker.taskId) && Date.now() - Date.parse(worker.leaseRenewedAt || worker.startedAt || heartbeatAt) > CONTRACT.limits.leaseRenewMinutes * 60_000) {
         const allowOverlapTaskIds = dependencyRelatedTaskIds(run, worker.taskId);
@@ -517,8 +519,6 @@ function superviseCommand(options) {
       active.delete(worker.taskId);
       settleWorker(file, worker.taskId, "timed_out", 1, "worker_time_limit_exceeded");
     }
-    const controlDir = path.join(path.dirname(file), run.runId, "control");
-    const abortFile = path.join(controlDir, "abort.json"), pauseFile = path.join(controlDir, "pause.json");
     if (fs.existsSync(abortFile)) { stop(); abortWorkers(options.state, file, run, JSON.parse(fs.readFileSync(abortFile, "utf8")).reason || "aborted"); return; }
     if (!paused && fs.existsSync(pauseFile)) { stop(); updateRunRecord(file, (current) => ({ ...transitionRun(current, "paused"), history: [...current.history, { at: now(), event: "paused" }] })); return; }
     for (const worker of run.workers) {
@@ -530,7 +530,7 @@ function superviseCommand(options) {
       const idle = Date.now() - Date.parse(worker.lastEventAt);
       if (idle >= Number(process.env.AGENTCHEF_TEAM_IDLE_KILL_MINUTES || CONTRACT.limits.idleStopMinutes) * 60_000) { const item = active.get(worker.taskId); if (item) stopChild(item.child, { createdAt: item.createdAt }); settleWorker(file, worker.taskId, "timed_out", 1, "idle_timeout"); }
     }
-    if (paused) { timer = setTimeout(tick, 1000); return; }
+    if (paused) { tickFailures = 0; timer = setTimeout(tick, 1000); return; }
     run = readRun(options.state, options.run);
     const available = Math.max(0, run.maxWorkers - active.size);
     for (const waiting of run.workers.filter(w => ['planned', 'queued'].includes(w.status) && w.dependsOn?.length)) {

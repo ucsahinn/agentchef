@@ -16,7 +16,7 @@ const SHELL_TOOLS = new Set(["bash", "powershell", "shell", "local_shell", "exec
 // Git verbs that run client-side hooks a `--no-verify` would skip.
 const HOOK_VERBS = /\bgit(?:\.exe)?\b[^;&|\n]*?\b(?:commit|push|merge|am|rebase|cherry-pick|revert)\b/i;
 const READ_ONLY_CONFIG = /--get(?:-all|-regexp)?\b|--list\b|--show-origin\b|(?:^|\s)-l(?=\s|$)/i;
-const CONFIG_WRITE = /--unset(?:-all)?\b|--add\b|--replace-all\b|--remove-section\b|^\s*(?:unset|remove-section|rename-section)\b/i;
+const CONFIG_WRITE = /--unset(?:-all)?\b|--add\b|--replace-all\b|--remove-section\b|(?:^|\s)(?:unset|remove-section|rename-section)(?=\s)/i;
 
 function commandText(toolInput) {
   const command = toolInput?.command;
@@ -37,7 +37,7 @@ function decodedPayloads(text) {
 
 function normalize(text) {
   return text
-    .replace(/(\s-[a-z]*m)(?=["'])/g, "$1 ")          // -m"note" is -m "note"
+    .replace(/(\s-(?:[a-z]*m|C))(?=["'])/g, "$1 ")     // -m"note" is -m "note"
     .replace(/["']\s*\+\s*["']/g, "")               // "--no-" + "verify"
     .replace(/(?<=[\w-])[`^]+(?=[\w-])/g, "")        // --no-ve^rify, --no-ve`rify
     .replace(/(?<=[\w-])["']+(?=[\w-])/g, "")        // --no-ve"ri"fy
@@ -52,7 +52,7 @@ const QUOTED = String.raw`"(?:[^"\\$]|\\.|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*
 const MESSAGE = new RegExp(String.raw`(?:^|\s)(-[a-z]*m|--message)(?:=|\s+)(${QUOTED}|[^\s;&|]+)`, "g");
 // Only git's own -C names a folder; for pwsh -C is the command to run. The value
 // ends at the first quote: PowerShell reads the backslash in "C:\repo\" literally.
-const GIT_OPTION_VALUE = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-[Cc]\s+[^\s"'()]+\s+|-(?![Cc]\s)[\w.-]+(?:=\S+)?\s+)*?-(?:C\s+|c\s+[\w.-]+=))("(?:[^"$]|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'|\$\([^()]*\))`, "g");
+const GIT_OPTION_VALUE = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-[Cc]\s+[^\s"'()]+\s+|-(?![Cc]\s)[^\s"'()]+\s+)*?-(?:C\s*|c\s+[\w.-]+=))("(?:[^"$]|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'|\$\([^()]*\))`, "g");
 function withoutMessages(text) {
   const executed = [];
   let rest = text
@@ -98,7 +98,7 @@ function withoutPrintedText(text) {
 
 // "git", then global options (-C dir, -c key=value, --flags), then the verb.
 function gitVerb(segment, verb) {
-  return segment.match(new RegExp(String.raw`\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+(?:"[^"\n]*"|'[^'\n]*'|[^\s"']\S*)|--[\w-]+(?:=\S+)?|-(?![Cc]\s)[a-zA-Z]+))*\s+` + verb + String.raw`\b(.*)$`, "i"));
+  return segment.match(new RegExp(String.raw`\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+(?:"[^"\n]*"|'[^'\n]*'|[^\s"']\S*)|--[\w-]+(?:=\S+)?|-[Cc](?:"[^"\n]*"|'[^'\n]*')|-(?![Cc]["'\s]|-)\S+))*\s+` + verb + String.raw`\b(.*)$`, "i"));
 }
 
 function segments(text) {
