@@ -278,7 +278,8 @@ guidance only when it runs as a subagent.
   fails open on any parse or read error, and `AGENTCHEF_VERIFIER_GATE=off`
   disables it. Since 1.14.0: only the latest prompt counts, and
   only if its own turn changed files, so an earlier matching prompt no longer
-  gates later turns, and a compaction summary is not a prompt; and a final answer that says tests were skipped "for now" or a
+  gates later turns, and a compaction summary is not a prompt. Since 1.14.7 a
+  helper whose own transcript holds an edit counts as an edit. Also a final answer that says tests were skipped "for now" or a
   failure is "pre-existing" gets a warning on stderr (exit 0).
 - **Intent index (Claude Code).** A `SessionStart` hook
   (`plugins/agentchef/scripts/intent-index.mjs`) prints one compact
