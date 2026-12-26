@@ -52,7 +52,7 @@ export function parseCodexRules(text) {
 // common read-only form still runs); a prefix whose code-loading options are
 // too many to list is demoted to ask as a whole.
 const claudeOptionGuards = [
-  { when: "Bash(rg *)", ask: ["Bash(rg *--pre*)"] }, // --pre runs any command on each file
+  { when: "Bash(rg *)", ask: ["Bash(rg *--pre *)", "Bash(rg *--pre=*)"] }, // --pre runs any command on each file; not --pretty
   { when: "Bash(git diff *)", ask: ["Bash(git diff *--output*)", "Bash(git diff *--ext-diff*)"] },
   { when: "Bash(git log *)", ask: ["Bash(git log *--output*)", "Bash(git log *--ext-diff*)"] },
   { when: "Bash(git show *)", ask: ["Bash(git show *--output*)", "Bash(git show *--ext-diff*)"] },
@@ -84,9 +84,10 @@ const claudeDemotedPrefixes = ["Bash(npx ", "Bash(npx.cmd ", "Bash(cmd.exe /c np
 // deletion, repository and release deletion, credential commands, publishing,
 // stopping processes, and the repository scripts that deploy, destroy,
 // migrate, seed, prune, release, reset, or repair. Every other Codex prompt
-// (a commit, a plain push, a dependency install, a file removal) and the
-// option guards above are left to the permission mode the user chose. The
-// `full` profile keeps all of them; nothing selects it at install time yet.
+// (a commit, a plain push, a dependency install, a file removal) is left to
+// the permission mode the user chose. The option guards above always ask: the
+// allow rule they narrow matches the guarded form too, so without the ask rule
+// `rg --pre <program>` runs with no check at all.
 const criticalAskRules = [
   /^PowerShell\(Stop-Process \*\)$/,
   /^Bash\((taskkill|taskkill\.exe|tskill|kill|pkill|killall) \*\)$/,
@@ -117,8 +118,9 @@ export function emitClaudePermissions(rulesText) {
     }
     (rule.decision === "allow" ? allow : ask).add(claude);
   }
+  const guards = new Set();
   for (const guard of claudeOptionGuards) {
-    if (allow.has(guard.when)) for (const rule of guard.ask) ask.add(rule);
+    if (allow.has(guard.when)) for (const rule of guard.ask) { ask.add(rule); guards.add(rule); }
   }
   for (const rule of claudeDemotedToAsk) {
     if (allow.has(rule)) ask.add(rule);
@@ -129,10 +131,10 @@ export function emitClaudePermissions(rulesText) {
   // A rule that appears in both sets keeps the stricter decision.
   for (const rule of ask) allow.delete(rule);
   // Claude Code asks on every ask rule in every permission mode, so only the
-  // prompts for what cannot be taken back or leaves the machine become
-  // questions; the other prompts, and the option guards, are neither allowed
-  // nor asked and the user's permission mode decides.
-  const askRules = [...ask].flatMap((rule) => criticalAskNarrowing[rule] ?? (criticalAskRules.some((pattern) => pattern.test(rule)) ? [rule] : []));
+  // prompts for what cannot be taken back or leaves the machine, and the option
+  // guards, become questions; the other prompts are neither allowed nor asked
+  // and the user's permission mode decides.
+  const askRules = [...ask].flatMap((rule) => criticalAskNarrowing[rule] ?? (guards.has(rule) || criticalAskRules.some((pattern) => pattern.test(rule)) ? [rule] : []));
   return {
     permissions: {
       allow: [...allow].sort(),

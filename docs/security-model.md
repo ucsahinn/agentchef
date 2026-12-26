@@ -558,10 +558,11 @@ including `bypassPermissions`, so each one is a question the user answers by
 hand. The generated Claude fragment therefore keeps only the prompts for what
 cannot be taken back or leaves the machine: force, delete, and mirror pushes,
 branch and tag deletion, repository and release deletion, `gh auth` and token
-commands, publishing, `Stop-Process`, and the repository scripts that deploy,
-destroy, migrate, seed, prune, release, reset, or repair. Every other Codex
-prompt above (a commit, a plain push, a dependency install, a file removal,
-the option guards such as `rg --pre`) is neither allowed nor asked on Claude
+commands, publishing, `Stop-Process`, the repository scripts that deploy,
+destroy, migrate, seed, prune, release, reset, or repair, and the options that
+turn an allowed command into code execution or a file write, such as
+`rg --pre` and `git diff --output`. Every other Codex
+prompt above (a commit, a plain push, a dependency install, a file removal) is neither allowed nor asked on Claude
 Code; the permission mode the user chose decides. An ask rule the user removed
 from `settings.json` is released from the receipt on the next update instead
 of being added back or counted as missing.

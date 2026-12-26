@@ -16,6 +16,8 @@ permission.
   limits.
 - On Windows, Codex no longer keeps an extra PowerShell process open for the
   Serena connection of every session. Each one held about 60 MB.
+- Claude Code asks again before rare options that turn an allowed read-only
+  command into one that runs a program or writes a file, such as `rg --pre`.
 
 ## v1.14.4 - 2026-12-25
 
