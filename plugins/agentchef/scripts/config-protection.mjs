@@ -54,7 +54,11 @@ function editedText(before, input) {
 }
 
 export function loosenedGuard(before, after) {
-  for (const [pattern, effect] of LOOSENING) if (pattern.test(after) && !pattern.test(before)) return effect;
+  for (const [pattern, effect] of LOOSENING) {
+    const found = (text) => [...text.matchAll(new RegExp(pattern, `${pattern.flags}g`))].map(([match]) => match);
+    const already = found(before);
+    if (found(after).some((match) => !already.includes(match))) return effect;
+  }
   const had = guardsIn(before), has = guardsIn(after);
   const removed = had && has ? [...had].find((guard) => !has.has(guard)) : null;
   return removed ? `removes the ${removed.slice(0, 160)}` : null;
@@ -69,8 +73,8 @@ export function decide(input, env = process.env, exists = fs.existsSync, read = 
   if (parts.some((part) => STATE_DIRECTORIES.includes(part.toLowerCase()))) {
     return { decision: "deny", reason: "agentchef config protection: AgentChef hook state is written only by its hooks." };
   }
-  if (SETTINGS_FILE.test(path.resolve(target)) && exists(target)) {
-    const before = read(target);
+  if (SETTINGS_FILE.test(path.resolve(target))) {
+    const before = exists(target) ? read(target) : "{}";
     const after = editedText(before, input.tool_input);
     const effect = after === null ? null : loosenedGuard(before, after);
     if (!effect) return null;

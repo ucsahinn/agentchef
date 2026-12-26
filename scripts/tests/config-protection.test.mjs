@@ -54,6 +54,11 @@ test("G8: a settings change asks only when it takes a guard away", () => {
   assert.equal(ask(change((s) => { s.hooks = {}; }), undefined, { AGENTCHEF_HOOK_PROFILE: "strict" }), "deny");
   assert.equal(ask(change((s) => { s.permissions.allow.push("Glob(*)"); s.permissions.deny.push("Bash(wget *)"); })), null);
   assert.equal(ask(change((s) => { s.hooks = {}; }), "/r/src/settings.json"), null, "an application's own settings file is not covered");
+  const created = decide({ tool_name: "Write", tool_input: { file_path: "/r/.claude/settings.local.json", content: '{"disableAllHooks": true}' } }, {}, no);
+  assert.equal(created?.decision, "ask", "a new file can switch the hooks off too");
+  assert.equal(decide({ tool_name: "Write", tool_input: { file_path: "/r/.claude/settings.json", content: '{"model": "x"}' } }, {}, no), null);
+  const oneOff = '{"env":{"AGENTCHEF_INTENT_INDEX":"off"}}', twoOff = '{"env":{"AGENTCHEF_INTENT_INDEX":"off","AGENTCHEF_VERIFIER_GATE":"off"}}';
+  assert.equal(decide({ tool_name: "Write", tool_input: { file_path: "/h/.claude/settings.json", content: twoOff } }, {}, yes, () => oneOff)?.decision, "ask");
   const toml = 'model = "x"\r\nsandbox_mode = "workspace-write"\r\n';
   const tomlEdit = (old_string, new_string) => decide({ tool_name: "Edit", tool_input: { file_path: "/h/.codex/config.toml", old_string, new_string } }, {}, yes, () => toml)?.decision ?? null;
   assert.equal(tomlEdit('"x"\nsandbox_mode = "workspace-write"', '"x"\nsandbox_mode = "danger-full-access"'), "ask");

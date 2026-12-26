@@ -9,8 +9,8 @@ AgentChef 1.14.6, Windows'ta uyarıp engellemeyen bir korumayı onarır ve iki
 
 - Windows'ta Codex, hook'ları atlayan bir commit ya da push'u artık gerçekten
   durdurur. Önceden koruma çalışıyor ama cevabı kayboluyordu.
-- Claude Code, zorla göndermenin her biçiminden ve uzak dal silmeden önce
-  sorar; PowerShell aracında da.
+- Claude Code, zorla göndermenin ve uzak dal silmenin daha az bilinen
+  yazılışlarında da önce sorar; PowerShell aracında da.
 - Kimlik bilgisi dosyaları yalnız açık klasörde değil, bütün disklerde yasak.
 - Claude Code, kendisinin ya da Codex'in ayarlarından bir korumayı kaldıracak
   düzenlemeden önce sorar. Diğer ayar düzenlemeleri eskisi gibi geçer.

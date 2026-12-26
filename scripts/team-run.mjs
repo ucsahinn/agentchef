@@ -282,9 +282,9 @@ function approvalPath(state, id) { return path.join(path.dirname(path.resolve(st
 // resume recovers it the same way: orphaned workers go back to the queue on their saved Codex thread (or start
 // fresh in the same worktree when no thread was recorded). A live worker process blocks recovery.
 const RECOVER_HEARTBEAT_MS = 60_000;
-function workerProcessAlive(worker) { return Number.isInteger(worker.pid) && isPidAlive(worker.pid) && (!worker.processCreatedAt || processCreatedAt(worker.pid) === worker.processCreatedAt); }
+function workerProcessAlive(worker) { return sameProcessAlive(worker.pid, worker.processCreatedAt); }
 function supervisorLockHeld(file) {
-  try { const owner = JSON.parse(fs.readFileSync(path.join(path.dirname(file), path.basename(file, ".json"), "supervisor.lock"), "utf8")); const createdAt = processCreatedAt(owner.pid); return isPidAlive(owner.pid) && (!owner.createdAt || !createdAt || createdAt === owner.createdAt); } catch { return false; }
+  try { const owner = JSON.parse(fs.readFileSync(path.join(path.dirname(file), path.basename(file, ".json"), "supervisor.lock"), "utf8")); return sameProcessAlive(owner.pid, owner.createdAt); } catch { return false; }
 }
 const RESUME_WAIT_MAX_MS = 12 * 60 * 60_000;
 function resumeCommand(options) {
@@ -304,8 +304,7 @@ function resumeCommand(options) {
   }
   if (!["paused", "running"].includes(run.status)) throw new Error(`Only a paused run can be resumed; ${run.runId} is ${run.status}.`);
   if (run.status === "running" && !run.workers.some((worker) => ["planned", "queued", "spawning", "running", "paused_limit"].includes(worker.status))) throw new Error(`Only a paused run can be resumed; ${run.runId} is running and has no orphaned worker to recover.`);
-  const supervisorIdentity = !run.supervisor?.createdAt || processCreatedAt(run.supervisor?.pid) === run.supervisor.createdAt;
-  if (isPidAlive(run.supervisor?.pid) && supervisorIdentity) throw new Error("The run's supervisor is still running; wait for it to stop before resuming.");
+  if (supervisorProcessAlive(run.supervisor)) throw new Error("The run's supervisor is still running; wait for it to stop before resuming.");
   // The reset below stamps a fresh heartbeat, so a second, concurrent resume refuses instead of recovering twice.
   const recovering = run.status === "running";
   if (recovering) {
@@ -454,8 +453,7 @@ async function statusCommand(options) {
   do {
   const run = readRun(options.state, options.run);
   const supervisorAge = run.supervisor.heartbeatAt ? Date.now() - Date.parse(run.supervisor.heartbeatAt) : Infinity;
-  const supervisorIdentityMatches = !run.supervisor.createdAt || processCreatedAt(run.supervisor.pid) === run.supervisor.createdAt;
-  const supervisorAlive = Number.isInteger(run.supervisor.pid) ? isPidAlive(run.supervisor.pid) && supervisorIdentityMatches && supervisorAge < 30_000 : false;
+  const supervisorAlive = supervisorProcessAlive(run.supervisor) && supervisorAge < 30_000;
   const warnings = [];
   for (const worker of run.workers) {
     if (!worker.worktree || !fs.existsSync(worker.worktree)) continue;
@@ -477,31 +475,17 @@ async function statusCommand(options) {
   return 0;
 }
 function isPidAlive(pid) { return isProcessAlive(pid); }
-// A recycled PID is not the supervisor: when a creation time was recorded it must still match. A probe that could not
-// answer (a loaded machine) proves nothing, so the live PID counts.
-function supervisorProcessAlive(supervisor) {
-  if (!isPidAlive(supervisor?.pid)) return false;
-  const createdAt = supervisor.createdAt ? processCreatedAt(supervisor.pid) : null;
-  return !createdAt || createdAt === supervisor.createdAt;
+// A recycled PID is not the recorded process: when a creation time was recorded it must still match. A probe that could
+// not answer (a loaded machine) proves nothing, so the live PID counts.
+function sameProcessAlive(pid, createdAt) {
+  if (!isPidAlive(pid)) return false;
+  const current = createdAt ? processCreatedAt(pid) : null;
+  return !current || current === createdAt;
 }
+function supervisorProcessAlive(supervisor) { return sameProcessAlive(supervisor?.pid, supervisor?.createdAt); }
 function acquireSupervisorLock(file) {
-  const lockFile = path.join(path.dirname(file), path.basename(file, ".json"), "supervisor.lock");
-  fs.mkdirSync(path.dirname(lockFile), { recursive: true });
-  const owner = { pid: process.pid, createdAt: processCreatedAt(process.pid) };
-  const acquire = () => { const fd = fs.openSync(lockFile, "wx"); fs.writeFileSync(fd, `${JSON.stringify(owner)}\n`); fs.closeSync(fd); };
-  try { acquire(); }
-  catch (error) {
-    if (error.code !== "EEXIST") throw error;
-    let existing = null;
-    try { existing = JSON.parse(fs.readFileSync(lockFile, "utf8")); } catch { throw new Error("A supervisor lock exists and cannot be verified."); }
-    const alive = isPidAlive(existing.pid);
-    const createdAt = processCreatedAt(existing.pid);
-    if (alive && (!existing.createdAt || !createdAt || createdAt === existing.createdAt)) throw new Error("A supervisor is already active for this run.");
-    fs.rmSync(lockFile, { force: true }); acquire();
-  }
-  return () => {
-    try { const current = JSON.parse(fs.readFileSync(lockFile, "utf8")); if (current.pid === owner.pid && current.createdAt === owner.createdAt) fs.rmSync(lockFile, { force: true }); } catch { /* lock was already removed or replaced */ }
-  };
+  try { return acquireTeamOperationLock(path.join(path.dirname(file), path.basename(file, ".json"), "supervisor.lock")).release; }
+  catch (error) { if (error.code === "EEXIST") throw new Error("A supervisor is already active for this run."); throw error; }
 }
 function superviseCommand(options) {
   const file = runFile(options.state, options.run), releaseSupervisorLock = acquireSupervisorLock(file); let stopping = false; let timer = null;

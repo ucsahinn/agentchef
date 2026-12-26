@@ -357,7 +357,7 @@ export function processCreatedAt(pid, platform = process.platform) {
 }
 export function isProcessAlive(pid, platform = process.platform) {
   if (!Number.isInteger(pid)) return false;
-  try { process.kill(pid, 0); } catch { return false; }
+  try { process.kill(pid, 0); } catch (error) { if (error.code !== "EPERM") return false; } // EPERM: it runs under another account
   if (platform === "win32") return true;
   try {
     const state = execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8", timeout: 3000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).trim();

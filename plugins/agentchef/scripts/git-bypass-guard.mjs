@@ -16,7 +16,7 @@ const SHELL_TOOLS = new Set(["bash", "powershell", "shell", "local_shell", "exec
 // Git verbs that run client-side hooks a `--no-verify` would skip.
 const HOOK_VERBS = /\bgit(?:\.exe)?\b[^;&|\n]*?\b(?:commit|push|merge|am|rebase|cherry-pick|revert)\b/i;
 const READ_ONLY_CONFIG = /--get(?:-all|-regexp)?\b|--list\b|--show-origin\b|(?:^|\s)-l(?=\s|$)/i;
-const CONFIG_WRITE = /--unset(?:-all)?\b|--add\b|--replace-all\b|--remove-section\b/i;
+const CONFIG_WRITE = /--unset(?:-all)?\b|--add\b|--replace-all\b|--remove-section\b|^\s*(?:unset|remove-section|rename-section)\b/i;
 
 function commandText(toolInput) {
   const command = toolInput?.command;
@@ -37,6 +37,7 @@ function decodedPayloads(text) {
 
 function normalize(text) {
   return text
+    .replace(/(\s-[a-z]*m)(?=["'])/g, "$1 ")          // -m"note" is -m "note"
     .replace(/["']\s*\+\s*["']/g, "")               // "--no-" + "verify"
     .replace(/(?<=[\w-])[`^]+(?=[\w-])/g, "")        // --no-ve^rify, --no-ve`rify
     .replace(/(?<=[\w-])["']+(?=[\w-])/g, "")        // --no-ve"ri"fy
@@ -46,10 +47,25 @@ function normalize(text) {
 // A commit message may mention the flags; drop -m/--message values before
 // matching. A quoted-delimiter heredoc body is literal text, so it is dropped
 // too. A value that still runs a command substitution is kept and checked.
+const MESSAGE = /(?:^|\s)(-[a-z]*m|--message)(?:=|\s+)("(?:[^"\\$]|\\.|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'|[^\s;&|]+)/g;
 function withoutMessages(text) {
-  return text
+  const executed = [];
+  const rest = text
     .replace(/<<-?\s*(['"])(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, " ")
-    .replace(/(?:^|\s)(?:-[a-z]*m|--message)(?:=|\s+)(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|]+)/g, (match) => (/\$\(|`/.test(match) ? match.replace(/^\s*(?:-[a-z]*m|--message)(?:=|\s+)/, " ") : (/^\s*-[a-z]*n[a-z]*m/.test(match) ? " -n " : " ")));
+    .replace(/[\\`]\r?\n/g, " ")                      // a continued line is one command
+    .replace(/(\s-C\s+)(?:"[^"\n$`]*"|'[^'\n]*')/g, "$1dir") // a quoted folder may hold ( ) & ;
+    .replace(MESSAGE, (match, flag, value) => {
+      if (/\$\(|`/.test(value)) executed.push(value);
+      return flag !== "--message" && skipsHooks(flag) ? " -n " : " ";
+    });
+  return [rest, ...executed].join("\n");
+}
+
+// True when a cluster of short commit flags holds -n. Letters after a flag
+// that takes a value (-mnote, -uno) belong to that value.
+function skipsHooks(token) {
+  const flags = /^-([a-zA-Z]+)/.exec(token)?.[1].split(/[mFCctuS]/)[0] || "";
+  return flags.includes("n");
 }
 
 // Printing or searching for a command does not run it: the quoted arguments of
@@ -70,7 +86,7 @@ function withoutPrintedText(text) {
 
 // "git", then global options (-C dir, -c key=value, --flags), then the verb.
 function gitVerb(segment, verb) {
-  return segment.match(new RegExp(String.raw`\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+(?:"[^"\n]*"|'[^'\n]*'|\S+)|--[\w-]+(?:=\S+)?|-[a-zA-Z]+))*\s+` + verb + String.raw`\b(.*)$`, "i"));
+  return segment.match(new RegExp(String.raw`\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+(?:"[^"\n]*"|'[^'\n]*'|[^\s"']\S*)|--[\w-]+(?:=\S+)?|-(?![Cc]\s)[a-zA-Z]+))*\s+` + verb + String.raw`\b(.*)$`, "i"));
 }
 
 function segments(text) {
@@ -81,7 +97,7 @@ function commitShortNoVerify(text) {
   for (const segment of segments(text)) {
     const match = gitVerb(segment, "commit");
     if (!match) continue;
-    if (match[1].split(/\s+/).some((token) => /^-(?!-)[a-z]*n[a-z]*$/i.test(token))) return true;
+    if (match[1].split(/\s+/).some(skipsHooks)) return true;
   }
   return false;
 }
@@ -93,10 +109,11 @@ function hooksPathChange(text) {
   if (/GIT_CONFIG_(?:KEY_\d+|PARAMETERS)\b[^\n;]*core\.hookspath/i.test(text)) return true;
   for (const segment of segments(text)) {
     const match = gitVerb(segment, "config");
+    if (match && /(?:remove|rename)-section\s+["']?core\b/i.test(match[1])) return true;
     if (!match || !/core\.hookspath/i.test(match[1])) continue;
     if (CONFIG_WRITE.test(match[1])) return true;
     if (READ_ONLY_CONFIG.test(match[1])) continue;
-    const afterKey = match[1].split(/core\.hookspath/i)[1] || "";
+    const afterKey = match[1].split(/core\.hookspath/i)[1].replace(/\d?[<>]+\s*\S*/g, "");
     if (/\S/.test(afterKey.replace(/^["']/, ""))) return true;
   }
   return false;
