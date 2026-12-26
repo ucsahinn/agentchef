@@ -293,8 +293,16 @@ function translateNextAction(message) {
       "Kurulum planını görmek için npm run chef -- --preview --no-log çalıştırın; hazır olduğunuzda npm run chef -- --install --apply ile kurulumu başlatın."
     ],
     [
-      "Run npm run repair:install -- --apply to repair managed runtime drift, then rerun npm run codex:status.",
-      "Yönetilen kurulum drift'ini onarmak için npm run repair:install -- --apply çalıştırın; ardından npm run codex:status komutunu yeniden çalıştırın."
+      "If you edited the listed files on purpose, keep them. Otherwise run npm run repair:install -- --apply, which backs them up and replaces them with the managed version, then rerun npm run codex:status.",
+      "Listelenen dosyaları bilerek değiştirdiyseniz öyle bırakın. Değilse npm run repair:install -- --apply çalıştırın; dosyaları yedekler ve yönetilen sürümle değiştirir. Ardından npm run codex:status komutunu yeniden çalıştırın."
+    ],
+    [
+      "Fix the repository failures above, then rerun npm run codex:status.",
+      "Yukarıdaki repo hatalarını giderin, ardından npm run codex:status komutunu yeniden çalıştırın."
+    ],
+    [
+      "Preview the Claude Code target with npm run chef -- --update --target claude, then add --apply to refresh it.",
+      "Claude Code hedefini npm run chef -- --update --target claude ile önizleyin, ardından yenilemek için --apply ekleyin."
     ],
     [
       "Review attention items; they do not necessarily mean AgentChef install is broken.",
@@ -1411,6 +1419,15 @@ const failures = [
   ...runtimeFailures,
   ...claudeFailures
 ];
+// The Codex repair rewrites Codex files, so it is only the answer to a Codex
+// runtime failure, and it replaces local edits along with stale files.
+function failureNextActions() {
+  const actions = [];
+  if (repoDoctor.failures.length > 0) actions.push("Fix the repository failures above, then rerun npm run codex:status.");
+  if (claudeFailures.length > 0) actions.push("Preview the Claude Code target with npm run chef -- --update --target claude, then add --apply to refresh it.");
+  if (runtimeFailures.length > 0) actions.push("If you edited the listed files on purpose, keep them. Otherwise run npm run repair:install -- --apply, which backs them up and replaces them with the managed version, then rerun npm run codex:status.");
+  return actions;
+}
 const warnings = [
   ...(runtime.report?.warnings || []),
   ...(codexDoctor.warnings || []),
@@ -1523,7 +1540,7 @@ const report = {
   nextActions: status === "fail"
     ? (runtimeInstallState === "not_installed"
         ? ["Run npm run chef -- --preview --no-log to inspect the install plan, then run npm run chef -- --install --apply when ready."]
-        : ["Run npm run repair:install -- --apply to repair managed runtime drift, then rerun npm run codex:status."])
+        : failureNextActions())
     : attentionReasons.length > 0
       ? ["Review attention items; they do not necessarily mean AgentChef install is broken."]
       : ["No action needed."]

@@ -2235,6 +2235,7 @@ async function runUpdate(interaction = {}) {
     }
     const completed = completeAppliedAction(applied, false, {
       kind: "update",
+      target: updateTarget(),
       quiet: !options.details,
       beforeVersion,
       afterVersion: beforeVersion,
@@ -2323,6 +2324,7 @@ async function runUpdate(interaction = {}) {
   if (applied.ok) printProgress(90, localText("Verifying installed runtime", "Kurulu runtime doğrulanıyor"));
   const completed = completeAppliedAction(applied, false, {
     kind: "update",
+    target: updateTarget(),
     quiet: !options.details,
     beforeVersion,
     afterVersion,

@@ -224,3 +224,14 @@ test("refreshes a plugin still listed under the legacy marketplace with that id"
   assert.equal(result.status, "refreshed");
   assert.deepEqual(calls.find((call) => call[1] === "add"), ["plugin", "add", legacyId, "--json"]);
 });
+
+test("a timed-out plugin list is tried once more before the refresh is skipped", () => {
+  const timeout = { error: Object.assign(new Error("spawnSync ETIMEDOUT"), { code: "ETIMEDOUT" }) };
+  const run = (answers) => {
+    let calls = 0;
+    const result = refreshInstalledPlugin({ expectedVersion: "1.2.0", runCodex: () => answers[calls++] });
+    return { calls, status: result.status };
+  };
+  assert.deepEqual(run([timeout, listResult([installedPlugin("1.1.0")])]), { calls: 2, status: "planned" });
+  assert.deepEqual(run([timeout, timeout]), { calls: 2, status: "unavailable" });
+});

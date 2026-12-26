@@ -825,7 +825,8 @@ function runConfigMerge() {
     || report.addedTableCount > 0
     || removedDeprecatedFields.length > 0
     || updatedManagedFields.length > 0
-    || updatedManagedTables.length > 0;
+    || updatedManagedTables.length > 0
+    || (report.retiredRemovedTables || []).length > 0;
 
   if (options.apply && configNeedsApply) {
     if (fs.existsSync(destination)) backupTarget(destination);

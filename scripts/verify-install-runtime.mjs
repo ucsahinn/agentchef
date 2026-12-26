@@ -490,6 +490,10 @@ function inspectManagedFileDrift(failures, warnings) {
     matchedFiles += 1;
   }
 
+  function tomlSettings(text) {
+    return text.split(/\r?\n/).filter((line) => !/^\s*(?:#.*)?$/.test(line)).join("\n");
+  }
+
   function compareGeneratedMcpProfile(sourceRel, targetPath) {
     expectedFiles += 1;
     try {
@@ -514,7 +518,14 @@ function inspectManagedFileDrift(failures, warnings) {
         windowsHide: true,
         timeout: options.probeTimeoutMs
       });
-      if (rendered.error || rendered.status !== 0 || fs.readFileSync(targetPath, "utf8") !== rendered.stdout) {
+      if (rendered.error || rendered.status !== 0) {
+        const reason = rendered.error?.code || String(rendered.stderr || "").trim().split("\n")[0] || `exit ${rendered.status}`;
+        failures.push(`Could not verify generated profile ${redact(targetPath)}: ${redact(reason)}`);
+        mismatched.push({ source: sourceRel, target: redact(targetPath), reason: "generated-profile-render-failed" });
+        return;
+      }
+      // Older renders carried comments over from config.toml; only the settings count.
+      if (tomlSettings(fs.readFileSync(targetPath, "utf8")) !== tomlSettings(rendered.stdout)) {
         recordMismatch(sourceRel, targetPath);
         return;
       }
@@ -632,7 +643,8 @@ function inspectConfigDrift(failures) {
     addedTables: parsed.addedTables || [],
     removedDeprecatedFields: parsed.removedDeprecatedFields || [],
     updatedManagedFields: parsed.updatedManagedFields || [],
-    updatedManagedTables: parsed.updatedManagedTables || []
+    updatedManagedTables: parsed.updatedManagedTables || [],
+    retiredRemovedTables: parsed.retiredRemovedTables || []
   };
   const driftCount = Object.values(drift).reduce((count, values) => count + values.length, 0)
     + (parsed.fullTemplateInstall ? 1 : 0);
@@ -805,7 +817,7 @@ function inspectPluginRuntime(failures, warnings) {
     }
     if (entry.installed === true && entry.version !== expectedVersion) {
       failures.push(
-        `Installed AgentChef plugin version drifted: expected ${expectedVersion}, got ${entry.version || "unknown"}.`
+        `Installed AgentChef plugin version drifted: expected ${expectedVersion}, got ${entry.version || "unknown"}. Run \`node scripts/refresh-installed-plugin.mjs --apply\`.`
       );
     }
     // The cache is keyed by version, so a same-version change never reached it.
