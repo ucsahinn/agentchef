@@ -18,6 +18,8 @@ permission.
   Serena connection of every session. Each one held about 60 MB.
 - Claude Code asks again before rare options that turn an allowed read-only
   command into one that runs a program or writes a file, such as `rg --pre`.
+- A team run started from unsaved work no longer copies an edited credential
+  file to its workers, even when Git already tracks that file.
 
 ## v1.14.4 - 2026-12-25
 

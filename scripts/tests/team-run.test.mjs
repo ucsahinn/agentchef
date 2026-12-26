@@ -664,6 +664,18 @@ test("plan --snapshot refuses untracked credential-like files and creates no ref
   assert.equal(spawnSync("git", ["rev-parse", "--verify", "--quiet", "refs/agentchef/snapshots/R-snapshot-secret"], { cwd: repo, windowsHide: true }).status, 1);
 });
 
+test("plan --snapshot refuses a tracked credential file with local edits, not an unchanged one", (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-snapshot-tracked-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
+  fs.writeFileSync(path.join(repo, ".env"), "PLACEHOLDER=1\n"); git(repo, "add", "-f", ".env"); git(repo, "commit", "-m", "tracked env");
+  fs.writeFileSync(path.join(repo, "notes.txt"), "work\n");
+  assert.equal(planRun({ temp, state, repo, runId: "R-snapshot-same", planArgs: ["--snapshot"], allowFailure: true }).planned.status, 0);
+  fs.writeFileSync(path.join(repo, ".env"), "PLACEHOLDER=2\n");
+  const secondState = path.join(temp, "board2.json"); writeBoard(secondState);
+  const { planned } = planRun({ temp, state: secondState, repo, runId: "R-snapshot-changed", planArgs: ["--snapshot"], allowFailure: true });
+  assert.notEqual(planned.status, 0); assert.match(planned.stdout + planned.stderr, /new or changed \.env look like credential files/);
+});
+
 // C2: delivery used to require a clean base and always created a merge commit on the owner's branch.
 test("merge --as-patch delivers a snapshot run to the working tree without a commit", async (t) => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-as-patch-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));

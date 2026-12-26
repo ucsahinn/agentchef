@@ -257,9 +257,10 @@ function createSnapshot(repo, runId) {
   try {
     run(["read-tree", "HEAD"]);
     run(["add", "--all", "--", "."]);
-    const added = run(["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=A", "HEAD"]).split(/\r?\n/).filter(Boolean);
-    const secretLike = added.filter((file) => SNAPSHOT_SECRET_NAME.test(file));
-    if (secretLike.length) throw new Error(`Snapshot refused: untracked ${secretLike.join(", ")} look like credential files; add them to .gitignore or move them out first.`);
+    // A tracked credential file with local edits counts too: its new content would reach the workers' worktrees.
+    const changed = run(["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--diff-filter=d", "HEAD"]).split(/\r?\n/).filter(Boolean);
+    const secretLike = changed.filter((file) => SNAPSHOT_SECRET_NAME.test(file));
+    if (secretLike.length) throw new Error(`Snapshot refused: new or changed ${secretLike.join(", ")} look like credential files; add them to .gitignore, restore them, or move them out first.`);
     const tree = run(["write-tree"]);
     const commit = run(["commit-tree", tree, "-p", "HEAD", "-m", `agentchef team-run snapshot ${runId}`]);
     run(["update-ref", ref, commit, ""]);

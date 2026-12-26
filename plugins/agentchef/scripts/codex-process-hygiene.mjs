@@ -13,6 +13,7 @@ const DEFAULT_SESSION_END_DELAY_MS = 45_000;
 const MAX_BUFFER = 16 * 1024 * 1024;
 const SESSION_STATE_ROOT = path.join(os.tmpdir(), "agentchef-session-end");
 const SESSION_OUTCOME_ROOT = path.join(SESSION_STATE_ROOT, "outcomes");
+const SESSION_OUTCOME_LIMIT = 50;
 
 const MCP_SIGNATURES = [
   ["chrome-devtools", /chrome-devtools-mcp/i],
@@ -974,6 +975,9 @@ function recordOwnedSweepOutcome(snapshot, results, error = null) {
       error: error ? String(error.message || error) : null
     };
     fs.writeFileSync(path.join(SESSION_OUTCOME_ROOT, `${Date.now()}-${crypto.randomUUID()}.json`), JSON.stringify(outcome), { encoding: "utf8", mode: 0o600, flag: "wx" });
+    // Every ended session adds a file; names start with the time, so the oldest sort first.
+    const kept = fs.readdirSync(SESSION_OUTCOME_ROOT).filter((name) => /^\d+-[0-9a-f-]+\.json$/.test(name)).sort();
+    for (const name of kept.slice(0, -SESSION_OUTCOME_LIMIT)) fs.rmSync(path.join(SESSION_OUTCOME_ROOT, name), { force: true });
   } catch {
     // The hook must stay silent and bounded even when its metadata sink is unavailable.
   }
