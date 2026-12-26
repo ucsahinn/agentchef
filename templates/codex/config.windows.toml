@@ -268,8 +268,9 @@ approval_mode = "prompt"
 
 [mcp_servers.serena]
 enabled = true
-command = "powershell.exe"
-args = ["-NoProfile", "-NonInteractive", "-Command", "$codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }; & node (Join-Path $codexHome 'serena-pool.mjs') bridge"]
+# Node finds CODEX_HOME itself: a powershell.exe wrapper stayed open for every session (about 60 MB each).
+command = "node"
+args = ["-e", "const path=require('path');const p=path.join(process.env.CODEX_HOME||path.join(require('os').homedir(),'.codex'),'serena-pool.mjs');process.argv=[process.execPath,p,'bridge'];import(require('url').pathToFileURL(p).href)"]
 default_tools_approval_mode = "prompt"
 enabled_tools = ["get_current_config", "initial_instructions", "list_memories", "read_memory", "search_for_pattern", "find_symbol", "find_declaration", "find_implementations", "find_referencing_symbols", "get_symbols_overview", "get_diagnostics_for_file"]
 startup_timeout_sec = 10

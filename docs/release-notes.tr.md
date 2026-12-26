@@ -14,6 +14,8 @@ izni kapatır.
   çalıştırmaz, çünkü içlerinde her türlü betik bulunabilir.
 - Yönlendirme becerisi ile çalışma sözleşmesi artık farklı ajan sınırları
   vermez.
+- Windows'ta Codex artık her oturumun Serena bağlantısı için fazladan bir
+  PowerShell süreci açık tutmaz. Her biri yaklaşık 60 MB yer kaplıyordu.
 
 ## v1.14.4 - 2026-12-25
 

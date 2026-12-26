@@ -9,6 +9,8 @@
 - `godot-patterns` yields to a project's own Godot rules skill.
 - Codex rules and Claude Code settings: `ForEach-Object` is no longer allowed
   without a check, because it runs any script block.
+- Windows Codex config: the Serena bridge starts with `node` directly. The
+  `powershell.exe` wrapper stayed open for every session at about 60 MB each.
 
 ## 1.14.4 - 2026-12-25
 
