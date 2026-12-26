@@ -4,7 +4,7 @@ Publishing is the point where local confidence becomes a public claim. Keep it d
 
 Release candidate baseline: **v1.3.5**.
 
-Development version **v1.14.5** starts Codex helpers without a copy of the parent history; v1.14.4 stopped two everyday phrasings from triggering unrelated suggestions; v1.14.3 routed game balance, 3D asset and video editing requests to their own specialists; v1.14.2 loaded every Codex agent and unblocked Windows team workers; v1.14.1 named your own specialist agents in Codex too; v1.14.0 routed everyday requests to the right skill and agent and added hook guards; v1.13.1 hardened script entry points, spawn environments and the verifier gate; v1.13.0 gave each team-run worker a model tier, records pilot metrics, adds a verifier gate and makes four sensitive skills explicit-only, on top of the 1.12.0 domain roles and budgets.
+Development version **v1.14.6** makes the Codex git guard block on Windows and closes permission and team-run gaps; v1.14.5 started Codex helpers without a copy of the parent history; v1.14.4 stopped two everyday phrasings from triggering unrelated suggestions; v1.14.3 routed game balance, 3D asset and video editing requests to their own specialists; v1.14.2 loaded every Codex agent and unblocked Windows team workers; v1.14.1 named your own specialist agents in Codex too; v1.14.0 routed everyday requests to the right skill and agent and added hook guards; v1.13.1 hardened script entry points, spawn environments and the verifier gate; v1.13.0 gave each team-run worker a model tier, records pilot metrics, adds a verifier gate and makes four sensitive skills explicit-only, on top of the 1.12.0 domain roles and budgets.
 
 ## Before Commit Or Push
 

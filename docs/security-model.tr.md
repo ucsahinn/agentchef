@@ -615,7 +615,11 @@ beri).** Claude Code'da düzenleme araçlarındaki bir `PreToolUse` hook'u
 dosyası (`.eslintrc*`, `eslint.config.*`, `.prettierrc*`, `tsconfig*.json`,
 `biome.json`, `ruff.toml` ve benzerleri) düzenlenmeden önce sorar; yeni dosya
 oluşturmak serbesttir. AgentChef'in kendi hook durum dizinine
-(`agentchef-routing`) yazmayı da reddeder. `Skill` aracındaki bir
+(`agentchef-routing`) yazmayı da reddeder. 1.14.6'dan beri `.claude` ya da
+`.codex` altındaki `settings.json`, `hooks.json` veya `config.toml` dosyasında bir
+hook'u ya da deny kuralını kaldıran, hook'ları kapatan, sandbox'ı veya onay
+politikasını gevşeten düzenlemeden önce de sorar; karşılaştırmak için dosyayı
+okur, hiçbir şey saklamaz. Kabuk komutuyla yapılan değişikliği görmez. `Skill` aracındaki bir
 `PostToolUse` hook'u (`skill-usage.mjs`) plugin veri dizinindeki yerel bir
 dosyaya skill kimliğini, zamanı ve başarı bilgisini ekler (son 2000 satır);
 prompt, argüman ya da çıktı saklanmaz, hiçbir şey gönderilmez.

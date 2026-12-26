@@ -10,6 +10,7 @@ human-gated.
 | --- | --- | --- |
 | Codex behavior | https://developers.openai.com/codex/codex-manual.md | Confirm config, skills, MCP, hooks, rules, permissions, Windows, and noninteractive behavior. |
 | Codex config reference | https://developers.openai.com/codex/config-reference#configtoml | Re-check config keys, agent role blocks, config_file paths, and safety boundaries. |
+| Claude Code behavior | https://code.claude.com/docs/en/overview | Confirm settings, permissions, hooks, subagents, skills, plugins, and MCP behavior. |
 | OpenAI skills examples | https://github.com/openai/skills | Compare skill structure and progressive disclosure patterns. |
 | MCP security | https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices | Review connector consent, auth, SSRF, and confused-deputy risks. |
 | GitHub secret scanning | https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning | Validate current-tree and history-secret guidance. |
@@ -21,7 +22,7 @@ human-gated.
 | SLSA provenance | https://slsa.dev/spec/v1.2/ | Review source/build provenance and artifact verification expectations. |
 | npm provenance and trusted publishing | https://docs.npmjs.com/generating-provenance-statements/ and https://docs.npmjs.com/trusted-publishers/ | Prefer provenance and tokenless OIDC publishing guidance over long-lived publish-token workflows. |
 | Sigstore | https://docs.sigstore.dev/ | Review keyless signing, identity binding, and transparency-log verification claims. |
-| Public starter comparison | https://github.com/affaan-m/ecc | Borrow manifest, validation, docs, and release-gate patterns only when they fit this Codex-only scope. |
+| Public starter comparison | https://github.com/affaan-m/ecc | Borrow manifest, validation, docs, and release-gate patterns only when they fit this repository's scope. |
 
 ## What Not To Automate By Default
 
