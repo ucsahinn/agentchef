@@ -71,7 +71,6 @@
       "Bash(where.exe *)",
       "PowerShell(ConvertFrom-Json *)",
       "PowerShell(ConvertTo-Json *)",
-      "PowerShell(ForEach-Object *)",
       "PowerShell(Format-List *)",
       "PowerShell(Format-Table *)",
       "PowerShell(Get-AuthenticodeSignature *)",

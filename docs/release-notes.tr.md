@@ -1,5 +1,20 @@
 # Sürüm Notları
 
+## v1.14.5 - 2026-12-26
+
+AgentChef 1.14.5 Codex yardımcılarının açılış maliyetini düşürür ve geniş bir
+izni kapatır.
+
+### Neler Değişti
+
+- Codex yardımcıları artık bütün konuşmanın kopyasıyla değil, kısa bir görev
+  özetiyle başlar. Uzun oturumlarda bu kopya, yardımcı daha işe başlamadan
+  çoğu zaman 100 bin token'ı geçiyordu.
+- Codex ve Claude Code `ForEach-Object` komutlarını artık denetimsiz
+  çalıştırmaz, çünkü içlerinde her türlü betik bulunabilir.
+- Yönlendirme becerisi ile çalışma sözleşmesi artık farklı ajan sınırları
+  vermez.
+
 ## v1.14.4 - 2026-12-25
 
 AgentChef 1.14.4 küçük bir düzeltme sürümüdür: iki gündelik ifade artık

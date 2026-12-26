@@ -1,13 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.14.5 - 2026-12-26
 
 - Codex agreement: helpers start with `fork_turns="none"` and a self-contained
   brief. The default copies the whole parent history into every helper.
 - Routing skill: the per-task agent limit now lives only in the working
   agreement; the skill named a different number.
 - `godot-patterns` yields to a project's own Godot rules skill.
-- Codex rules: `ForEach-Object` now prompts, because it runs any script block.
+- Codex rules and Claude Code settings: `ForEach-Object` is no longer allowed
+  without a check, because it runs any script block.
 
 ## 1.14.4 - 2026-12-25
 

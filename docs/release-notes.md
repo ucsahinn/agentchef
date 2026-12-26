@@ -1,5 +1,20 @@
 # Release Notes
 
+## v1.14.5 - 2026-12-26
+
+AgentChef 1.14.5 makes Codex helpers cheaper to start and closes one broad
+permission.
+
+### What Changed
+
+- Codex helpers now start with a short brief instead of a copy of the whole
+  conversation. In long sessions that copy often passed 100K tokens before the
+  helper did any work.
+- Codex and Claude Code no longer allow `ForEach-Object` commands without a
+  check, because they can contain any script.
+- The routing skill and the working agreement no longer name different agent
+  limits.
+
 ## v1.14.4 - 2026-12-25
 
 AgentChef 1.14.4 is a small fix release: two everyday Turkish phrasings no
