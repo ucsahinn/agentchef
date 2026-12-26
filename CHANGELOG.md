@@ -11,6 +11,9 @@
   without a check, because it runs any script block.
 - Windows Codex config: the Serena bridge starts with `node` directly. The
   `powershell.exe` wrapper stayed open for every session at about 60 MB each.
+- Claude Code permissions: `rg --pre`, `git diff/log/show --output`,
+  `gitleaks --report-path`, and `npm pack --pack-destination` ask again. The
+  allow rule matched them too, so they ran a program or wrote a file unchecked.
 
 ## 1.14.4 - 2026-12-25
 

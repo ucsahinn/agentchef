@@ -551,9 +551,10 @@ modunda sorar; yani her biri kullanıcının elle yanıtladığı bir sorudur. �
 Claude fragment'ı bu yüzden yalnızca geri alınamayan ya da makineden dışarı
 çıkan işlemlerin sorularını tutar: force, delete ve mirror push, dal ve etiket
 silme, depo ve sürüm silme, `gh auth` ve token komutları, yayınlama,
-`Stop-Process` ve deploy, destroy, migrate, seed, prune, release, reset ya da
-repair yapan depo betikleri. Yukarıdaki diğer Codex sorguları (commit, düz
-push, bağımlılık kurulumu, dosya silme, `rg --pre` gibi seçenek korumaları)
+`Stop-Process`, deploy, destroy, migrate, seed, prune, release, reset ya da
+repair yapan depo betikleri ve `rg --pre` ya da `git diff --output` gibi izinli
+bir komutu kod çalıştıran ya da dosya yazan bir komuta çeviren seçenekler. Yukarıdaki diğer Codex sorguları (commit, düz
+push, bağımlılık kurulumu, dosya silme)
 Claude Code'da ne izinli ne de sorulur; kullanıcının seçtiği izin modu karar
 verir. Kullanıcının `settings.json`'dan sildiği bir ask kuralı sonraki
 güncellemede geri eklenmek ya da eksik sayılmak yerine receipt'ten bırakılır.

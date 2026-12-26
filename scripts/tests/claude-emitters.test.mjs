@@ -105,9 +105,16 @@ test("the ask list keeps only the questions for what cannot be taken back or lea
     "Bash(taskkill.exe *)", "Bash(tskill *)", "Bash(wmic process *)", "Bash(wmic.exe process *)",
     "PowerShell(Stop-Process *)", "PowerShell(taskkill *)"
   ];
-  assert.deepEqual(permissions.ask, expected);
-  assert.equal(permissions.ask.length, 65);
-  for (const dropped of ["Bash(git push *)", "Bash(git commit *)", "Bash(npm install *)", "Bash(rm *)", "Bash(rg *--pre*)", "Bash(node --check *)", "Bash(npx.cmd skills list *)", "Bash(gh auth status *)", "Bash(npm run *)"]) {
+  // Narrow options that turn an allowed command into code execution or a file write.
+  const guards = [
+    "Bash(rg *--pre *)", "Bash(rg *--pre=*)",
+    ...["diff", "log", "show"].flatMap((verb) => [`Bash(git ${verb} *--output*)`, `Bash(git ${verb} *--ext-diff*)`]),
+    "Bash(gitleaks *--report-path*)", "Bash(gitleaks * -r *)", "Bash(gitleaks * -r=*)", "Bash(gitleaks * -r/*)", "Bash(gitleaks *--log-opts*)",
+    "Bash(npm pack *--no-ignore-scripts*)", "Bash(npm pack *ignore-scripts=*)", "Bash(npm pack *--no-dry-run*)", "Bash(npm pack *dry-run=*)", "Bash(npm pack *--pack-destination*)"
+  ];
+  assert.deepEqual(permissions.ask, [...expected, ...guards].sort());
+  assert.equal(permissions.ask.length, 83);
+  for (const dropped of ["Bash(git push *)", "Bash(git commit *)", "Bash(npm install *)", "Bash(rm *)", "Bash(node --check *)", "Bash(npx.cmd skills list *)", "Bash(gh auth status *)", "Bash(npm run *)"]) {
     assert.equal(permissions.ask.includes(dropped), false, `${dropped} no longer asks`);
     assert.equal(permissions.allow.includes(dropped), false, `${dropped} is not auto-allowed either`);
   }
@@ -127,13 +134,13 @@ test("no MCP ask rule is emitted; a prompted tool is neither allowed nor asked, 
   assert.deepEqual(rules.allow.filter((rule) => rules.deny.includes(rule)), []);
 });
 
-test("an allow rule that can run code or write files is still guarded or demoted, without a question", () => {
+test("an allow rule that can run code or write files is guarded by an ask rule or demoted", () => {
   const rulesText = fs.readFileSync(path.join(root, "templates", "codex", "rules", "default.rules"), "utf8");
   const { permissions } = emitClaudePermissions(rulesText);
   // Each was measured to run code or write a file through its allow rule. The
-  // guard outranks the allow rule by not being allowed; it is not a question.
+  // allow rule matches the guarded form as well, so only an ask rule stops it.
   for (const [allowed, guard] of [
-    ["Bash(rg *)", "Bash(rg *--pre*)"],
+    ["Bash(rg *)", "Bash(rg *--pre=*)"],
     ["Bash(git diff *)", "Bash(git diff *--output*)"],
     ["Bash(git log *)", "Bash(git log *--output*)"],
     ["Bash(git show *)", "Bash(git show *--output*)"],
@@ -144,7 +151,7 @@ test("an allow rule that can run code or write files is still guarded or demoted
   ]) {
     assert.ok(permissions.allow.includes(allowed), `${allowed} stays usable`);
     assert.equal(permissions.allow.includes(guard), false, `${guard} is never allowed`);
-    assert.equal(permissions.ask.includes(guard), false, `${guard} is not a question`);
+    assert.ok(permissions.ask.includes(guard), `${guard} asks`);
   }
   // The token guard is the one option guard that leaves the machine's secrets.
   assert.ok(permissions.allow.includes("Bash(gh config get *)"));
