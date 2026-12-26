@@ -55,20 +55,18 @@ const MESSAGE = new RegExp(String.raw`(?:^|\s)(-[a-z]*m|--message)(?:=|\s+)(${QU
 const GIT_OPTION_VALUE = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-[Cc]\s+[^\s"'()]+\s+|-(?![Cc]\s)[\w.-]+(?:=\S+)?\s+)*?-(?:C\s+|c\s+[\w.-]+=))("(?:[^"$]|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'|\$\([^()]*\))`, "g");
 function withoutMessages(text) {
   const executed = [];
-  const keepExecuted = (value) => { if (/\$\(|`/.test(value)) executed.push(value); };
   let rest = text
     .replace(/<<-?\s*(['"])(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, " ")
     .replace(/[\\`]\r?\n/g, " ")                      // a continued line is one command
     .replace(MESSAGE, (match, flag, value) => {
-      keepExecuted(value);
+      if (/\$\(|`/.test(value)) executed.push(value);
       return flag !== "--message" && skipsHooks(flag) ? " -n " : " ";
     });
   // A folder or a -c value may hold ( ) & ; and git takes several, one per pass.
   for (let before = ""; before !== rest;) {
     before = rest;
     rest = rest.replace(GIT_OPTION_VALUE, (match, head, value) => {
-      // An alias passed with -c can itself hold a git command.
-      if (/=$/.test(head)) executed.push(value.slice(1, -1)); else keepExecuted(value);
+      executed.push(value.slice(1, -1)); // an alias or a substitution can hold a git command
       return `${head}dir`;
     });
   }
