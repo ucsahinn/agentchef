@@ -69,6 +69,42 @@ test("a helper that edits after the verifier was called needs another verifier r
   assert.equal(run([...session, at(verifier("agentchef:frontend-verifier"), 30, "v2")], {}, {}, { h1: [at(edit(), 20)] }).status, 0);
 });
 
+test("a resumed helper's edit counts in the turn it happened in", () => {
+  const at = (record, second, id) => {
+    if (id) record.message.content[0].id = id;
+    return { ...record, timestamp: `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z` };
+  };
+  const frontend = "agentchef:frontend-verifier";
+  const first = [at(frontendPrompt, 1), at(tool("Agent", { subagent_type: "frontend-gelistirici" }), 2, "h1"), at(verifier(frontend), 10, "v1")];
+  const second = [...first, at(frontendPrompt, 20), at(tool("SendMessage", { to: "h1" }), 21)];
+  assert.equal(run(second, {}, {}, { h1: [at(edit(), 5), at(edit(), 25)] }).status, 2);
+  assert.equal(run([...second, at(verifier(frontend), 30, "v2")], {}, {}, { h1: [at(edit(), 25)] }).status, 0);
+  // A hook record written late with an old or a future time does not move an edit.
+  const stray = (second) => at({ type: "attachment", attachment: { type: "hook_success" } }, second);
+  assert.equal(run([...first, stray(3)], {}, {}, { h1: [at(edit(), 5)] }).status, 0);
+  assert.equal(run([first[0], first[1], stray(50), first[2]], {}, {}, { h1: [at(edit(), 25)] }).status, 2);
+  // The second turn changed nothing, so the first turn's edit does not gate it.
+  assert.equal(run([first[0], first[1], at(frontendPrompt, 20)], {}, {}, { h1: [at(edit(), 5)] }).status, 0);
+});
+
+test("one unreadable helper does not switch the gate off", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "verifier-gate-"));
+  try {
+    const subagents = path.join(dir, "t", "subagents");
+    fs.mkdirSync(subagents, { recursive: true });
+    const call = tool("Agent", { subagent_type: "frontend-gelistirici" });
+    call.message.content[0].id = "h1";
+    fs.writeFileSync(path.join(dir, "t.jsonl"), [frontendPrompt, call].map((record) => JSON.stringify(record)).join("\n"));
+    fs.writeFileSync(path.join(subagents, "agent-a.meta.json"), JSON.stringify({ toolUseId: "gone" }));
+    fs.writeFileSync(path.join(subagents, "agent-b.meta.json"), JSON.stringify({ toolUseId: "h1" }));
+    fs.writeFileSync(path.join(subagents, "agent-b.jsonl"), JSON.stringify(edit()));
+    const result = spawnSync(process.execPath, [script], { input: JSON.stringify({ hook_event_name: "Stop", transcript_path: path.join(dir, "t.jsonl") }), encoding: "utf8" });
+    assert.equal(result.status, 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a verifier call before the last edit does not count", () => {
   assert.equal(run([frontendPrompt, verifier("agentchef:frontend-verifier"), edit()]).status, 2);
 });

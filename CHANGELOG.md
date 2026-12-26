@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Verifier gate: an edit by a helper that a later prompt resumed counts in that
+  later turn, and hook records written out of time order no longer affect it.
+
 ## 1.14.7 - 2026-12-26
 
 - Claude Code permissions: the `git push <remote> :<ref>` ask rule from 1.14.6 is

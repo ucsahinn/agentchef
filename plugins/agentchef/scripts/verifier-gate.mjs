@@ -106,11 +106,16 @@ export function decide(lines, profiles, editingCalls = new Map()) {
     let record;
     try { record = JSON.parse(line); } catch { return; }
     if (!record || record.isSidechain) return;
-    times.push({ index, time: Date.parse(record.timestamp) });
+    // Hook and system records can be written out of time order; these two are not.
+    const mark = () => times.push({ index, time: Date.parse(record.timestamp) });
     if (record.type === "user" && !record.isMeta && !record.isCompactSummary) {
       const text = promptText(record.message);
-      if (isRealPrompt(text)) prompts.push({ text, lastEdit: -1 });
+      if (isRealPrompt(text)) {
+        mark();
+        prompts.push({ text, index, lastEdit: -1 });
+      }
     } else if (record.type === "assistant" && Array.isArray(record.message?.content)) {
+      mark();
       record.message.content.forEach((part, partIndex) => {
         if (part?.type !== "tool_use") return;
         // Order by block position too: one record can hold an edit and a verifier call.
@@ -120,7 +125,7 @@ export function decide(lines, profiles, editingCalls = new Map()) {
         if (role) verifierCalls.push({ index: position, role });
         // A verifier may write its own notes; that is not a change to verify.
         const helperEdit = agent && !verifiers.has(role) && editingCalls.has(part.id);
-        if (helperEdit) helperEdits.push({ prompt: prompts[prompts.length - 1], time: editingCalls.get(part.id) });
+        if (helperEdit) helperEdits.push(editingCalls.get(part.id));
         if (EDIT_TOOLS.has(part.name) || helperEdit) {
           lastEdit = position;
           if (prompts.length) prompts[prompts.length - 1].lastEdit = position;
@@ -129,10 +134,13 @@ export function decide(lines, profiles, editingCalls = new Map()) {
     }
   });
   // A background helper can edit after a verifier that was called later, so its
-  // edit counts from when it happened, not from when the helper was started.
-  for (const { prompt, time } of helperEdits) {
-    const reached = times.findLast((entry) => entry.time <= time);
-    if (prompt && reached) prompt.lastEdit = Math.max(prompt.lastEdit, reached.index * 10000 + 9999);
+  // edit counts from when it happened, not from when the helper was started, and
+  // in the turn it happened in: a later prompt can resume the same helper.
+  for (const time of helperEdits) {
+    const next = times.findIndex((entry) => entry.time > time);
+    const reached = Number.isNaN(time) ? null : times[(next < 0 ? times.length : next) - 1];
+    const prompt = reached && prompts.findLast((entry) => entry.index <= reached.index);
+    if (prompt) prompt.lastEdit = Math.max(prompt.lastEdit, reached.index * 10000 + 9999);
   }
   if (lastEdit < 0 || !prompts.length) return null;
   const required = new Map();
