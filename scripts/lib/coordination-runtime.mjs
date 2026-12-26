@@ -62,7 +62,7 @@ function redactText(value) {
   if (category) fail(`Coordination content contains a ${category} and was rejected.`);
   text = text.replace(/(?:[A-Za-z]:\\|\\\\|\/)[^\s"']+/g, "[redacted-path]");
   text = text.replace(/\b(?:token|api[_-]?key|password|secret)\s*[=:]\s*[^\s]+/gi, "[redacted-secret]");
-  text = text.replace(/\b(?:session|memory)\b[^\n]*/gi, "[redacted-private-content]");
+  text = text.replace(/\b(?:session|memory)(?:[ _-]?(?:id|content|dump|transcript))?\s*[:=][^\n]*/gi, "[redacted-private-content]");
   return text;
 }
 
@@ -289,6 +289,9 @@ export function writeState(statePath, state) {
 // A mutation takes milliseconds, so a lock older than this was left by a
 // process that died before releasing it.
 const STALE_LOCK_MS = 30_000;
+// A mutation takes milliseconds. A lock this old whose PID is alive belongs to a
+// process that got the PID later.
+const ABANDONED_LOCK_MS = 60 * 60_000;
 
 // A live owner keeps its lock however long it holds it; only a dead owner (or
 // one that recorded no pid) lets the age rule reclaim. EPERM from kill(pid, 0)
@@ -337,7 +340,8 @@ export function acquireCoordinationStateLock(statePath, { attempts = 40, waitMs 
       if (!Number.isFinite(since)) {
         try { since = fs.statSync(lockPath).mtimeMs; } catch { continue; }
       }
-      if (now() - since > STALE_LOCK_MS && !(ownerPid !== null && isAlive(ownerPid))) {
+      const held = now() - since;
+      if (held > ABANDONED_LOCK_MS || (held > STALE_LOCK_MS && !(ownerPid !== null && isAlive(ownerPid)))) {
         // Take a stale lock over by renaming it aside, which only one process
         // can do. If what was renamed is not the lock judged stale (another
         // process replaced it meanwhile), put it back.

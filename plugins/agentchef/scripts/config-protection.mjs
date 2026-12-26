@@ -5,8 +5,11 @@
 //   common way to turn a red check green. Creating a new one is allowed.
 // - Writing into AgentChef's own hook state directory is denied, so a session
 //   cannot rewrite the routing-hint or spawn-guard state it is judged by.
-// Reads only the tool input and file existence; stores nothing; unreadable
-// input passes. AGENTCHEF_CONFIG_PROTECTION=off disables it.
+// - Changing Claude Code or Codex settings so that a guard goes away (a hook or
+//   deny rule removed, hooks switched off, sandbox or approval opened) asks too.
+//   Every other settings change passes without a question.
+// Reads the tool input and, for a settings file, the file itself; stores
+// nothing; unreadable input passes. AGENTCHEF_CONFIG_PROTECTION=off disables it.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,8 +18,49 @@ import { hookEnabled, hookProfile } from "./hook-flags.mjs";
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const PROTECTED_CONFIG = /^(?:\.eslintrc(?:\.[a-z]+)?|eslint\.config\.[cm]?[jt]s|\.prettierrc(?:\.[a-z]+)?|prettier\.config\.[cm]?[jt]s|tsconfig(?:\.[\w-]+)?\.json|jsconfig\.json|biome\.jsonc?|\.stylelintrc(?:\.[a-z]+)?|stylelint\.config\.[cm]?[jt]s|\.?ruff\.toml|\.flake8|\.pylintrc|mypy\.ini|\.editorconfig|\.markdownlint(?:\.[a-z]+|rc)?|\.golangci\.ya?ml|rustfmt\.toml|clippy\.toml)$/i;
 const STATE_DIRECTORIES = ["agentchef-routing"];
+const SETTINGS_FILE = /[\\/]\.(?:claude|codex)[\\/](?:settings(?:\.local)?\.json|hooks\.json|config\.toml)$/i;
+const LOOSENING = [
+  [/"disableAllHooks"\s*:\s*true/, "switches every hook off"],
+  [/\bAGENTCHEF_(?:HOOKS_DISABLED|HOOK_PROFILE"?\s*[:=]\s*"?minimal|[A-Z_]+"?\s*[:=]\s*"?off\b)/i, "switches an AgentChef guard off"],
+  [/"agentchef@[^"]+"\s*:\s*false/, "disables the AgentChef plugin"],
+  [/"defaultMode"\s*:\s*"bypassPermissions"/, "skips every permission question"],
+  [/^\s*sandbox_mode\s*=\s*"danger-full-access"/m, "removes the Codex sandbox"],
+  [/^\s*approval_policy\s*=\s*"never"/m, "stops Codex from asking for approval"]
+];
 
-export function decide(input, env = process.env, exists = fs.existsSync) {
+function guardsIn(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { return null; }
+  const guards = new Set();
+  for (const rule of data?.permissions?.deny || []) guards.add(`deny rule ${rule}`);
+  for (const [event, groups] of Object.entries(data?.hooks || {})) {
+    for (const group of Array.isArray(groups) ? groups : []) {
+      for (const hook of group?.hooks || []) guards.add(`${event} hook ${[hook.command, ...(hook.args || [])].join(" ")}`);
+    }
+  }
+  return guards;
+}
+
+// Text of the file after the edit, or null when the edit would not apply.
+function editedText(before, input) {
+  if (typeof input.content === "string") return input.content;
+  const normal = (value) => value.replace(/\r\n/g, "\n");
+  let text = normal(before);
+  for (const { old_string: from, new_string: to, replace_all: all } of input.edits || [input]) {
+    if (typeof from !== "string" || typeof to !== "string" || !from || !text.includes(normal(from))) return null;
+    text = all ? text.split(normal(from)).join(to) : text.replace(normal(from), () => to);
+  }
+  return text;
+}
+
+export function loosenedGuard(before, after) {
+  for (const [pattern, effect] of LOOSENING) if (pattern.test(after) && !pattern.test(before)) return effect;
+  const had = guardsIn(before), has = guardsIn(after);
+  const removed = had && has ? [...had].find((guard) => !has.has(guard)) : null;
+  return removed ? `removes the ${removed.slice(0, 160)}` : null;
+}
+
+export function decide(input, env = process.env, exists = fs.existsSync, read = (file) => fs.readFileSync(file, "utf8")) {
   if (String(env.AGENTCHEF_CONFIG_PROTECTION || "").toLowerCase() === "off" || !hookEnabled("config-protection", env)) return null;
   if (!input || !EDIT_TOOLS.has(input.tool_name)) return null;
   const target = input.tool_input?.file_path || input.tool_input?.notebook_path;
@@ -24,6 +68,13 @@ export function decide(input, env = process.env, exists = fs.existsSync) {
   const parts = path.resolve(target).split(/[\\/]+/);
   if (parts.some((part) => STATE_DIRECTORIES.includes(part.toLowerCase()))) {
     return { decision: "deny", reason: "agentchef config protection: AgentChef hook state is written only by its hooks." };
+  }
+  if (SETTINGS_FILE.test(path.resolve(target)) && exists(target)) {
+    const before = read(target);
+    const after = editedText(before, input.tool_input);
+    const effect = after === null ? null : loosenedGuard(before, after);
+    if (!effect) return null;
+    return { decision: hookProfile(env) === "strict" ? "deny" : "ask", reason: `agentchef config protection: this change to ${path.basename(target)} ${effect}. Confirm it only if you asked for it.` };
   }
   if (!PROTECTED_CONFIG.test(path.basename(target)) || !exists(target)) return null;
   const reason = `agentchef config protection: ${path.basename(target)} controls lint, format, or type checks. Fix the code instead of loosening the config, or confirm this change.`;

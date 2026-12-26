@@ -11,12 +11,12 @@ function deadPid() {
   return child.pid;
 }
 
-function staleLock(pid) {
+function staleLock(pid, ageMs = 600_000) {
   const dir = tempDir("agentchef-lock-");
   const state = path.join(dir, "board.json");
   const lockPath = `${path.resolve(state)}.coordination.lock`;
   fs.mkdirSync(lockPath);
-  fs.writeFileSync(path.join(lockPath, "owner.json"), JSON.stringify({ token: "old", pid, at: new Date(Date.now() - 600_000).toISOString() }));
+  fs.writeFileSync(path.join(lockPath, "owner.json"), JSON.stringify({ token: "old", pid, at: new Date(Date.now() - ageMs).toISOString() }));
   return { state, lockPath };
 }
 
@@ -24,6 +24,11 @@ test("an expired lock whose owner is still alive is not reclaimed", () => {
   const { state, lockPath } = staleLock(process.pid);
   assert.throws(() => acquireCoordinationStateLock(state, { attempts: 3, waitMs: 5 }), (error) => error.code === "COORDINATION_LOCKED");
   assert.equal(fs.existsSync(lockPath), true);
+});
+
+test("a lock hours old is reclaimed even when its PID is alive again", () => {
+  const { state } = staleLock(process.pid, 2 * 3_600_000);
+  acquireCoordinationStateLock(state, { attempts: 5, waitMs: 5 }).release();
 });
 
 test("an expired lock whose owner is dead is reclaimed", () => {
