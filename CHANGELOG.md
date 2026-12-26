@@ -7,6 +7,7 @@
 - Routing skill: the per-task agent limit now lives only in the working
   agreement; the skill named a different number.
 - `godot-patterns` yields to a project's own Godot rules skill.
+- Codex rules: `ForEach-Object` now prompts, because it runs any script block.
 
 ## 1.14.4 - 2026-12-25
 
