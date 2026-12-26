@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,7 @@ const encoded = (text) => Buffer.from(text, "utf16le").toString("base64");
 
 const BLOCKED = [
   ["long flag", "git commit --no-verify -m wip"],
+  ["quoted -C path", 'git -C "C:/My Project" commit -n -m wip'],
   ["push hooks", "git push --no-verify origin main"],
   ["merge hooks", "git merge --no-verify feature"],
   ["short flag", "git commit -n -m wip"],
@@ -108,4 +110,19 @@ test("G2: the hook process exits 2 with the reason on stderr, and 0 for allowed 
   assert.match(blocked.stderr, /agentchef git guard/);
   assert.equal(run(JSON.stringify(bash("git status"))).status, 0);
   assert.equal(run("not json").status, 0);
+});
+
+test("G2: flags in an attached message and in patch text are not commands", () => {
+  assert.equal(decide(bash('git commit -am "support head -n"'), {}), null);
+  assert.equal(decide({ tool_name: "apply_patch", tool_input: { command: "+git commit --no-verify" } }, {}), null);
+});
+
+test("G2: the Codex hook command passes exit code 2 through on Windows", { skip: process.platform !== "win32" }, () => {
+  const pluginRoot = path.resolve(path.dirname(hook), "..");
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(pluginRoot, "hooks", "git-bypass-guard.json"), "utf8"));
+  const [{ matcher, hooks: [{ commandWindows }] }] = hooks.PreToolUse;
+  assert.match("Bash", new RegExp(matcher));
+  const run = (command) => spawnSync(commandWindows, { shell: true, input: JSON.stringify(bash(command)), encoding: "utf8", windowsHide: true, env: { ...process.env, PLUGIN_ROOT: pluginRoot, AGENTCHEF_GIT_BYPASS_GUARD: "" } });
+  assert.equal(run("git commit --no-verify -m wip").status, 2);
+  assert.equal(run("git status").status, 0);
 });

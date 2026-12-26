@@ -49,7 +49,7 @@ function normalize(text) {
 function withoutMessages(text) {
   return text
     .replace(/<<-?\s*(['"])(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, " ")
-    .replace(/(?:^|\s)(?:-m|--message)(?:=|\s+)(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|]+)/g, (match) => (/\$\(|`/.test(match) ? match.replace(/^\s*(?:-m|--message)(?:=|\s+)/, " ") : " "));
+    .replace(/(?:^|\s)(?:-[a-z]*m|--message)(?:=|\s+)(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|]+)/g, (match) => (/\$\(|`/.test(match) ? match.replace(/^\s*(?:-[a-z]*m|--message)(?:=|\s+)/, " ") : (/^\s*-[a-z]*n[a-z]*m/.test(match) ? " -n " : " ")));
 }
 
 // Printing or searching for a command does not run it: the quoted arguments of
@@ -70,7 +70,7 @@ function withoutPrintedText(text) {
 
 // "git", then global options (-C dir, -c key=value, --flags), then the verb.
 function gitVerb(segment, verb) {
-  return segment.match(new RegExp(String.raw`\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+\S+|--[\w-]+(?:=\S+)?|-[a-zA-Z]+))*\s+` + verb + String.raw`\b(.*)$`, "i"));
+  return segment.match(new RegExp(String.raw`\bgit(?:\.exe)?(?:\s+(?:-[Cc]\s+(?:"[^"\n]*"|'[^'\n]*'|\S+)|--[\w-]+(?:=\S+)?|-[a-zA-Z]+))*\s+` + verb + String.raw`\b(.*)$`, "i"));
 }
 
 function segments(text) {
@@ -114,6 +114,7 @@ export function decide(input, env = process.env) {
   // Codex names its shell tool differently across releases; any tool input that
   // carries a command is checked.
   const command = input.tool_input?.command;
+  if (/^apply_?patch$/i.test(String(input.tool_name || ""))) return null; // its command is file text
   if (!SHELL_TOOLS.has(String(input.tool_name || "").toLowerCase()) && typeof command !== "string" && !Array.isArray(command)) return null;
   const raw = commandText(input.tool_input);
   if (!raw) return null;

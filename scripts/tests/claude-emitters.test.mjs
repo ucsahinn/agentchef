@@ -88,7 +88,6 @@ test("Claude permissions are derived from the Codex rules without wildcard grant
 
 test("the ask list keeps only the questions for what cannot be taken back or leaves the machine", () => {
   const { permissions } = emitClaudePermissions(rulesText);
-  assert.ok(permissions.allow.length > permissions.ask.length, "the allow list is untouched by the ask filter");
   // The 56 rules a user kept on 2026-10-07 after deleting 134 of the 190 the
   // 1.3.0 install had written: the measured definition of "critical".
   const scripts = ["db:drop", "db:migrate", "delete", "deploy", "destroy", "drop", "migrate", "prune", "publish", "release", "remove", "repair:install -- --apply", "repair:install -- --prune-managed-plugin-extras", "reset", "seed", "ship", "truncate", "wipe"];
@@ -96,7 +95,8 @@ test("the ask list keeps only the questions for what cannot be taken back or lea
     ...["login", "logout", "refresh", "setup-git", "switch", "token"].map((verb) => `Bash(gh auth ${verb} *)`),
     "Bash(gh config get *token*)", "Bash(gh release delete *)", "Bash(gh repo delete *)",
     "Bash(git branch --delete *)", "Bash(git branch -D *)",
-    "Bash(git push * -f *)", "Bash(git push *--delete*)", "Bash(git push *--force*)", "Bash(git push *--mirror*)",
+    "Bash(git push * -f *)", "Bash(git push -f *)", "Bash(git push * -f)", "Bash(git push * +*)", "Bash(git push *--force*)", "Bash(git push *--mirror*)",
+    "Bash(git push *--delete*)", "Bash(git push -d *)", "Bash(git push * -d *)", "Bash(git push * :*)", "Bash(git -C * push *--force*)", "Bash(git -C * push * -f*)",
     "Bash(git tag --delete *)", "Bash(git tag -d *)",
     "Bash(kill *)", "Bash(killall *)",
     "Bash(npm publish *)", ...scripts.map((script) => `Bash(npm run ${script} *)`),
@@ -107,13 +107,15 @@ test("the ask list keeps only the questions for what cannot be taken back or lea
   ];
   // Narrow options that turn an allowed command into code execution or a file write.
   const guards = [
-    "Bash(rg *--pre *)", "Bash(rg *--pre=*)",
+    "Bash(rg *--pre *)", "Bash(rg *--pre=*)", "Bash(rg *--hostname-bin*)", "Bash(gitleaks *--redact=*)",
     ...["diff", "log", "show"].flatMap((verb) => [`Bash(git ${verb} *--output*)`, `Bash(git ${verb} *--ext-diff*)`]),
     "Bash(gitleaks *--report-path*)", "Bash(gitleaks * -r *)", "Bash(gitleaks * -r=*)", "Bash(gitleaks * -r/*)", "Bash(gitleaks *--log-opts*)",
     ...["npm", "npm.cmd"].flatMap((npm) => ["--no-ignore-scripts", "ignore-scripts=", "--no-dry-run", "dry-run=", "--pack-destination"].map((option) => `Bash(${npm} pack *${option}*)`))
   ];
-  assert.deepEqual(permissions.ask, [...expected, ...guards].sort());
-  assert.equal(permissions.ask.length, 88);
+  // The PowerShell tool has its own rules: every critical command asks there too.
+  const powershell = expected.filter((rule) => rule.startsWith("Bash(")).map((rule) => rule.replace("Bash(", "PowerShell("));
+  assert.deepEqual(permissions.ask, [...new Set([...expected, ...powershell, ...guards])].sort());
+  assert.equal(permissions.ask.length, 167);
   for (const dropped of ["Bash(git push *)", "Bash(git commit *)", "Bash(npm install *)", "Bash(rm *)", "Bash(node --check *)", "Bash(npx.cmd skills list *)", "Bash(gh auth status *)", "Bash(npm run *)"]) {
     assert.equal(permissions.ask.includes(dropped), false, `${dropped} no longer asks`);
     assert.equal(permissions.allow.includes(dropped), false, `${dropped} is not auto-allowed either`);
