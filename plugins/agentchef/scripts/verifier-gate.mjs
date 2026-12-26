@@ -5,6 +5,7 @@
 //
 // Signal (documented in docs/agents.md): the session transcript holds
 //   1. an edit tool call (Edit, Write, MultiEdit, NotebookEdit) on the main thread,
+//      or a call to a helper other than a verifier whose own transcript holds one,
 //   2. the latest real user prompt (compaction summaries excluded) that the routing index matches with high confidence to
 //      a profile whose autoVerify is true, and
 //   3. no Agent/Task call to that profile's verifier role after the last edit
@@ -64,12 +65,39 @@ function readTranscriptTail(file) {
   }
 }
 
-// Pure decision over transcript lines and the routing index: returns the reason
-// to block, or null.
-export function decide(lines, profiles) {
+// Claude Code keeps each helper's transcript beside the session's, with a meta
+// file that names the Agent call that started it. Returns the ids of the calls
+// whose helper edited files.
+function editingHelperCalls(transcriptPath) {
+  const calls = new Set();
+  const directory = path.join(transcriptPath.replace(/\.jsonl$/i, ""), "subagents");
+  let names;
+  try { names = fs.readdirSync(directory).filter((name) => name.endsWith(".meta.json")); } catch { return calls; }
+  for (const name of names) {
+    try {
+      const { toolUseId } = JSON.parse(fs.readFileSync(path.join(directory, name), "utf8"));
+      const lines = toolUseId ? readTranscriptTail(path.join(directory, name.replace(/\.meta\.json$/, ".jsonl"))) : [];
+      if (lines.some(holdsEdit)) calls.add(toolUseId);
+    } catch { /* a helper that cannot be read demands nothing */ }
+  }
+  return calls;
+}
+
+function holdsEdit(line) {
+  if (!line.includes('"tool_use"')) return false;
+  let record;
+  try { record = JSON.parse(line); } catch { return false; }
+  const content = record?.message?.content;
+  return record?.type === "assistant" && Array.isArray(content) && content.some((part) => part?.type === "tool_use" && EDIT_TOOLS.has(part.name));
+}
+
+// Pure decision over transcript lines, the routing index, and the Agent calls
+// whose helper edited files: returns the reason to block, or null.
+export function decide(lines, profiles, editingCalls = new Set()) {
   const prompts = [];
   let lastEdit = -1;
   const verifierCalls = [];
+  const verifiers = new Set(profiles.map((profile) => profile.verifier).filter(Boolean));
   lines.forEach((line, index) => {
     if (!line) return;
     let record;
@@ -83,13 +111,13 @@ export function decide(lines, profiles) {
         if (part?.type !== "tool_use") return;
         // Order by block position too: one record can hold an edit and a verifier call.
         const position = index * 10000 + partIndex;
-        if (EDIT_TOOLS.has(part.name)) {
+        const agent = AGENT_TOOLS.has(part.name);
+        const role = agent ? verifierRole(part.input?.subagent_type) : null;
+        if (role) verifierCalls.push({ index: position, role });
+        // A verifier may write its own notes; that is not a change to verify.
+        if (EDIT_TOOLS.has(part.name) || (agent && !verifiers.has(role) && editingCalls.has(part.id))) {
           lastEdit = position;
           if (prompts.length) prompts[prompts.length - 1].lastEdit = position;
-        }
-        else if (AGENT_TOOLS.has(part.name)) {
-          const role = verifierRole(part.input?.subagent_type);
-          if (role) verifierCalls.push({ index: position, role });
         }
       });
     }
@@ -154,7 +182,7 @@ function main() {
     const index = JSON.parse(fs.readFileSync(path.join(scriptDirectory, "routing-index.json"), "utf8"));
     if (!Array.isArray(index.profiles)) return;
     const lines = readTranscriptTail(input.transcript_path);
-    reason = decide(lines, index.profiles);
+    reason = decide(lines, index.profiles, editingHelperCalls(input.transcript_path));
     if (!reason) {
       const warning = evasionWarning(lines);
       if (warning) process.stderr.write(`${warning}\n`);

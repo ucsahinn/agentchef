@@ -103,10 +103,12 @@ const criticalAskRules = [
   /^Bash\(npm(\.cmd)? run (publish|deploy|destroy|drop|db:drop|wipe|truncate|delete|db:migrate|migrate|prune|release|remove|reset|seed|ship|repair:install -- --apply|repair:install -- --prune-managed-plugin-extras) \*\)$/
 ];
 // A plain push is an ordinary step; only the forms that rewrite or remove
-// remote history keep asking: +ref forces and :ref deletes.
+// remote history keep asking: +ref forces.
 // Each flag needs its bare form too: with a second wildcard in front, a trailing
-// " *" no longer matches a command that ends there.
-const rewritingPushForms = ["*--force*", "*--delete*", "*--mirror*", "* +*", "* :*", ...["-f", "-uf", "-fu", "-d"].flatMap((flag) => [flag, `${flag} *`, `* ${flag}`, `* ${flag} *`])];
+// " *" no longer matches a command that ends there. The ":ref" form
+// has no rule: Claude Code reads a trailing ":*" as a literal prefix and warns
+// about ":*" anywhere else.
+const rewritingPushForms = ["*--force*", "*--delete*", "*--mirror*", "* +*", ...["-f", "-uf", "-fu", "-d"].flatMap((flag) => [flag, `${flag} *`, `* ${flag}`, `* ${flag} *`])];
 const criticalAskNarrowing = {
   "Bash(git push *)": ["git push", "git -C * push"].flatMap((push) => rewritingPushForms.map((form) => `Bash(${push} ${form})`))
 };

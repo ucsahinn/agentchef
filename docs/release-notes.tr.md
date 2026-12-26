@@ -1,5 +1,17 @@
 # Sürüm Notları
 
+## v1.14.7 - 2026-12-26
+
+AgentChef 1.14.7, Claude Code için küçük bir düzeltme sürümüdür.
+
+### Neler Değişti
+
+- Claude Code açılışta bir izin kuralı için artık uyarı vermez. 1.14.6'daki
+  `git push origin :dal` kuralı hiç çalışmıyordu ve kaldırıldı; `--delete` ve
+  `-d` yine sorar.
+- İş bitti denmeden önce doğrulayıcı isteyen kontrol, yardımcı ajanların
+  değiştirdiği dosyaları da görür.
+
 ## v1.14.6 - 2026-12-26
 
 AgentChef 1.14.6, Windows'ta uyarıp engellemeyen bir korumayı onarır ve iki

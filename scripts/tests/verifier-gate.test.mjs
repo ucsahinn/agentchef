@@ -15,11 +15,17 @@ const tool = (name, input) => ({ type: "assistant", message: { role: "assistant"
 const edit = () => tool("Edit", { file_path: "src/app.css" });
 const verifier = (type) => tool("Agent", { subagent_type: type, prompt: "Done when: x" });
 
-function run(records, extra = {}, env = {}) {
+function run(records, extra = {}, env = {}, helpers = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "verifier-gate-"));
   try {
     const transcript = path.join(dir, "t.jsonl");
     fs.writeFileSync(transcript, records.map((record) => JSON.stringify(record)).join("\n"));
+    const subagents = path.join(dir, "t", "subagents");
+    for (const [id, helperRecords] of Object.entries(helpers)) {
+      fs.mkdirSync(subagents, { recursive: true });
+      fs.writeFileSync(path.join(subagents, `agent-${id}.meta.json`), JSON.stringify({ toolUseId: id }));
+      fs.writeFileSync(path.join(subagents, `agent-${id}.jsonl`), helperRecords.map((record) => JSON.stringify({ ...record, isSidechain: true })).join("\n"));
+    }
     return spawnSync(process.execPath, [script], {
       input: JSON.stringify({ hook_event_name: "Stop", transcript_path: transcript, ...extra }),
       encoding: "utf8",
@@ -42,6 +48,14 @@ test("a verifier Agent call after the last edit -> exit 0", () => {
   for (const type of ["agentchef:frontend-verifier", "plugin:agentchef:frontend-verifier"]) {
     assert.equal(run([frontendPrompt, edit(), verifier(type)]).status, 0);
   }
+});
+
+test("files a helper changed need the verifier too; a read-only helper does not", () => {
+  const call = (type, id) => { const record = tool("Agent", { subagent_type: type, prompt: "x" }); record.message.content[0].id = id; return record; };
+  const helper = call("frontend-gelistirici", "h1");
+  assert.equal(run([frontendPrompt, helper], {}, {}, { h1: [edit()] }).status, 2);
+  assert.equal(run([frontendPrompt, helper], {}, {}, { h1: [tool("Read", { file_path: "a" })] }).status, 0);
+  assert.equal(run([frontendPrompt, helper, call("agentchef:frontend-verifier", "v1")], {}, {}, { h1: [edit()], v1: [tool("Write", { file_path: "notes" })] }).status, 0);
 });
 
 test("a verifier call before the last edit does not count", () => {

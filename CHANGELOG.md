@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.14.7 - 2026-12-26
+
+- Claude Code permissions: the `git push <remote> :<ref>` ask rule from 1.14.6 is
+  gone, and an update removes it. Claude Code read its trailing `:*` as a literal
+  prefix, so it never matched and printed a warning. That form of remote branch
+  deletion now follows the permission mode; `--delete` and `-d` still ask.
+- Verifier gate: files a helper agent changed count as edits, so the verifier is
+  required for them too.
+
 ## 1.14.6 - 2026-12-26
 
 - Codex git guard: on Windows the hook now blocks. PowerShell turned its exit

@@ -1,5 +1,17 @@
 # Release Notes
 
+## v1.14.7 - 2026-12-26
+
+AgentChef 1.14.7 is a small fix release for Claude Code.
+
+### What Changed
+
+- Claude Code no longer warns about a permission rule at startup. The 1.14.6
+  rule for `git push origin :branch` never worked and is removed; `--delete` and
+  `-d` still ask.
+- The check that asks for a verifier before work is reported done now also sees
+  files changed by helper agents.
+
 ## v1.14.6 - 2026-12-26
 
 AgentChef 1.14.6 repairs a Windows guard that warned without blocking and
