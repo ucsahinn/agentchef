@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { acquireCoordinationStateLock } from "../lib/coordination-runtime.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 function deadPid() {
   const child = spawnSync(process.execPath, ["-e", "0"]);
@@ -12,7 +12,7 @@ function deadPid() {
 }
 
 function staleLock(pid) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-lock-"));
+  const dir = tempDir("agentchef-lock-");
   const state = path.join(dir, "board.json");
   const lockPath = `${path.resolve(state)}.coordination.lock`;
   fs.mkdirSync(lockPath);
@@ -39,7 +39,7 @@ test("an expired lock with no readable pid falls back to age", () => {
 });
 
 test("a transient EPERM while creating the lock directory is retried", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-lock-"));
+  const dir = tempDir("agentchef-lock-");
   const state = path.join(dir, "board.json");
   let calls = 0;
   const mkdir = (target) => {

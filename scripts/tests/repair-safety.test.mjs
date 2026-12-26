@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { acquireOperationLock } from "../lib/operation-lock.mjs";
 import { scaledTimeout } from "../lib/test-timeouts.mjs";
+import { tempDir } from "./fixtures/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 function fixture(label) {
-  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), `agentchef-repair-${label}-`));
+  const fixtureRoot = tempDir(`agentchef-repair-${label}-`);
   return {
     root: fixtureRoot,
     codexHome: path.join(fixtureRoot, ".codex"),
