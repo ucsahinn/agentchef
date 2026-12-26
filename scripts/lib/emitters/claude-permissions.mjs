@@ -63,6 +63,7 @@ const claudeOptionGuards = [
   // A later flag wins: --no-ignore-scripts runs the package's prepack and
   // prepare scripts, --no-dry-run with --pack-destination writes anywhere.
   { when: "Bash(npm pack --dry-run --json --ignore-scripts *)", ask: ["Bash(npm pack *--no-ignore-scripts*)", "Bash(npm pack *ignore-scripts=*)", "Bash(npm pack *--no-dry-run*)", "Bash(npm pack *dry-run=*)", "Bash(npm pack *--pack-destination*)"] },
+  { when: "Bash(npm.cmd pack --dry-run --json --ignore-scripts *)", ask: ["Bash(npm.cmd pack *--no-ignore-scripts*)", "Bash(npm.cmd pack *ignore-scripts=*)", "Bash(npm.cmd pack *--no-dry-run*)", "Bash(npm.cmd pack *dry-run=*)", "Bash(npm.cmd pack *--pack-destination*)"] },
   // gh config get prints a token stored in plain text (insecure storage).
   { when: "Bash(gh config get *)", ask: ["Bash(gh config get *token*)"] }
 ];
