@@ -27,6 +27,7 @@ const BLOCKED = [
   ["-c value before a quoted -C path", 'git -c a=b -C "x (y)" commit -n -m x'],
   ["alias that skips the hooks", 'git -c alias.x="!git commit --no-verify" x'],
   ["quoted one-shot hooksPath value", 'git -c core.hooksPath="/x (y)" commit -m x'],
+  ["real command between two quoted strings", 'rg "git -C " docs; git commit --no-verify; echo "done"'],
   ["pwsh -C command", 'pwsh -C "git commit --no-verify -m wip"'],
   ["command inside a -C path", 'git -C "$(git config core.hooksPath /x)" status'],
   ["hooksPath unset subcommand", "git config unset --global core.hooksPath"],
