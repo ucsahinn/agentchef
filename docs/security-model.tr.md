@@ -14,7 +14,10 @@ için tasarlandı.
 - Workspace-write sandbox içinde network erişimi kapalı kalır.
 - `shell_environment_policy`, `inherit = "core"` kullanır ve default secret
   exclusion'ları açık tutar. Böylece subprocess'ler geniş lokal token
-  environment'ını varsayılan olarak devralmaz.
+  environment'ını varsayılan olarak devralmaz. Güncelleme bu sınırları ve
+  `sandbox_workspace_write` sınırlarını geri koyar; ama oraya eklediğin anahtarları
+  (`writable_roots`, `set`) ve `features`, `memories`, `agents`, `windows`
+  değerlerini, bir sınırı gevşetseler bile korur.
 - Auth isteyen remote connector'lar disabled örnekler olarak bulunur.
 - App/connector default'lari, review edilmis app-specific override yoksa
   destructive ve open-world tool'lari kapali tutar.

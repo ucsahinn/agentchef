@@ -47,7 +47,7 @@ Karar gerekcesi: [ADR-001](decisions/001-adaptive-routing-and-user-owned-config-
 ## GStack Tarzi Workflow Mapping
 
 Tablo dis workflow adlarini AgentChef yuzeylerine map eder. Bir gorev icin hangi
-AgentChef agent'inin uygun oldugunu tek kaynaktan oku: [Agent'lar](agents.tr.md)
+AgentChef agent'inin uygun oldugunu tek kaynaktan oku: [Agent'lar](agent-catalog.tr.md)
 tablolari veya `npm run chef -- --routing --task "<istek>"`.
 
 | Workflow | Iyi Codex karsiligi | Bu starter'da destek | Guvenlik siniri |
@@ -118,7 +118,7 @@ ekle.
 
 Ciddi islerde sira sudur: hedefi netlestir, degisikligi planla, repo kaniti
 topla, ana thread'de uygula, sonra riskli yuzeyi isi yapmamis bir agent ile
-dogrula. Hangi agent'in hangi adima uydugu [Agent'lar](agents.tr.md)
+dogrula. Hangi agent'in hangi adima uydugu [Agent'lar](agent-catalog.tr.md)
 tablolarinda tek yerde listelenir; `npm run chef -- --routing --task "<istek>"`
 bir istek icin eslesen profili, verifier'i ve auto-skill'i gosterir. Verifier
 gerektiren bir profil, dosyalar degistikten sonra o adimi zorunlu kilar (1.3.4

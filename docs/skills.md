@@ -210,4 +210,4 @@ full upstream commit SHAs plus dated Skills CLI compatibility/discovery
 metadata. Installation itself uses a verified native-copy path.
 
 Return to [the README](../README.md) or continue with
-[agents](agents.md) and [MCPs](mcp-catalog.md).
+[agents](agent-catalog.md) and [MCPs](mcp-catalog.md).

@@ -26,7 +26,7 @@ AgentChef’in operatör dokümantasyonu İngilizce ve Türkçe olarak tam parit
 - [Codex yüzeyleri](codex-surfaces.tr.md)
 - [Claude Code yüzeyleri](claude-surfaces.tr.md)
 - [CLI flag ve komutları](codex-flags.tr.md)
-- [Uzman agent'lar](agents.tr.md)
+- [Uzman agent'lar](agent-catalog.tr.md)
 - [Skill kataloğu](skills.tr.md)
 - [MCP kataloğu](mcp-catalog.tr.md)
 - [Harness haritası ve envanter](harness-map.tr.md)

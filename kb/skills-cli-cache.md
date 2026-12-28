@@ -33,5 +33,5 @@ updated.
 ## Related Docs
 
 - [Skill catalog](../docs/skills.md)
-- [Agent catalog](../docs/agents.md)
+- [Agent catalog](../docs/agent-catalog.md)
 - [Advisory sources](../docs/advisory-sources.md)

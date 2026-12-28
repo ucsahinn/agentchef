@@ -50,7 +50,7 @@ Decision rationale: [ADR-001](decisions/001-adaptive-routing-and-user-owned-conf
 
 The table maps external workflow names to AgentChef surfaces. For which
 AgentChef agent fits a task, use the single source: the tables in
-[Agents](agents.md) or `npm run chef -- --routing --task "<request>"`.
+[Agents](agent-catalog.md) or `npm run chef -- --routing --task "<request>"`.
 
 | Workflow | Good Codex mapping | Bundled starter support | Safety boundary |
 | --- | --- | --- | --- |
@@ -122,7 +122,7 @@ change a user's machine.
 For serious work the order is: clarify the target, plan the change, gather repo
 evidence, implement in the main thread, then verify the risky surface with an
 agent that did not do the work. Which agent fits each step is listed once in the
-[Agents](agents.md) tables, and `npm run chef -- --routing --task "<request>"`
+[Agents](agent-catalog.md) tables, and `npm run chef -- --routing --task "<request>"`
 shows the matching profile, verifier, and auto-skill for a request; a profile
 that requires a verifier makes that step mandatory once files changed (from 1.3.4).
 

@@ -69,7 +69,7 @@ skill'leri gösterir.
 ## Çalışma Modeli
 
 Bu kurulumu uzman bir yazılım ekibi gibi kullan. Hangi agent'ın hangi göreve
-uyduğu [Agent'lar](agents.tr.md) tablolarında tek yerde listelenir;
+uyduğu [Agent'lar](agent-catalog.tr.md) tablolarında tek yerde listelenir;
 `npm run chef -- --routing --task "<istek>"` bir istek için eşleşen routing
 profilini, verifier'ı ve auto-skill'i gösterir. Kararlar ve dosya değişiklikleri
 dağılmasın diye uygulamayı ana thread'de tut.
@@ -134,7 +134,7 @@ Ana config'i bozmak yerine farklı güvenlik duruşu gerektiğinde profil kullan
 Profil, açtığın oturumun modelini belirler. 1.3.2 ile
 agent rollerinde model/reasoning ayrımı sabittir: katalogdaki worker modelinde çalışırlar ve 1.11.1 ile reasoning effort'u
 rol başına sabitlenir (bkz.
-[Model Katmanları](agents.tr.md#model-katmanları)).
+[Model Katmanları](agent-catalog.tr.md#model-katmanları)).
 Sahiplik farkındalıklı denetim ve tam hedefli eski süreç temizliği için
 [çoklu oturum süreç hijyeni](process-hygiene.tr.md) sayfasına bak.
 

@@ -215,5 +215,5 @@ Until it is fixed upstream:
 - After a config change, use `codex mcp list --json` for configuration
   discovery, then restart Codex and use `/mcp` for live server/tool health.
 
-For the bigger picture, see the [agent catalog](agents.md), [skill
+For the bigger picture, see the [agent catalog](agent-catalog.md), [skill
 catalog](skills.md), and [workflow surface map](workflow-surface-map.md).

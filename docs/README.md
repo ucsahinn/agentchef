@@ -26,7 +26,7 @@ AgentChef keeps complete operator documentation in English and Turkish at full p
 - [Codex surfaces](codex-surfaces.md)
 - [Claude Code surfaces](claude-surfaces.md)
 - [CLI flags and commands](codex-flags.md)
-- [Specialist agents](agents.md)
+- [Specialist agents](agent-catalog.md)
 - [Skill catalog](skills.md)
 - [MCP catalog](mcp-catalog.md)
 - [Harness map and inventory](harness-map.md)

@@ -41,7 +41,7 @@ prompt-gated or disabled.
 ## Related Docs
 
 - [Codex capability map](../docs/codex-capability-map.md)
-- [Agent catalog](../docs/agents.md)
+- [Agent catalog](../docs/agent-catalog.md)
 - [Skill catalog](../docs/skills.md)
 - [MCP catalog](../docs/mcp-catalog.md)
 - [Workflow surface map](../docs/workflow-surface-map.md)

@@ -64,6 +64,9 @@ plugin per version, so when the cached copy differs from the source (for
 example right after pinned skills were written into it), the installer
 reinstalls the plugin (uninstall, then install). On the Codex side the
 cache-drift check re-adds the plugin when its cache differs from the source.
+When the `claude` CLI is present but the registration fails, the installed files
+stay, the installer reports `attention`, and it exits 3; the message names the
+command to run.
 
 Claude-side details, ownership, and removal live in
 [Claude Code surfaces](claude-surfaces.md); the mapping between the two targets
@@ -183,12 +186,24 @@ files through the backup-backed update mode. The broad `npm run check` suite rem
 gate; Update does not make routine users wait for installer-smoke scenarios.
 Update synchronizes source-owned files after backup and preserves unrelated
 extras in managed directories. It also synchronizes managed config tables and
-preserves user-owned `config.toml` settings. Managed tables (`features`,
-`shell_environment_policy`, `memories`, `windows`, `sandbox_workspace_write`,
-`agents.*`, `mcp_servers.*`) are AgentChef's: an update writes them back to the
-template, so security approvals and new pins always reach you. An edit you made
-inside one of them is replaced; the backup taken first keeps it, so put lasting
-changes in a table of your own or in a profile. It does not install curated global skills
+preserves user-owned `config.toml` settings:
+
+- `features`, `memories`, `agents`, `windows`: your values stay and only missing
+  keys are added. That includes values that loosen a limit, such as a higher
+  `agents` limit or `windows.sandbox = "unelevated"`. `features.hooks` is turned
+  back on, because the guards run as hooks.
+- `shell_environment_policy`, `sandbox_workspace_write`: your extra keys stay, and
+  the keys AgentChef ships return to its limits. Your excluded variables stay in
+  the list; a config that uses `filters` instead gets AgentChef's added there. An extra
+  key can widen access: `writable_roots` lets agents and team workers write there,
+  and `set` can put a hidden variable back.
+- `agents.<role>`, `mcp_servers.*`: written back to the template, so security
+  approvals and new pins always reach you. The backup taken first keeps an edit
+  you made there; put lasting changes in a table of your own or in a profile.
+- A table you defined without a header, such as `windows = { ... }`, is left as it
+  is, limits and `hooks` included. The merge and the install check name it.
+
+Update does not install curated global skills
 or optional global Git guards; use `--install --apply` or `--skills --apply`
 when you want those explicit surfaces. An already-installed namespaced AgentChef
 plugin is refreshed and version-verified after its managed source is
@@ -491,7 +506,7 @@ worker model (`model = "gpt-6-luna"` in `~/.codex/agents/*.toml`,
 `model: sonnet` in the Claude plugin's agent files) and, from 1.11.1, a per-role reasoning-effort
 pin, so the model/reasoning split is: worker model fixed, effort set by role risk.
 The session you open keeps the model and profile you chose; see
-[Model Tiers](agents.md#model-tiers) for how to change the worker model. Use
+[Model Tiers](agent-catalog.md#model-tiers) for how to change the worker model. Use
 `token-safe.config.toml` for broad or long-running work that needs lower
 verbosity and tighter tool-output limits without disabling skills, agents, or
 MCPs.
@@ -754,8 +769,8 @@ What stays, by design:
   `[mcp_servers.serena]` and `[agents.*]` tables, or restore a backup, then run
   the removal again.
 - The generated MCP profiles (`full`, `multi-session`, `offline`).
-- `CODEX_HOME/serena-pool`, the pool token both targets share and the port
-  record of the running manager.
+- `CODEX_HOME/serena-pool`, the pool token both targets share and one port
+  record per bridge version.
 - Optional Git guards. Restore them with the receipt printed at install time.
 - Every backup archive.
 

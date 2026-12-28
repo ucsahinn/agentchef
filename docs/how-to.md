@@ -69,7 +69,7 @@ plugin, and the linked skills.
 ## Operating Model
 
 Use the setup as a specialist team. Which agent fits which task is listed once
-in the [Agents](agents.md) tables, and
+in the [Agents](agent-catalog.md) tables, and
 `npm run chef -- --routing --task "<request>"` shows the matching routing
 profile, verifier, and auto-skill for a request. Keep implementation in the
 main thread so decisions and edits stay coherent.
@@ -133,7 +133,7 @@ The installer copies profile configs into `~/.codex`:
 Use profiles when a task needs a different safety posture without rewriting the
 main config. A profile sets the model of the session you open. From 1.3.2, agent roles have a fixed model/reasoning split: they run on the catalog worker model
 and, from 1.11.1, pin a per-role reasoning effort (see
-[Model Tiers](agents.md#model-tiers)).
+[Model Tiers](agent-catalog.md#model-tiers)).
 For the ownership-aware audit and exact stale cleanup boundary, see
 [multi-session process hygiene](process-hygiene.md).
 

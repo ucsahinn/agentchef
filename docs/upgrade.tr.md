@@ -230,7 +230,7 @@ oturum ise kendi model ve profilini korur. Update her
 Code'u agent dosyaları `model: sonnet` taşıyan plugin sürümüne geçirir.
 Reasoning effort devralınmaya devam eder. Kurulu bir rol dosyasını
 düzenlediysen uygulamadan önce önizlemeyi kontrol et.
-[Model Katmanları](agents.tr.md#model-katmanları) iki katmanı ve
+[Model Katmanları](agent-catalog.tr.md#model-katmanları) iki katmanı ve
 `workerModels` değerinin nasıl değiştirileceğini anlatır.
 
 ## 1.3.5 Sürümüne Geçiş

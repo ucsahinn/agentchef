@@ -49,7 +49,7 @@ credentials, sessions, or local memory.
 
 | Explore | What you will find |
 | --- | --- |
-| [🤖 See 7 coordinators + 21 specialists](docs/agents.md) | The coordination roles, specialist workers, and when delegation is actually useful. |
+| [🤖 See 7 coordinators + 21 specialists](docs/agent-catalog.md) | The coordination roles, specialist workers, and when delegation is actually useful. |
 | [🧩 Browse the skill catalog](docs/skills.md) | Eleven bundled workflows, eighteen reviewed full-install skills, and the optional references that stay out of the default path. |
 | [🔌 Open the MCP catalog](docs/mcp-catalog.md) | The two-server Codex default, the two servers the Claude Code plugin ships, per-project browser servers, optional local capabilities, seven gated connectors, and their process/access boundaries. |
 | [📜 Read the installed working agreement](templates/codex/AGENTS.md) | The user-wide defaults installed as `~/.codex/AGENTS.md`; a repository-local `AGENTS.md` still has precedence. |
@@ -67,7 +67,7 @@ work exists, noisy logs or research should stay out of the main thread, or you
 explicitly ask for delegation. Trivial, strictly sequential, tightly coupled,
 and single-file work stays in the main session.
 
-[Meet every agent and see its real role file →](docs/agents.md)
+[Meet every agent and see its real role file →](docs/agent-catalog.md)
 
 ### Global working agreement: durable defaults that stay reviewable
 
@@ -193,7 +193,7 @@ contents, supply-chain indicators, and security boundaries.
 
 - [Documentation map](docs/README.md)
 - [Installation and safe preview](docs/install.md)
-- [Agents](docs/agents.md)
+- [Agents](docs/agent-catalog.md)
 - [Skills and plugins](docs/skills.md)
 - [MCP catalog](docs/mcp-catalog.md)
 - [Harness map and inventory](docs/harness-map.md)
@@ -216,4 +216,4 @@ If the project saves you time, a GitHub star helps more people find it. ⭐
 
 MIT licensed. Community maintained. Not an OpenAI or Anthropic product.
 
-Orchestration development candidate and interfaces: [candidate notes](docs/orchestration-candidate.md). Prepared package version: 1.14.7; remote publication is a separate step.
+Orchestration development candidate and interfaces: [candidate notes](docs/orchestration-candidate.md). Prepared package version: 1.14.8; remote publication is a separate step.

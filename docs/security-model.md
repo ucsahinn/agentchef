@@ -15,7 +15,9 @@ Codex safety model.
   profile or explicit approval changes that.
 - `shell_environment_policy` uses `inherit = "core"` and keeps default secret
   exclusions active so subprocesses do not inherit broad local token variables
-  by default.
+  by default. An update restores these limits and the `sandbox_workspace_write`
+  ones, but keeps keys you added there (`writable_roots`, `set`) and your values in
+  `features`, `memories`, `agents`, and `windows`, even when they loosen a limit.
 - Authenticated remote connectors are present as disabled examples.
 - App/connector defaults keep destructive and open-world tools disabled unless
   a reviewed app-specific override changes them.

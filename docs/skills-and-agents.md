@@ -163,7 +163,7 @@ Agents are focused roles for work that benefits from a separate reviewer,
 researcher, mapper, or verifier. A matching role is a recommendation, not a
 reason to open a subagent for every small task.
 
-- [See the 7 coordinators and all 21 specialist workers](agents.md)
+- [See the 7 coordinators and all 21 specialist workers](agent-catalog.md)
 - [Open the machine-readable agent catalog](../catalog/agents.json)
 - [Read the official Codex subagents guide](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 - [Read the official Claude Code subagents guide](https://code.claude.com/docs/en/sub-agents)
@@ -172,7 +172,7 @@ Subagents inherit the current approval and sandbox boundaries. They do not get
 extra authority just because the work was delegated.
 
 From 1.3.2, roles run on a cheaper worker model while the
-session you open keeps its own; see [Model Tiers](agents.md#model-tiers).
+session you open keeps its own; see [Model Tiers](agent-catalog.md#model-tiers).
 Agents do not chat with each other. From 1.3.3 there are
 two routes, both at most two levels deep: Direct, where the main session briefs the specialists the task needs,
 and Team, where for a board task the main session briefs that task's
@@ -181,9 +181,9 @@ From 1.3.4, an agent starts only when one of four conditions
 holds (a routing profile that requires a verifier matched and files changed;
 independent parallel work; noisy logs or research to isolate; you asked for it),
 and at most 4 agents start per task without you naming them; see
-[Routing profiles and automatic use](agents.md#routing-profiles-and-automatic-use). Codex and
+[Routing profiles and automatic use](agent-catalog.md#routing-profiles-and-automatic-use). Codex and
 Claude Code have no direct tool between them; see
-[How Agents Talk To Each Other](agents.md#how-agents-talk-to-each-other).
+[How Agents Talk To Each Other](agent-catalog.md#how-agents-talk-to-each-other).
 
 ## Explicit Coordination Board Workflow
 

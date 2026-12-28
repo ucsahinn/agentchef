@@ -31,5 +31,5 @@ veya katalog bilinçli güncellenene kadar bu hataları release blocker kabul et
 ## İlgili Dokümanlar
 
 - [Skill kataloğu](../docs/skills.tr.md)
-- [Agent kataloğu](../docs/agents.tr.md)
+- [Agent kataloğu](../docs/agent-catalog.tr.md)
 - [Advisory kaynakları](../docs/advisory-sources.tr.md)

@@ -167,7 +167,7 @@ worker araştırma, repo haritalama, review veya doğrulama gerektiğinde devrey
 girer. Bir rolün işe uygun olması, her küçük görevde yeni bir subagent açılması
 gerektiği anlamına gelmez.
 
-- [7 koordinatörü ve 21 uzman worker'ın tamamını gör](agents.tr.md)
+- [7 koordinatörü ve 21 uzman worker'ın tamamını gör](agent-catalog.tr.md)
 - [Makine tarafından okunan agent kataloğunu aç](../catalog/agents.json)
 - [Resmî Codex subagents rehberini oku](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 - [Resmî Claude Code subagents rehberini oku](https://code.claude.com/docs/en/sub-agents)
@@ -177,7 +177,7 @@ onlara fazladan yetki vermez.
 
 1.3.2 ile roller daha ucuz bir worker modelinde çalışır,
 açtığın oturum ise kendi modelini korur; bkz.
-[Model Katmanları](agents.tr.md#model-katmanları). Agent'lar birbiriyle
+[Model Katmanları](agent-catalog.tr.md#model-katmanları). Agent'lar birbiriyle
 sohbet etmez. 1.3.3 ile iki rota vardır, ikisi de en çok
 iki seviye derinliktedir: Direct, ana oturum işin gerektirdiği uzmanlara brief verir;
 Team, bir board görevi için ana oturum o görevin koordinatörüne brief verir,
@@ -187,9 +187,9 @@ kapasite önerisine göre seç (koordinatör sayılmaz); her agent tek bir hando
 başlar (verifier gerektiren bir routing profili eşleşti ve dosyalar değişti;
 bağımsız paralel iş; ayrılması gereken gürültülü log veya araştırma; sen istedin)
 ve sen adlarını vermeden görev başına en fazla 4 agent başlar; bkz.
-[Routing profilleri ve otomatik kullanım](agents.tr.md#routing-profilleri-ve-otomatik-kullanım). Codex ile Claude Code
+[Routing profilleri ve otomatik kullanım](agent-catalog.tr.md#routing-profilleri-ve-otomatik-kullanım). Codex ile Claude Code
 arasında doğrudan bir araç yoktur; bkz.
-[Agent'lar Birbiriyle Nasıl Konuşur](agents.tr.md#agentlar-birbiriyle-nasıl-konuşur).
+[Agent'lar Birbiriyle Nasıl Konuşur](agent-catalog.tr.md#agentlar-birbiriyle-nasıl-konuşur).
 
 ## Açık Koordinasyon Panosu Akışı
 

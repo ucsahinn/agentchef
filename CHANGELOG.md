@@ -1,7 +1,41 @@
 # Changelog
 
-## Unreleased
+## 1.14.8 - 2026-12-28
 
+- Codex settings: an update keeps your values in `features`, `memories`, `agents`,
+  and `windows`, and your own `shell_environment_policy.exclude` entries. It
+  replaced those tables whole before. A table written as `features.x = ...` or
+  `windows = { ... }` no longer ends up defined twice, and a table header inside a
+  multi-line value is no longer taken for a table.
+- Team runs: resuming an interrupted Codex worker works on current Codex, which
+  rejects the old `-c profile=` form.
+- Install and update: a Codex plugin refresh that timed out is tried again before
+  the result is checked, and a failure names its cause and the command to run. When
+  Claude Code's plugin registration fails, the installer keeps the files, reports
+  `attention`, and exits 3; it reported success before.
+- Install checks: scripts run from a folder reached through a junction or symlink
+  no longer exit 0 without doing anything. The install check names Codex tables it
+  cannot manage because they have no `[table]` header.
+- Process cleanup: `--cleanup-stale --apply` no longer selects a program that only
+  mentions an MCP server's name, or a server whose parent is still running, and a
+  tree kill no longer reaches a process that is not an MCP server.
+- Rollback: partially written files are restored, with a copy kept, and a target is
+  no longer deleted before its backup is in place. One entry that cannot be restored
+  no longer stops the rest. Repair reports `attention` when the Codex plugin cache
+  is still stale.
+- Codex profiles: the launcher no longer fails when a server the profile lists was
+  removed from `config.toml`.
+- Status: the repair hint names the Codex home it inspected, not the default one,
+  and the Serena probe sends its token only to a proven manager.
+- Serena pool: Codex and Claude copies at different versions no longer shut down
+  each other's manager; each version runs its own until idle. A tool call that
+  timed out or lost its connection after being sent is no longer run a second time.
+- Token use: the agent guide moved from `docs/agents.md` to `docs/agent-catalog.md`.
+  On Windows, Claude Code read the old name as a folder's `AGENTS.md` and loaded
+  the whole page. A short pointer stays at the old address.
+- Routing: requests about token savings or memory leaks no longer suggest a
+  security review.
+- CI: `actions/setup-node` v7.2.0.
 - Verifier gate: an edit by a helper that a later prompt resumed counts in that
   later turn, and hook records written out of time order no longer affect it.
 

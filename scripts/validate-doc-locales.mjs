@@ -63,7 +63,8 @@ if (!fs.existsSync(docsDir)) {
   for (const [indexFile, suffix] of [["README.md", ".md"], ["README.tr.md", ".tr.md"]]) {
     const index = fs.readFileSync(path.join(docsDir, indexFile), "utf8");
     const expected = suffix === ".md" ? englishDocs : turkishDocs;
-    for (const file of expected.filter((entry) => entry !== indexFile)) {
+    // docs/agents*.md only point to agent-catalog*.md, for links from outside.
+    for (const file of expected.filter((entry) => entry !== indexFile && !/^agents(?:\.tr)?\.md$/.test(entry))) {
       if (!index.includes(`(${file})`)) failures.push(`docs/${indexFile} does not link docs/${file}`);
     }
   }
