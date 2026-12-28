@@ -224,6 +224,8 @@ test("a config that hides variables with filters keeps them and gains AgentChef'
   const forms = {
     inline: [settings.replace(/exclude = .*/, 'filters = { "MY_*" = "exclude" }'), /^filters = \{ "MY_\*" = "exclude", "AWS_\*" = "exclude", "\*_TOKEN" = "exclude" \}$/m],
     dotted: [settings.replace(/exclude = .*/, 'filters."MY_*" = "exclude"\nfilters."AWS_*" = "include"'), /^filters\."MY_\*" = "exclude"\nfilters\."AWS_\*" = "exclude"\nfilters\."\*_TOKEN" = "exclude"$/m],
+    commented: [settings.replace(/exclude = .*/, `filters = { 'MY_VAR' = 'exclude', "A\\"B}" = "exclude", 'AWS_*' = 'include' } # 'OTHER' = 'exclude'`), /^filters = \{ 'MY_VAR' = 'exclude', "A\\"B\}" = "exclude", 'AWS_\*' = "exclude", "\*_TOKEN" = "exclude" \} # 'OTHER' = 'exclude'$/m],
+    empty: [settings.replace(/exclude = .*/, "filters = {}"), /^filters = \{ "AWS_\*" = "exclude", "\*_TOKEN" = "exclude"\}$/m],
     table: ['[shell_environment_policy.filters]\n"MY_*" = "exclude"\n', /^\[shell_environment_policy\.filters\]\n"MY_\*" = "exclude"\n"AWS_\*" = "exclude"\n"\*_TOKEN" = "exclude"$/m]
   };
   for (const [form, [destination, expected]] of Object.entries(forms)) {

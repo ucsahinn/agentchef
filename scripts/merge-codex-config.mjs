@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { scanLines, statements, stringItems, withAddedItems } from "./lib/toml-lines.mjs";
+import { scanLines, statements, stringItems, withAddedItems, withInlinePairs } from "./lib/toml-lines.mjs";
 
 const args = process.argv.slice(2);
 
@@ -374,12 +374,6 @@ function withHiddenVariables(entryLines, prefix) {
   return [...kept, ...[...missing].map((name) => `${prefix}${JSON.stringify(name)} = "exclude"`)];
 }
 
-function withHiddenVariablesInline(entry) {
-  const pairs = [...entry.value.matchAll(/("[^"\n]*"|'[^'\n]*'|[A-Za-z0-9_-]+)\s*=\s*("[^"\n]*"|'[^'\n]*')/g)].map((match) => `${match[1]} = ${match[2]}`);
-  const merged = withHiddenVariables(pairs, "");
-  return merged.join() === pairs.join() ? entry.text : `filters = { ${merged.join(", ")} }`;
-}
-
 // The user's table with the template's keys merged in, or null for a table that
 // is replaced whole.
 function mergedByKey(tableName, currentLines, templateBlock) {
@@ -387,7 +381,7 @@ function mergedByKey(tableName, currentLines, templateBlock) {
   if (!safety && !preferenceTables.has(tableName)) return null;
   const wanted = new Map(statements(templateBlock.split("\n").slice(1)).filter((entry) => entry.key).map((entry) => [entry.key, entry]));
   const kept = statements(currentLines.slice(1)).map((entry) => {
-    if (tableName === ENV_POLICY && entry.key === "filters") return withHiddenVariablesInline(entry);
+    if (tableName === ENV_POLICY && entry.key === "filters") return withInlinePairs(entry.text, hiddenVariables, "exclude");
     if (keyAliases.has(entry.key)) wanted.delete(keyAliases.get(entry.key));
     const ours = wanted.get(entry.key);
     if (!ours) return entry.text;

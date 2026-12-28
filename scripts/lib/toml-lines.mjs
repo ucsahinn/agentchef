@@ -116,3 +116,32 @@ export function withAddedItems(text, items) {
   const space = last === "[" ? "" : " ";
   return `${text.slice(0, insertAt)}${comma}${space}${items.map((item) => JSON.stringify(item)).join(", ")}${text.slice(insertAt)}`;
 }
+
+// The text of an inline table assignment in which every name holds the given
+// string: another string value is replaced, a missing name is added before the
+// closing brace, and everything else stays as written.
+export function withInlinePairs(text, names, value) {
+  const missing = new Set(names);
+  const start = text.indexOf("{") + 1;
+  let result = text.slice(0, start);
+  let from = start;
+  let insertAt = start;
+  let last = "{";
+  const token = /#[^\n]*|("(?:[^"\\\n]|\\.)*"|'[^'\n]*'|[A-Za-z0-9_-]+)(\s*=\s*)("(?:[^"\\\n]|\\.)*"|'[^'\n]*')|\S/g;
+  token.lastIndex = start;
+  for (let match = token.exec(text); match; match = token.exec(text)) {
+    if (match[0].startsWith("#")) continue;
+    if (match[0] === "}") break;
+    const name = match[1]?.replace(/^(["'])(.*)\1$/, "$2");
+    if (missing.delete(name) && match[3].slice(1, -1) !== value) {
+      const at = match.index + match[1].length + match[2].length;
+      result += text.slice(from, at) + JSON.stringify(value);
+      from = at + match[3].length;
+    }
+    insertAt = match.index + match[0].length;
+    last = match[0];
+  }
+  if (missing.size === 0) return result + text.slice(from);
+  const added = [...missing].map((name) => `${JSON.stringify(name)} = ${JSON.stringify(value)}`).join(", ");
+  return `${result}${text.slice(from, insertAt)}${last === "{" || last === "," ? "" : ","} ${added}${text.slice(insertAt)}`;
+}
