@@ -232,8 +232,8 @@ test("bridge teardown handles early exit, signal exit and normal EOF", async () 
   assert.equal(bridge.exitCode, 0);
 });
 
-function startBridge(home, env = {}) {
-  const bridge = spawn(process.execPath, [fileURLToPath(moduleUrl), "bridge"], {
+function startBridge(home, env = {}, script = fileURLToPath(moduleUrl)) {
+  const bridge = spawn(process.execPath, [script, "bridge"], {
     cwd: home,
     env: { ...process.env, CODEX_HOME: home, ...env },
     stdio: ["pipe", "pipe", "pipe"]
@@ -256,17 +256,32 @@ function startBridge(home, env = {}) {
   return { bridge, replies, stderr: () => stderr };
 }
 
+// Every port record in a scratch home: one per launch profile.
+function portRecords(home) {
+  const directory = path.join(home, "serena-pool");
+  let names = [];
+  try { names = fs.readdirSync(directory); } catch { /* no manager started */ }
+  return names.filter((name) => /^port(-[0-9a-f]+)?$/.test(name))
+    .map((name) => JSON.parse(fs.readFileSync(path.join(directory, name), "utf8")));
+}
+
+function portRecord(home) {
+  const records = portRecords(home);
+  assert.equal(records.length, 1, `one port record, found ${records.length}`);
+  return records[0];
+}
+
 // The manager outlives the test; it is stopped through the port it recorded.
 // A failed shutdown must not replace the assertion that failed before it.
 async function stopManager(home) {
-  let record = null;
-  try { record = JSON.parse(fs.readFileSync(path.join(home, "serena-pool", "port"), "utf8")); } catch { /* no manager started */ }
-  if (!record) return null;
-  try {
-    const token = fs.readFileSync(path.join(home, "serena-pool", "token"), "utf8").trim();
-    await managerRequest(record.port, token, "/shutdown");
-  } catch { /* already gone */ }
-  return record;
+  const records = portRecords(home);
+  for (const record of records) {
+    try {
+      const token = fs.readFileSync(path.join(home, "serena-pool", "token"), "utf8").trim();
+      await managerRequest(record.port, token, "/shutdown");
+    } catch { /* already gone */ }
+  }
+  return records[0] ?? null;
 }
 
 test("stdio bridge exposes the safe tool surface without starting Serena on MCP initialization", async () => {
@@ -281,7 +296,7 @@ test("stdio bridge exposes the safe tool surface without starting Serena on MCP 
       "search_for_pattern", "find_symbol", "find_declaration", "find_implementations",
       "find_referencing_symbols", "get_symbols_overview", "get_diagnostics_for_file"
     ]);
-    const record = JSON.parse(fs.readFileSync(path.join(home, "serena-pool", "port"), "utf8"));
+    const record = portRecord(home);
     assert.equal(record.port, port, "a free preferred port is used as is");
   } finally {
     bridge.stdin.end();
@@ -298,7 +313,7 @@ test("the manager falls back to the next port in the sequence when the preferred
   try {
     await waitFor(() => replies.length === 2).catch((error) => { throw new Error(`${error.message} stderr: ${stderr()}`); });
     assert.equal(replies[1].result.tools.length, 11, "the bridge works through the fallback port");
-    const record = JSON.parse(fs.readFileSync(path.join(home, "serena-pool", "port"), "utf8"));
+    const record = portRecord(home);
     assert.notEqual(record.port, blocker.port);
     const sequence = Array.from({ length: 8 }, (_, step) => fallbackPort(blocker.port, step));
     assert.ok(sequence.slice(1).includes(record.port), `recorded port ${record.port} comes from the fallback sequence ${sequence.join(", ")}`);
@@ -307,7 +322,7 @@ test("the manager falls back to the next port in the sequence when the preferred
     const second = startBridge(home, { AGENTCHEF_SERENA_POOL_PORT: String(blocker.port) });
     try {
       await waitFor(() => second.replies.length === 2).catch((error) => { throw new Error(`${error.message} stderr: ${second.stderr()}`); });
-      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, "serena-pool", "port"), "utf8")), record, "the record is unchanged: one manager");
+      assert.deepEqual(portRecord(home), record, "the record is unchanged: one manager");
     } finally {
       second.bridge.stdin.end();
     }
@@ -318,7 +333,7 @@ test("the manager falls back to the next port in the sequence when the preferred
     if (record) {
       // The record belongs to the manager that wrote it and goes with it.
       const token = fs.readFileSync(path.join(home, "serena-pool", "token"), "utf8").trim();
-      await waitFor(() => !fs.existsSync(path.join(home, "serena-pool", "port")), 3000);
+      await waitFor(() => portRecords(home).length === 0, 3000);
       await assert.rejects(managerRequest(record.port, token, "/health"));
     }
   }
@@ -332,13 +347,13 @@ test("two bridges that start at once with an unbindable preferred port end up on
   const second = startBridge(home, env);
   try {
     await Promise.all([first, second].map((entry) => waitFor(() => entry.replies.length === 2, 8000).catch((error) => { throw new Error(`${error.message} stderr: ${entry.stderr()}`); })));
-    const record = JSON.parse(fs.readFileSync(path.join(home, "serena-pool", "port"), "utf8"));
+    const record = portRecord(home);
     const token = fs.readFileSync(path.join(home, "serena-pool", "token"), "utf8").trim();
     await managerRequest(record.port, token, "/health");
     // The loser of the race exits without a record of its own: after the
     // winner stops, nothing of this profile answers on the next candidates.
     await managerRequest(record.port, token, "/shutdown");
-    await waitFor(() => !fs.existsSync(path.join(home, "serena-pool", "port")), 3000);
+    await waitFor(() => portRecords(home).length === 0, 3000);
     const { fallbackPort } = await import(moduleUrl.href);
     // Candidate 0 is the blocker, which answers nothing; the rest must refuse.
     for (let step = 1; step < 8; step += 1) {
@@ -488,10 +503,10 @@ test("the pooled Serena backend starts in a read-only mode that removes every wr
   assert.match(source, /"--context", "codex", "--add-mode", readOnlyModePath\(\)/);
   // A manager started by an older file must be replaced, or this never applies.
   assert.match(source, /JSON\.stringify\(\{ ok: true, profile: MANAGER_PROFILE \}\)/);
-  assert.match(source, /if \(found\?\.health\.profile === MANAGER_PROFILE\) \{/);
+  assert.match(source, /health\.profile === MANAGER_PROFILE\) return/);
   // A code-only change to the manager must also change the profile.
   assert.match(source, /const MANAGER_PROFILE = `[^`]*createHash\("sha256"\)\.update\(fs\.readFileSync\(fileURLToPath\(import\.meta\.url\)\)\)/);
-  assert.ok(source.indexOf('pathName: "/shutdown"') > source.indexOf("async function ensureManager"), "a stale manager is shut down before a new one starts");
+  assert.ok(!source.includes('pathName: "/shutdown"'), "a bridge never stops a manager: another profile's sessions may be using it");
 });
 
 test("a disconnecting bridge releases its Serena sessions on every backend and only its own", async () => {
@@ -617,4 +632,111 @@ test("a Serena tool call that hangs times out instead of holding the queue", asy
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test("copies with different launch profiles never stop each other's manager", async () => {
+  // Reproduced: the shared port record led the second copy to the first copy's
+  // manager, which it shut down, killing that side's live backends.
+  const home = tempDir("serena-pool-two-profiles-");
+  const source = fs.readFileSync(fileURLToPath(moduleUrl), "utf8");
+  const otherCopy = path.join(home, "other-copy.mjs");
+  fs.writeFileSync(otherCopy, `${source}\n// another release\n`);
+  const env = { AGENTCHEF_SERENA_POOL_PORT: String(await freeLoopbackPort()) };
+  const bridges = [];
+  const open = async (script) => {
+    const entry = startBridge(home, env, script);
+    bridges.push(entry);
+    await waitFor(() => entry.replies.length === 2, 12000).catch((error) => { throw new Error(`${error.message} stderr: ${entry.stderr()}`); });
+  };
+  let records = [];
+  try {
+    await open();
+    const [first] = portRecords(home);
+    const token = fs.readFileSync(path.join(home, "serena-pool", "token"), "utf8").trim();
+    await open(otherCopy);
+    await managerRequest(first.port, token, "/health");
+    records = portRecords(home);
+    assert.equal(records.length, 2, "one record per profile");
+    assert.equal(new Set(records.map((record) => record.port)).size, 2);
+    // Another session of either copy reuses its own manager.
+    await open();
+    await open(otherCopy);
+    const byPort = (list) => [...list].sort((left, right) => left.port - right.port);
+    assert.deepEqual(byPort(portRecords(home)), byPort(records), "no manager was replaced or added");
+  } finally {
+    for (const { bridge } of bridges) await finishBridge(bridge);
+    records = portRecords(home);
+    await stopManager(home);
+  }
+  await waitFor(() => portRecords(home).length === 0, 3000);
+  const token = fs.readFileSync(path.join(home, "serena-pool", "token"), "utf8").trim();
+  for (const record of records) await assert.rejects(managerRequest(record.port, token, "/health"), "no manager is left behind");
+});
+
+// A scripted manager and one bridge calling one tool through it. The bridge
+// runs a copy of the pool with a 500 ms call timeout; nothing starts Serena.
+async function callThroughFakeManager({ onHello = () => true, onCall }) {
+  const crypto = await import("node:crypto");
+  const home = tempDir("serena-pool-retry-");
+  const source = fs.readFileSync(fileURLToPath(moduleUrl), "utf8")
+    .replace(/const BRIDGE_CALL_TIMEOUT_MS = [^;]+;/, "const BRIDGE_CALL_TIMEOUT_MS = 500;");
+  const script = path.join(home, "short-timeout.mjs");
+  fs.writeFileSync(script, source);
+  const { MANAGER_PROFILE } = await import(pathToFileURL(script).href);
+  const token = crypto.randomBytes(32).toString("hex");
+  fs.mkdirSync(path.join(home, "serena-pool"), { recursive: true });
+  fs.writeFileSync(path.join(home, "serena-pool", "token"), token);
+  const seen = { hellos: 0, calls: 0 };
+  const server = http.createServer((request, response) => {
+    const url = new URL(request.url, "http://127.0.0.1");
+    const reply = (body) => response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
+    if (url.pathname === "/hello") {
+      if (!onHello(++seen.hellos)) { request.socket.destroy(); return; }
+      reply({ proof: crypto.createHmac("sha256", token).update(`agentchef-serena-pool-hello:${request.socket.localPort}:${url.searchParams.get("nonce")}`).digest("hex") });
+      return;
+    }
+    request.resume();
+    request.on("end", () => {
+      if (url.pathname === "/health") reply({ ok: true, profile: MANAGER_PROFILE });
+      else if (url.pathname === "/call-tool") onCall(++seen.calls, { request, reply });
+      else reply({ ok: true });
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const entry = startBridge(home, { AGENTCHEF_SERENA_POOL_PORT: String(server.address().port) }, script);
+  try {
+    await waitFor(() => entry.replies.length === 2);
+    entry.bridge.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "find_symbol", arguments: {} } })}\n`);
+    await waitFor(() => entry.replies.some((message) => message.id === 7));
+    return { reply: entry.replies.find((message) => message.id === 7), seen };
+  } finally {
+    try {
+      await finishBridge(entry.bridge);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
+}
+
+test("a tool call that times out after reaching the manager is not sent again", async () => {
+  const { reply, seen } = await callThroughFakeManager({ onCall: () => { /* slow or queued: no answer */ } });
+  assert.equal(seen.calls, 1);
+  assert.match(reply.error.data.reason, /timed out/);
+});
+
+test("a tool call whose connection drops after delivery is not sent again", async () => {
+  const { reply, seen } = await callThroughFakeManager({ onCall: (_count, { request }) => request.socket.destroy() });
+  assert.equal(seen.calls, 1);
+  assert.ok(reply.error);
+});
+
+test("a tool call that never left the bridge is still retried", async () => {
+  // Hello 1 is the startup health check; hello 2 precedes the first attempt.
+  const { reply, seen } = await callThroughFakeManager({
+    onHello: (count) => count !== 2,
+    onCall: (_count, { reply: answer }) => answer({ response: { result: { content: [] } } })
+  });
+  assert.equal(seen.calls, 1);
+  assert.ok(reply.result, JSON.stringify(reply));
 });

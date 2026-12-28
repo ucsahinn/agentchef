@@ -41,10 +41,10 @@ const WRITE_CAPABLE_TOOLS = [
   "execute_shell_command", "switch_modes", "remove_project", "onboarding"
 ];
 const READ_ONLY_MODE_VERSION = "read-only-mode-v2";
-// A manager outlives the file it was started from; the bridge replaces one
-// that reports a different launch profile, or an update would never apply.
-// It includes this file's own content: a change to the manager's code (a new
-// endpoint, a fix) must also replace a manager started from the older file.
+// A manager outlives the file it was started from; a bridge uses only one that
+// reports its own launch profile, or an update would never apply. The profile
+// includes this file's own content: a change to the manager's code (a new
+// endpoint, a fix) must also move bridges off a manager of the older file.
 export const MANAGER_PROFILE = `${SERENA_SOURCE}:${READ_ONLY_MODE_VERSION}:${crypto.createHash("sha256").update(fs.readFileSync(fileURLToPath(import.meta.url))).digest("hex").slice(0, 16)}`;
 
 function readOnlyModeYaml() {
@@ -228,13 +228,13 @@ function managerPort() {
   return activePort ?? poolPort();
 }
 
+// One record per profile: with a shared record one copy was led to the other
+// copy's manager, and replacing it killed that side's live work.
 function portRecordPath() {
-  return path.join(stateDirectory(), "port");
+  return path.join(stateDirectory(), `port-${crypto.createHash("sha256").update(MANAGER_PROFILE).digest("hex").slice(0, 16)}`);
 }
 
-// The port the running manager recorded, or null. The profile inside is not
-// checked here: an older manager's record still leads the bridge to it, and
-// the bridge replaces that manager.
+// The port this profile's manager recorded, or null.
 export function recordedPort() {
   try {
     const parsed = JSON.parse(fs.readFileSync(portRecordPath(), "utf8"));
@@ -298,7 +298,7 @@ function helloProof(token, port, nonce) {
   return crypto.createHmac("sha256", token).update(`${HELLO_LABEL}${port}:${nonce}`).digest("hex");
 }
 
-async function proveManager(port, token, timeoutMs) {
+export async function proveManager(port, token, timeoutMs) {
   const nonce = crypto.randomBytes(16).toString("hex");
   const reply = await rawRequestJson({ port, pathName: `/hello?nonce=${nonce}`, timeoutMs });
   const expected = Buffer.from(helloProof(token, port, nonce));
@@ -311,7 +311,12 @@ async function proveManager(port, token, timeoutMs) {
 async function requestJson(options) {
   if (options.token) {
     const port = options.port ?? managerPort();
-    await proveManager(port, options.token, options.timeoutMs ?? 1500);
+    try {
+      await proveManager(port, options.token, options.timeoutMs ?? 1500);
+    } catch (error) {
+      error.notSent = true;
+      throw error;
+    }
     return rawRequestJson({ ...options, port });
   }
   return rawRequestJson(options);
@@ -347,42 +352,36 @@ function rawRequestJson({ pathName, method = "GET", body, token, timeoutMs = 150
       });
     });
     request.once("timeout", () => request.destroy(new Error("Serena pool manager timed out.")));
-    request.once("error", reject);
+    request.once("error", (error) => {
+      if (error.code === "ECONNREFUSED") error.notSent = true;
+      reject(error);
+    });
     if (serialized) request.write(serialized);
     request.end();
   });
 }
 
-// A pool manager that answers at the recorded or the preferred port, or
-// null. A reply without the pool's shape comes from some other local service
-// and is never treated as a manager, so it is never told to shut down.
+// The port where a manager of this profile answers (the recorded or the
+// preferred one), or null. Any other listener, including a manager of another
+// profile, is left alone.
 async function findManager(token, timeoutMs) {
   for (const port of new Set([recordedPort(), poolPort()].filter(Boolean))) {
     try {
       const health = await requestJson({ port, pathName: "/health", token, timeoutMs });
-      if (health?.ok === true && typeof health.profile === "string") return { port, health };
+      if (health?.ok === true && health.profile === MANAGER_PROFILE) return port;
     } catch { /* a dead port, a manager of another state directory (401), or another service */ }
   }
   return null;
 }
 
+// Managers of other profiles run beside this one and are never stopped here:
+// their sessions may still be working. An unused one exits by itself (see the
+// idle timer in runManager).
 async function ensureManager(token) {
   const found = await findManager(token, 350);
-  if (found?.health.profile === MANAGER_PROFILE) {
-    activePort = found.port;
-    return;
-  }
   if (found) {
-    // An older manager: stop it (it stops the backends it started) and wait
-    // until it is gone before starting the current one.
-    try { await requestJson({ port: found.port, pathName: "/shutdown", method: "POST", token, timeoutMs: 1500 }); } catch { /* already gone */ }
-    const stopDeadline = Date.now() + 10000;
-    while (Date.now() < stopDeadline) {
-      try {
-        await requestJson({ port: found.port, pathName: "/health", token, timeoutMs: 300 });
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      } catch { break; }
-    }
+    activePort = found;
+    return;
   }
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "manager"], {
     cwd: codexHome(), detached: true, stdio: "ignore", windowsHide: true, env: process.env
@@ -391,8 +390,8 @@ async function ensureManager(token) {
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline) {
     const ready = await findManager(token, 500);
-    if (ready?.health.profile === MANAGER_PROFILE) {
-      activePort = ready.port;
+    if (ready) {
+      activePort = ready;
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 80));
@@ -495,9 +494,10 @@ async function handleBridgeMessage(line, { token, clientId }) {
     try {
       result = await call();
     } catch (error) {
-      // No HTTP status means no manager answered: it shut down after idling
-      // or was replaced. Start or find one again and retry once.
-      if (error?.statusCode) throw error;
+      // Retried only when the call never left: the manager did not prove
+      // itself or refused the connection (it shut down after idling). After a
+      // timeout or a dropped connection it may be queued or already running.
+      if (!error?.notSent) throw error;
       await ensureManager(token);
       result = await call();
     }
