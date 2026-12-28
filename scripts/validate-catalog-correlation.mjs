@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { invokedDirectly as isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 export const MAX_DESCRIPTION_LENGTH = 400;
 
@@ -142,8 +143,7 @@ export function collectCorrelationFailures(root) {
   return failures;
 }
 
-const invokedDirectly = process.argv[1]
-  && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const invokedDirectly = isInvokedDirectly(import.meta.url);
 
 if (invokedDirectly) {
   const rootIndex = process.argv.indexOf("--root");

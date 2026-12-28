@@ -10,6 +10,7 @@ import {
   emitCliError,
   requireCliValue
 } from "./lib/cli-error-contract.mjs";
+import { invokedDirectly as isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 const MANIFEST_NAME = "external-review-manifest.json";
 const DEFAULT_PART_BYTES = 500_000;
@@ -881,5 +882,5 @@ export async function runExternalReviewCli(argv = process.argv.slice(2)) {
   }
 }
 
-const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const invokedDirectly = isInvokedDirectly(import.meta.url);
 if (invokedDirectly) process.exit(await runExternalReviewCli());

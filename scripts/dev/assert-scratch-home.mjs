@@ -5,6 +5,7 @@
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { invokedDirectly } from "../lib/invoked-directly.mjs";
 
 const requiredHomes = [
   { name: "CODEX_HOME", liveDefault: ".codex" },
@@ -75,6 +76,6 @@ function main() {
 }
 
 const scriptPath = fileURLToPath(import.meta.url);
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
+if (invokedDirectly(import.meta.url)) {
   main();
 }

@@ -285,8 +285,18 @@ function translateSetupHint(message) {
     .replace("Before enabling, add a task-specific project_ref query parameter, keep read_only=true, retain only the required feature groups, and complete Supabase OAuth.", "Etkinleştirmeden önce göreve özel project_ref query parametresini ekleyin, read_only=true ayarını koruyun, yalnız gerekli feature group'larını bırakın ve Supabase OAuth akışını tamamlayın.");
 }
 
+// The repair has to name the home this report is about: without it, the command
+// would repair the default one.
+function repairCommand() {
+  const defaultHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
+  return path.resolve(options.codexHome) === path.resolve(defaultHome)
+    ? "npm run repair:install -- --apply"
+    : `npm run repair:install -- --codex-home "${redact(options.codexHome)}" --apply`;
+}
+
 function translateNextAction(message) {
   if (!isTr()) return message;
+  message = message.replace(repairCommand(), "npm run repair:install -- --apply");
   const translations = new Map([
     [
       "Run npm run chef -- --preview --no-log to inspect the install plan, then run npm run chef -- --install --apply when ready.",
@@ -310,7 +320,7 @@ function translateNextAction(message) {
     ],
     ["No action needed.", "İşlem gerekmiyor."]
   ]);
-  return translations.get(message) || translateStatusMessage(message);
+  return (translations.get(message) || translateStatusMessage(message)).replace("npm run repair:install -- --apply", () => repairCommand());
 }
 
 function run(command, commandArgs, extra = {}) {
@@ -1363,7 +1373,7 @@ function inspectSerenaPool() {
       ? localText(`manager running on port ${facts.manager.port}`, `yönetici ${facts.manager.port} portunda çalışıyor`)
       : localText(`manager running on port ${facts.manager.port} (fallback; port ${facts.preferredPort} cannot be bound on this machine)`, `yönetici ${facts.manager.port} portunda çalışıyor (yedek; ${facts.preferredPort} portu bu makinede bağlanamıyor)`);
   } else if (facts.manager.state === "older") {
-    summary = localText(`a manager from an older bridge answers on port ${facts.manager.port}; the next session replaces it`, `${facts.manager.port} portunda eski köprüden bir yönetici yanıt veriyor; sonraki oturum onu değiştirir`);
+    summary = localText(`a manager from another bridge version answers on port ${facts.manager.port}; it stops by itself when idle`, `${facts.manager.port} portunda başka bir köprü sürümünden bir yönetici yanıt veriyor; boşta kalınca kendisi durur`);
   } else if (facts.preferredPortState === "free") {
     summary = localText(`no manager running; port ${facts.preferredPort} is free and the first semantic tool call starts it`, `yönetici çalışmıyor; ${facts.preferredPort} portu boş, ilk semantik araç çağrısı başlatır`);
   } else if (facts.fallback) {
@@ -1425,7 +1435,7 @@ function failureNextActions() {
   const actions = [];
   if (repoDoctor.failures.length > 0) actions.push("Fix the repository failures above, then rerun npm run codex:status.");
   if (claudeFailures.length > 0) actions.push("Preview the Claude Code target with npm run chef -- --update --target claude, then add --apply to refresh it.");
-  if (runtimeFailures.length > 0) actions.push("If you edited the listed files on purpose, keep them. Otherwise run npm run repair:install -- --apply, which backs them up and replaces them with the managed version, then rerun npm run codex:status.");
+  if (runtimeFailures.length > 0) actions.push(`If you edited the listed files on purpose, keep them. Otherwise run ${repairCommand()}, which backs them up and replaces them with the managed version, then rerun npm run codex:status.`);
   return actions;
 }
 const warnings = [

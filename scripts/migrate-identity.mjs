@@ -28,6 +28,7 @@ import { inspectSkillLink, createSkillLink, removeSkillLink } from "./lib/skill-
 import { inspectPinnedSkillOwnership, pinnedSkillProvenanceFileName } from "./lib/skill-provenance.mjs";
 import { claudeInstallReceiptName } from "./install-claude-target.mjs";
 import crypto from "node:crypto";
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(scriptPath), "..");
@@ -806,7 +807,7 @@ function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
+if (invokedDirectly(import.meta.url)) {
   try {
     main();
   } catch (error) {

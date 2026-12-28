@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 const get = (text, key) => text.match(new RegExp(`^${key}\\s*=\\s*"([^"]*)"`, "m"))?.[1];
 
@@ -65,7 +66,7 @@ export function validateRoleRegistryParity(root) {
   return errors;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+if (invokedDirectly(import.meta.url)) {
   const errors = validateRoleRegistryParity(process.cwd());
   if (errors.length) {
     console.error("Role registry parity validation failed:");

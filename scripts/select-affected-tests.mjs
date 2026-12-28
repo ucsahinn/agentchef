@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 export function selectAffectedTests({ changed, tests, importerMap, catalogConsumers = new Map(), threshold = 8 }) {
   const selected = new Set();
@@ -30,7 +31,7 @@ export function selectAffectedTests({ changed, tests, importerMap, catalogConsum
   return { tests: tests.filter((file) => selected.has(file)), reason };
 }
 
-if (path.resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)) {
+if (invokedDirectly(import.meta.url)) {
   const root = process.cwd();
   const threshold = Number(process.env.AGENTCHEF_SHARED_IMPORTER_THRESHOLD ?? 8);
   const run = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });

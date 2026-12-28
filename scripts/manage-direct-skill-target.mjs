@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { acceptsSchema, identity, managedMarkerNames, schemaId, retiredPluginNames } from "./lib/identity.mjs";
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 export const markerFileName = identity.managedMarker;
 export const legacyMarkerFileName = identity.legacyManagedMarker;
@@ -244,6 +245,6 @@ function main() {
 }
 
 const scriptPath = fileURLToPath(import.meta.url);
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
+if (invokedDirectly(import.meta.url)) {
   main();
 }

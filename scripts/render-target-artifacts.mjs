@@ -25,6 +25,7 @@ import { emitClaudePermissions } from "./lib/emitters/claude-permissions.mjs";
 import { emitClaudeMcpPermissions } from "./lib/emitters/claude-mcp-permissions.mjs";
 import { sensitivePathDenyRules } from "./lib/emitters/claude-sensitive-paths.mjs";
 import { contractSchema } from './lib/agent-brief.mjs';
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const root = path.resolve(path.dirname(scriptPath), "..");
@@ -406,6 +407,6 @@ function main(argv) {
     : `Target artifacts are current. Checked ${outputs.size} files.`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
+if (invokedDirectly(import.meta.url)) {
   main(process.argv.slice(2));
 }
