@@ -35,13 +35,23 @@ test("the profile launcher overrides only servers the config still has", (t) => 
   const log = path.join(home, "args.txt");
   if (process.platform === "win32") fs.writeFileSync(path.join(bin, "codex.cmd"), `@echo %*> "${log}"\r\n`);
   else fs.writeFileSync(path.join(bin, "codex"), `#!/bin/sh\necho "$@" > "${log}"\n`, { mode: 0o755 });
-  fs.writeFileSync(path.join(home, "config.toml"), '# playwright removed\n[projects."/work/playwright"]\ntrust_level = "trusted"\n\n[mcp_servers.serena]\ncommand = "node"\n');
   fs.writeFileSync(path.join(home, "full.config.toml"), "[mcp_servers.serena]\nenabled = true\n\n[mcp_servers.playwright]\nenabled = true\n");
   const env = { ...process.env, CODEX_HOME: home };
   for (const key of Object.keys(env)) if (key.toUpperCase() === "PATH") env[key] = `${bin}${path.delimiter}${env[key]}`;
-  const result = spawnSync(process.execPath, [path.join(root, "templates/codex/codex-profile.mjs"), "full", "mcp", "list"], { encoding: "utf8", timeout: 20_000, env });
-  assert.equal(result.status, 0, result.stderr);
-  const args = fs.readFileSync(log, "utf8");
-  assert.match(args, /mcp_servers\.serena\.enabled=true/);
-  assert.doesNotMatch(args, /playwright/);
+  const absent = '# playwright removed\n[projects."/work/playwright"]\ntrust_level = "trusted"\n';
+  const forms = {
+    table: `${absent}\n[mcp_servers.serena]\ncommand = "node"\n`,
+    dotted: `mcp_servers.serena.command = "node"\n${absent}`,
+    "dotted inline": `mcp_servers.serena = { command = "node" }\n${absent}`,
+    "shared table": `${absent}\n[mcp_servers]\n# playwright = {}\nserena = { command = "node" }\n\n[features]\nplaywright = true\n`,
+    inline: `mcp_servers = { serena = { command = "node" } }\n${absent}`
+  };
+  for (const [form, config] of Object.entries(forms)) {
+    fs.writeFileSync(path.join(home, "config.toml"), config);
+    const result = spawnSync(process.execPath, [path.join(root, "templates/codex/codex-profile.mjs"), "full", "mcp", "list"], { encoding: "utf8", timeout: 20_000, env });
+    assert.equal(result.status, 0, result.stderr);
+    const args = fs.readFileSync(log, "utf8");
+    assert.match(args, /mcp_servers\.serena\.enabled=true/, form);
+    assert.doesNotMatch(args, /playwright/, form);
+  }
 });
