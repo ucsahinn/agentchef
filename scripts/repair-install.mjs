@@ -22,7 +22,7 @@ import {
 } from "./lib/cli-error-contract.mjs";
 import { PLUGIN_ID, refreshInstalledPlugin } from "./refresh-installed-plugin.mjs";
 import { acquireOperationLockSet } from "./lib/operation-lock.mjs";
-import { createOperationJournal } from "./lib/operation-journal.mjs";
+import { createOperationJournal, restoreFromBackup } from "./lib/operation-journal.mjs";
 import { envValue, identity } from "./lib/identity.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -318,11 +318,8 @@ function reconcileTransaction() {
     }
     try {
       assertManagedTarget(targetPath);
-      fs.rmSync(targetPath, { recursive: true, force: true });
-      if (entry.backup) {
-        fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-        fs.cpSync(entry.backup, targetPath, { recursive: true, force: true });
-      }
+      if (entry.backup) restoreFromBackup(entry.backup, targetPath);
+      else fs.rmSync(targetPath, { recursive: true, force: true });
     } catch (error) {
       unresolved.push(`${redact(targetPath)} could not be reconciled: ${error.message}`);
     }
@@ -885,7 +882,8 @@ function runConfigMerge() {
     addedTableCount: report.addedTableCount || 0,
     removedDeprecatedFields,
     updatedManagedFields,
-    updatedManagedTables
+    updatedManagedTables,
+    skippedTables: report.skippedTables || []
   };
 }
 
@@ -1189,8 +1187,16 @@ if (options.pruneManagedPluginExtras && !options.apply && destructivePlanned.len
   warnings.push("--prune-managed-plugin-extras was requested in preview mode; no files were deleted.");
 }
 
+// A stale plugin cache that this run did not fix is not "ok" or "repaired".
+const staleCacheReasons = pluginRefresh?.status === "content-drift"
+  ? [`Installed AgentChef plugin cache differs from the plugin source in ${pluginRefresh.driftFiles} file(s); rerun repair with --apply (without --no-backup).`]
+  : pluginRefresh?.status === "refresh-uncertain"
+    ? [pluginRefresh.warning]
+    : [];
+
 const attentionReasons = [
   ...warnings,
+  ...staleCacheReasons,
   ...(skills?.missing?.length > 0 ? [`${skills.missing.length} curated skill(s) are missing; run the installer with skill installation enabled.`] : []),
   ...(managedFiles?.extraPluginFiles?.length > 0 && !options.pruneManagedPluginExtras
     ? ["Managed plugin has extra files; rerun repair with --prune-managed-plugin-extras only after reviewing the backup/destructive scope."]

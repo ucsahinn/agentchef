@@ -277,3 +277,102 @@ test("journal rollback never deletes a replaced file that has no backup", () => 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+function rollbackFixture(label) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), `agentchef-operation-journal-${label}-`));
+  const home = path.join(root, "home");
+  const backupRoot = path.join(root, "backup");
+  fs.mkdirSync(home, { recursive: true });
+  const journal = createOperationJournal({ backupRoot, operation: "claude-install" });
+  const add = (name, text) => {
+    const target = path.join(home, name);
+    const backup = path.join(backupRoot, name);
+    fs.writeFileSync(target, text, "utf8");
+    fs.copyFileSync(target, backup);
+    journal.prepareMutation({ target, backup });
+    return { target, backup };
+  };
+  const rollback = () => spawnSync(process.execPath, [path.resolve("scripts/lib/operation-journal.mjs"), "rollback", backupRoot, "-", home], { encoding: "utf8" });
+  return { root, home, backupRoot, journal, add, rollback };
+}
+
+test("rollback restores a partially written prepared target and keeps a copy of it", () => {
+  const { root, backupRoot, journal, add, rollback } = rollbackFixture("partial");
+  try {
+    const { target } = add("settings.json", "original\n");
+    fs.writeFileSync(target, "orig", "utf8");
+    journal.finish("failed");
+
+    const result = rollback();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.readFileSync(target, "utf8"), "original\n");
+    const kept = JSON.parse(fs.readFileSync(journal.journalPath, "utf8")).reconciliation.preserved;
+    assert.equal(kept.length, 1);
+    assert.ok(kept[0].copy.startsWith(backupRoot));
+    assert.equal(fs.readFileSync(kept[0].copy, "utf8"), "orig");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("rollback succeeds when a prepared write never happened", () => {
+  const { root, home, journal, add, rollback } = rollbackFixture("unchanged");
+  try {
+    const { target } = add("settings.json", "original\n");
+    journal.prepareMutation({ target: path.join(home, "never-created.json") });
+    journal.finish("failed");
+
+    const result = rollback();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.readFileSync(target, "utf8"), "original\n");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("rollback keeps a target whose backup is missing and still restores the others", () => {
+  const { root, home, journal, add, rollback } = rollbackFixture("missing-backup");
+  try {
+    const first = add("first.json", "first\n");
+    const second = add("second.json", "second\n");
+    for (const { target } of [first, second]) {
+      fs.writeFileSync(target, "installer output\n", "utf8");
+      journal.markApplied(target);
+    }
+    journal.finish("failed");
+    // Rollback runs newest first, so the broken entry comes before the good one.
+    fs.rmSync(second.backup);
+
+    const result = rollback();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /could not restore .*second\.json/);
+    assert.equal(fs.readFileSync(second.target, "utf8"), "installer output\n");
+    assert.equal(fs.readFileSync(first.target, "utf8"), "first\n");
+    assert.deepEqual(fs.readdirSync(home).sort(), ["first.json", "second.json"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("rollback swaps a directory backup into place without leaving staging paths", () => {
+  const { root, home, backupRoot, journal, rollback } = rollbackFixture("directory");
+  try {
+    const target = path.join(home, "skill");
+    const backup = path.join(backupRoot, "skill");
+    writeTreeFile(target, "SKILL.md", "original\n");
+    fs.cpSync(target, backup, { recursive: true });
+    journal.prepareMutation({ target, backup });
+    writeTreeFile(target, "SKILL.md", "installed\n");
+    writeTreeFile(target, "added.md", "added\n");
+    journal.markApplied(target);
+    journal.finish("failed");
+
+    const result = rollback();
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(fs.readdirSync(home), ["skill"]);
+    assert.deepEqual(fs.readdirSync(target), ["SKILL.md"]);
+    assert.equal(fs.readFileSync(path.join(target, "SKILL.md"), "utf8"), "original\n");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
