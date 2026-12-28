@@ -6,8 +6,8 @@ description: "Godot 4 GDScript patterns and headless tests. Use for reusable GDS
 # Godot Patterns
 
 Opinionated Godot 4 guidance for writing and reviewing GDScript, plus a test
-ladder that runs without a display. Invoke as `$godot-patterns` or
-`$agentchef:godot-patterns`.
+ladder that runs without a display. Invoke as `/agentchef:godot-patterns` (Claude Code) or
+`$agentchef:godot-patterns` (Codex).
 
 ## Boundaries
 

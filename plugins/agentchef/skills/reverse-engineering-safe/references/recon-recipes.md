@@ -6,8 +6,16 @@ check `--help` first ("verify before use"). Nothing here installs software.
 ## Setup
 
 ```bash
-mkdir -p scratch/re && cp -r "<artifact>" scratch/re/sample
-sha256sum scratch/re/sample/*   # record hashes before and after analysis
+mkdir -p scratch/re/sample && cp -r "<artifact>" scratch/re/sample/
+find scratch/re/sample -type f -exec sha256sum {} +   # record hashes before and after analysis
+```
+
+PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force scratch/re/sample | Out-Null
+Copy-Item -Recurse -LiteralPath "<artifact>" scratch/re/sample/
+Get-ChildItem -Recurse -File scratch/re/sample | Get-FileHash -Algorithm SHA256
 ```
 
 Use a read-only mount or file permissions where the OS allows it.

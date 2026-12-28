@@ -61,6 +61,12 @@ reference.
    perform account-level changes unless the user explicitly approves the exact
    action.
 
+## Gotchas
+
+- Windows hooks: PowerShell can turn a script's exit code 2 into 1, which Codex
+  does not treat as a block. End the command with `exit $LASTEXITCODE`.
+- Do not probe `wt.exe` with an unknown flag; it opens a modal dialog.
+
 ## Output
 
 Report:

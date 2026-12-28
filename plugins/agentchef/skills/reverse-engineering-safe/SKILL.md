@@ -6,8 +6,8 @@ description: "Evidence-labeled analysis of binaries, Electron apps, and file for
 # Reverse Engineering (Safe)
 
 Static-first analysis of an artifact the user owns or is authorized to study.
-Invoke as `$reverse-engineering-safe` or
-`$agentchef:reverse-engineering-safe`.
+Invoke as `/agentchef:reverse-engineering-safe` (Claude Code) or
+`$agentchef:reverse-engineering-safe` (Codex).
 
 ## Rules
 

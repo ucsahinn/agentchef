@@ -6,7 +6,8 @@ disable-model-invocation: true
 
 # Santa Method
 
-Invoke as `$santa-method` or `$agentchef:santa-method`.
+Invoke as `/agentchef:santa-method` (Claude Code) or
+`$agentchef:santa-method` (Codex).
 
 ## Procedure
 

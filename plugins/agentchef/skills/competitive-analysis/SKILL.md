@@ -5,7 +5,8 @@ description: "Competitor research with weighted dimensions and a verdict first. 
 
 # Competitive Analysis
 
-Invoke as `$competitive-analysis` or `$agentchef:competitive-analysis`. Pair
+Invoke as `/agentchef:competitive-analysis` (Claude Code) or
+`$agentchef:competitive-analysis` (Codex). Pair
 with `evidence-research` for sourcing rules.
 
 ## Procedure

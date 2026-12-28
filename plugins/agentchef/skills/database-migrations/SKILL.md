@@ -5,7 +5,8 @@ description: "Safe schema and data migrations, concurrent indexes, and slow Post
 
 # Database Migrations
 
-Invoke as `$database-migrations` or `$agentchef:database-migrations`. Review
+Invoke as `/agentchef:database-migrations` (Claude Code) or
+`$agentchef:database-migrations` (Codex). Review
 and draft only: never run a migration against a shared or production database
 without the user naming the target and approving.
 

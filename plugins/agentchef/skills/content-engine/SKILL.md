@@ -5,7 +5,8 @@ description: "Turn one source into claims and channel-ready posts in a natural v
 
 # Content Engine
 
-Invoke as `$content-engine` or `$agentchef:content-engine`. Drafts only:
+Invoke as `/agentchef:content-engine` (Claude Code) or
+`$agentchef:content-engine` (Codex). Drafts only:
 publishing, scheduling, and posting stay with the user.
 
 ## Pipeline

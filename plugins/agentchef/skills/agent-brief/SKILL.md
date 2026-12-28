@@ -5,9 +5,8 @@ description: Write the task brief an orchestrator hands to another agent (subage
 
 # Agent Brief
 
-One fixed shape for every delegated task, so the receiving agent never guesses
-the goal, the limits, or what "done" means, and the reply can be checked
-field by field.
+One fixed shape for every delegated task, so the goal, limits, and "done" are
+clear and the reply can be checked field by field.
 
 ## When
 
@@ -19,7 +18,6 @@ field by field.
   reporting done.
 - If the request is vague or has many steps, first make a plan with
   `prompt-architect` in its plan-only mode, then write the brief from that plan.
-  The `prompt-architect` skill holds templates; the same-named agent designs.
 - If the user asked for a board task, record its write scope there
   (`create --write-repo --write-paths`) before work starts. Without a board
   task, list the write scope in the brief only. Never create a board task the
@@ -85,10 +83,10 @@ Rules for a worker brief:
   then the human decides). Team runs add these rules and the budget line to
   every worker prompt.
 
-Check it before sending:
+Check it before sending (`<agentchef>` is the checkout):
 
 ```bash
-npm run coordination:board -- brief-check --brief-file brief.md --json
+npm --prefix <agentchef> run coordination:board -- brief-check --brief-file <abs>/brief.md --json
 ```
 
 On a board task, store it with `brief --task <id> --brief-file brief.md`. The
@@ -121,7 +119,7 @@ the brief left open, and **Assumptions** (Varsayımlar), things not checked.
 Check it when it comes back:
 
 ```bash
-npm run coordination:board -- handoff-check --handoff-file handoff.md --json
+npm --prefix <agentchef> run coordination:board -- handoff-check --handoff-file <abs>/handoff.md --json
 ```
 
 The board CLI checks only the six required fields. When Verdict and Mutation

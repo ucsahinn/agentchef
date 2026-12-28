@@ -5,7 +5,8 @@ description: "Vite config and build pitfalls: env exposure, prefixes, type check
 
 # Vite Patterns
 
-Invoke as `$vite-patterns` or `$agentchef:vite-patterns`. Check the Vite major
+Invoke as `/agentchef:vite-patterns` (Claude Code) or
+`$agentchef:vite-patterns` (Codex). Check the Vite major
 in `package.json`; docs checked were for Vite 8.x (2026-12-15).
 
 ## Checks

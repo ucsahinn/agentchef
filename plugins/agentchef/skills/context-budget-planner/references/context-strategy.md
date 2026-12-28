@@ -110,5 +110,5 @@ When a task may exceed context, keep a handoff with:
   lower verbosity, lower default reasoning, earlier compaction, and capped tool
   output without disabling skills, agents, MCP servers, memory, hooks, or apps.
 - Roles run on the catalog worker model (`workerModels`); change that one
-  entry instead of adding a per-role model/reasoning pin, and leave reasoning
-  effort unpinned so the current profile still sets it.
+  entry instead of adding a per-role model/reasoning pin. Each role file sets its own
+  reasoning effort by risk; pass no override when spawning.

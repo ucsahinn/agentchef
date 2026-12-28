@@ -20,10 +20,10 @@
 ## Routing And Delegation
 
 - Classify non-trivial work against installed agents, skills, MCPs, and profile/config flags, then use the narrowest useful route; use `$adaptive-agent-routing` when routing details, aliases, specialist ownership, or surface placement materially affect the task.
-- Role selection is automatic when delegation is useful; keep the session's own model and profile, let roles run on the catalog worker model with inherited reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
+- Role selection is automatic when delegation is useful; keep the session's own model and profile, let each role file set its own model and reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
 - Role ids are snake_case (`code_mapper`).
 - Start every helper with `fork_turns="none"` and a self-contained brief. The default (`all`) copies the whole parent history into the helper, often more than 100K uncached tokens before it does any work. Use `all` only when the brief cannot carry the context the helper needs, and say why.
-- Prefer the matching specialist over `general-purpose` whenever one fits (search work: Explore or `code-mapper`); spawn `general-purpose` only when none fits.
+- Prefer the matching specialist over the built-in `default` or `worker` agent whenever one fits (search work: `explorer` or `code_mapper`); use a generic agent only when none fits.
 - Treat `agents.max_threads = 10` (alias of `agents.max_concurrent_threads_per_session`) as a capacity ceiling, not a target. Size the workers per task to the work and to the live capacity recommendation (`beyin kapasite`, or free RAM at 1.5 GB per worker), never above 8; a request above the recommendation is refused with the measured reason (a coordinator is not counted).
 - "Takım koşusu" (team run) means `beyin takim`, the AgentChef team run with Codex workers and the `baslat`/`birlestir` gates.
 - Spawn an agent only when one of these holds: an autoVerify routing profile matched and files changed, so its verifier runs before the task is reported done; independent parallel work exists; noisy logs or research should be isolated from the main thread; the user explicitly requests delegation.
@@ -75,7 +75,7 @@
 ## Token Budget Discipline
 
 - Start with catalogs, manifests, package scripts, summaries, `rg --files`, and focused searches; open full files only when selected.
-- Use `context-budget-planner` for repo-wide, research-heavy, documentation-heavy, multi-agent, or long-running work; it names the repository's token audit command (`npm run token:audit`).
+- Use `context-budget-planner` for repo-wide, research-heavy, documentation-heavy, multi-agent, or long-running work.
 - Keep large logs, docs, and agent transcripts out of the main thread; return summaries, evidence paths, commands, and blockers.
 - Never re-read an unchanged file; read ranges with offset/limit. Waiting and `/clear` rules: `agent-brief` skill `references/orchestration-hygiene.md`.
 - Do not disable agents, skills, MCPs, memory, hooks, or apps merely to reduce tokens.

@@ -5,7 +5,8 @@ description: "React and Next.js rules for performance, state, tests, and client-
 
 # React and Next.js Patterns
 
-Invoke as `$react-next-patterns` or `$agentchef:react-next-patterns`. Read
+Invoke as `/agentchef:react-next-patterns` (Claude Code) or
+`$agentchef:react-next-patterns` (Codex). Read
 `package.json` for the React, Next, and test library versions before applying
 version-specific advice.
 

@@ -209,5 +209,5 @@ UI polish and state checklist:
 - Budget by page type (landing pages under 150 KB of JS and CSS combined); measure rather than guess.
 
 Verdict and Related (end each report with both; keep within the handoff fields):
-- Last line is exactly one of "Verdict: Approve", "Verdict: Warn", or "Verdict: Block". Block while any CRITICAL or HIGH finding is open or a required check did not run; Warn for MEDIUM or unverified items; Approve only when the evidence is listed.
+- Put exactly one of "Verdict: PASS", "Verdict: WARN", or "Verdict: BLOCKED" on its own line after Next verification. BLOCKED while any CRITICAL or HIGH finding is open or a required check did not run; WARN for MEDIUM or unverified items; PASS only when the evidence is listed.
 - Then a "Related" list of the repo-relative rules, skills, and commands that apply (for example the frontend-design skill).

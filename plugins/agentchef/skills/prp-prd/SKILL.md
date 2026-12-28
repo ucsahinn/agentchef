@@ -5,7 +5,8 @@ description: "Problem-first product requirements with hypothesis, MoSCoW scope, 
 
 # PRD Workflow
 
-Invoke as `$prp-prd` or `$agentchef:prp-prd`. Output is a document draft for
+Invoke as `/agentchef:prp-prd` (Claude Code) or
+`$agentchef:prp-prd` (Codex). Output is a document draft for
 the user to approve; writing it to the repo needs approval.
 
 ## Phases (stop at each gate for answers)

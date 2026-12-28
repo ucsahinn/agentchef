@@ -5,7 +5,8 @@ description: "API and schema work where one OpenAPI or JSON Schema file leads an
 
 # Contract First
 
-Invoke as `$contract-first` or `$agentchef:contract-first`.
+Invoke as `/agentchef:contract-first` (Claude Code) or
+`$agentchef:contract-first` (Codex).
 
 ## Rule
 

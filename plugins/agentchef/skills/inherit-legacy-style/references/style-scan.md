@@ -2,6 +2,8 @@
 
 ## Method
 
+In a POSIX shell (Git Bash on Windows):
+
 ```bash
 rg --files -g '!node_modules' | head -200       # layout
 git log --since="12 months ago" --name-only --pretty=format: | sort | uniq -c | sort -rn | head -30

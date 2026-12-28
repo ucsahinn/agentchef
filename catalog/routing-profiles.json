@@ -3801,6 +3801,10 @@
             12
           ],
           [
+            "projesini commit",
+            16
+          ],
+          [
             "commitle pushla",
             14
           ],
@@ -3940,9 +3944,7 @@
           "deploy",
           "tag",
           "etiket",
-          "canliya",
-          "godot",
-          "gdscript"
+          "canliya"
         ]
       },
       "agents": [
@@ -4979,18 +4981,14 @@
             14
           ],
           [
-            "proje zip",
-            14
+            "gpt pro",
+            12
           ]
         ],
         "terms": [
           [
             "gpt",
             8
-          ],
-          [
-            "pro",
-            4
           ],
           [
             "context",
@@ -5015,10 +5013,6 @@
           [
             "subsystem",
             6
-          ],
-          [
-            "proje",
-            4
           ]
         ],
         "excludeTerms": [
@@ -9710,10 +9704,6 @@
             12
           ],
           [
-            "sequence diagram",
-            13
-          ],
-          [
             "architecture diagram",
             14
           ],
@@ -10064,6 +10054,10 @@
           [
             "siteyi tara",
             15
+          ],
+          [
+            "sitenin guvenligini kontrol",
+            22
           ],
           [
             "sitenin guvenligi",

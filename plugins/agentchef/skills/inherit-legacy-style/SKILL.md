@@ -5,7 +5,8 @@ description: "Read a codebase's real style and write it down before editing. Use
 
 # Inherit Legacy Style
 
-Invoke as `$inherit-legacy-style` or `$agentchef:inherit-legacy-style`.
+Invoke as `/agentchef:inherit-legacy-style` (Claude Code) or
+`$agentchef:inherit-legacy-style` (Codex).
 Read-only until the user approves writing the rules file.
 
 ## Scan four dimensions

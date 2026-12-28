@@ -12,7 +12,6 @@ credentials, sessions, or protected assets.
 
 ## Invocation
 
-- Use `$fetch <url>` when AgentChef installed the managed direct skill.
 - Use `$agentchef:fetch <url>` when invoking the installed plugin
   package directly.
 - Keep implicit invocation disabled on both surfaces. A normal request that

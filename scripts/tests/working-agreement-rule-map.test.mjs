@@ -64,7 +64,8 @@ const merged = new Map([
   ["Use high autonomy for reversible local reads", ["Use high autonomy for reversible local reads, edits, lint, tests, builds, browser evidence, skills, and bounded read-heavy tools"]],
   ["Treat repository-controlled package scripts", ["Treat repository package scripts as code execution: inspect the exact script and honor command-policy prompts even when the task authorizes local verification"]],
   // ADR 009 replaced "reasoning effort stays inherited" with per-role effort.
-  ["Specialist and coordinator roles run on the catalog worker model", ["Specialist and coordinator roles run on the catalog worker model", "each role pins its own reasoning effort by risk"]]
+  ["Specialist and coordinator roles run on the catalog worker model", ["Specialist and coordinator roles run on the catalog worker model", "each role pins its own reasoning effort by risk"]],
+  ["Specialist and coordinator subagents run on the catalog worker model", ["Specialist and coordinator subagents run on the catalog worker model", "the session the user opens keeps its own model and does the orchestration"]]
 ]);
 
 for (const target of ["codex", "claude"]) {
