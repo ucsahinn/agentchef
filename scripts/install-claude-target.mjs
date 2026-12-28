@@ -37,6 +37,10 @@ import { spawnHarnessCli } from "./lib/platform-command.mjs";
 import { inspectClaudePluginCache, readRegisteredClaudePluginVersion } from "./lib/claude-plugin-cache.mjs";
 import { resolveClaudeHomes } from "./lib/targets/claude.mjs";
 
+// Exit code of an apply that installed everything but could not register the
+// plugin with the claude CLI. The installers keep the install and report it.
+export const pluginRegisterAttentionExit = 3;
+
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(scriptPath), "..");
 export const claudeInstallSchemaVersion = "agentchef.claude-install.v1";
@@ -858,6 +862,8 @@ function main() {
   const plan = planClaudeInstall(options);
   let outcome = null;
   if (options.apply) outcome = applyClaudeInstall(options, plan);
+  const register = outcome?.results.find((result) => result.id === "claude-plugin-register");
+  if (register?.status === "attention") process.exitCode = pluginRegisterAttentionExit;
   if (options.json) {
     console.log(JSON.stringify({
       schemaVersion: claudeInstallSchemaVersion,
@@ -872,6 +878,9 @@ function main() {
   if (outcome) {
     console.log("");
     for (const result of outcome.results) console.log(`  - ${result.id}: ${result.status}${result.reason ? ` (${result.reason})` : ""}`);
+    for (const failed of (register?.outcomes || []).filter((entry) => entry.status !== 0)) {
+      console.log(redact(`Failed: claude ${failed.argv} (exit ${failed.status ?? "none"}) ${failed.output}`, options));
+    }
     console.log(`Backup root: ${redact(outcome.backupRoot, options)}`);
   } else {
     console.log("");

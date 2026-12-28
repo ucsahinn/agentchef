@@ -42,6 +42,7 @@ function parseInstalledPlugins(result, codexHome, phase) {
   if (result?.error?.code === "ENOENT") {
     return {
       unavailable: true,
+      reason: "cli-missing",
       warning: "Codex CLI is not available; installed plugin cache refresh was skipped."
     };
   }
@@ -139,16 +140,24 @@ export function refreshInstalledPlugin({
   codexHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex"),
   expectedVersion,
   platform = process.platform,
-  runCodex
+  runCodex,
+  log = () => {}
 } = {}) {
   if (!expectedVersion) {
     throw new Error("Expected managed plugin version is required.");
   }
   const execute = runCodex || defaultCodexRunner({ codexHome, platform });
+  // The elapsed time is logged so a slow or timed-out listing can be diagnosed.
+  const listPlugins = () => {
+    const started = Date.now();
+    const result = execute(["plugin", "list", "--json"]);
+    log(`Plugin cache: codex plugin list took ${Date.now() - started} ms${result?.error?.code === "ETIMEDOUT" ? " (timed out)" : ""}`);
+    return result;
+  };
   // The first Codex start on a loaded machine can outlast the timeout, and a
   // skipped refresh leaves sessions on the old plugin. Listing is read-only.
-  let listed = execute(["plugin", "list", "--json"]);
-  if (listed?.error?.code === "ETIMEDOUT") listed = execute(["plugin", "list", "--json"]);
+  let listed = listPlugins();
+  if (listed?.error?.code === "ETIMEDOUT") listed = listPlugins();
   const before = parseInstalledPlugins(
     listed,
     codexHome,
@@ -158,6 +167,7 @@ export function refreshInstalledPlugin({
     return {
       inspected: false,
       status: "unavailable",
+      ...(before.reason ? { reason: before.reason } : {}),
       expectedVersion,
       warning: before.warning
     };
@@ -217,7 +227,7 @@ export function refreshInstalledPlugin({
   let refreshedPlugin;
   try {
     after = parseInstalledPlugins(
-      execute(["plugin", "list", "--json"]),
+      listPlugins(),
       codexHome,
       "post-refresh verification"
     );
@@ -350,6 +360,8 @@ function main(argv) {
 
   const result = refreshInstalledPlugin({
     ...options,
+    // stdout stays pure JSON under --json.
+    log: options.json ? console.error : console.log,
     expectedVersion: options.expectedVersion || readExpectedVersion()
   });
   if (options.json) {

@@ -235,3 +235,17 @@ test("a timed-out plugin list is tried once more before the refresh is skipped",
   assert.deepEqual(run([timeout, listResult([installedPlugin("1.1.0")])]), { calls: 2, status: "planned" });
   assert.deepEqual(run([timeout, timeout]), { calls: 2, status: "unavailable" });
 });
+
+test("logs the elapsed time of every plugin list and marks a missing CLI apart from a slow one", () => {
+  const timeout = { error: Object.assign(new Error("spawnSync ETIMEDOUT"), { code: "ETIMEDOUT" }) };
+  const lines = [];
+  const slow = refreshInstalledPlugin({ expectedVersion, runCodex: () => timeout, log: (line) => lines.push(line) });
+  assert.equal(slow.reason, undefined);
+  assert.equal(lines.length, 2);
+  for (const line of lines) assert.match(line, /codex plugin list took \d+ ms \(timed out\)/);
+  const missing = refreshInstalledPlugin({
+    expectedVersion,
+    runCodex: () => ({ error: Object.assign(new Error("spawn codex ENOENT"), { code: "ENOENT" }) })
+  });
+  assert.equal(missing.reason, "cli-missing");
+});

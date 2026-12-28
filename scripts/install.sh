@@ -1078,6 +1078,7 @@ if [ "$INSTALL_CODEX" -eq 1 ]; then
   fi
 fi
 
+CLAUDE_REGISTER_ATTENTION=0
 if [ "$INSTALL_CLAUDE" -eq 1 ]; then
   # One Node transaction owns every Claude-side mutation (files, additive JSON
   # merges with receipts, skill links, marketplace manifest, plugin CLI). It
@@ -1099,7 +1100,12 @@ if [ "$INSTALL_CLAUDE" -eq 1 ]; then
   if [ "$ADOPT_SKILL_LINKS" -eq 1 ]; then CLAUDE_TARGET_ARGS+=("--adopt-skill-links"); fi
   if [ "$ADOPT_MCP" -eq 1 ]; then CLAUDE_TARGET_ARGS+=("--adopt-mcp"); fi
   if [ "$SKIP_CLAUDE_PLUGIN_REGISTER" -eq 1 ]; then CLAUDE_TARGET_ARGS+=("--skip-plugin-register"); fi
-  if ! node "${CLAUDE_TARGET_ARGS[@]}"; then
+  CLAUDE_TARGET_STATUS=0
+  node "${CLAUDE_TARGET_ARGS[@]}" || CLAUDE_TARGET_STATUS=$?
+  # Exit 3: everything is installed, only the claude plugin registration failed.
+  if [ "$CLAUDE_TARGET_STATUS" -eq 3 ]; then
+    CLAUDE_REGISTER_ATTENTION=1
+  elif [ "$CLAUDE_TARGET_STATUS" -ne 0 ]; then
     echo "Claude Code target install failed; the helper rolled back its own changes." >&2
     exit 1
   fi
@@ -1167,7 +1173,12 @@ fi
 if [ "$DRY_RUN" -eq 1 ]; then
   action "completed" "AgentChef dry run"
 else
-  action "completed" "AgentChef install"
+  if [ "$CLAUDE_REGISTER_ATTENTION" -eq 1 ]; then
+    action "attention" "AgentChef files are installed, but Claude Code plugin registration failed"
+    note "Fix the failed claude command shown above, then rerun this installer with --target=claude."
+  else
+    action "completed" "AgentChef install"
+  fi
   if [ "$INSTALL_CODEX" -eq 1 ]; then
     note "Restart Codex, then run:"
     echo "    codex doctor --summary"
@@ -1194,3 +1205,4 @@ fi
 # error, interrupt, and termination paths, but a successful installation must
 # release its lock before Bash tears down the process.
 cleanup_operation_lock
+if [ "$CLAUDE_REGISTER_ATTENTION" -eq 1 ]; then exit 3; fi

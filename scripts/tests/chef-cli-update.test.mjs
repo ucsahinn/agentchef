@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const source = fs.readFileSync(path.join(root, "scripts", "chef-cli.mjs"), "utf8");
@@ -49,4 +50,63 @@ test("update apply refuses a checkout that is not on main before contacting the 
   assert.ok(guard >= 0, "the branch guard must be present");
   assert.ok(guard < fetch && fetch < merge, "the guard must run before the fetch and the fast-forward");
   assert.match(source, /spawnSync\("git", \["branch", "--show-current"\]/);
+});
+
+// chef-cli runs its menu on import, so the post-installer step is evaluated on
+// its own with stand-ins for the processes it starts.
+function completeApplied(refresh, { applied = { ok: true, status: 0 }, context = { kind: "update", target: "both" } } = {}) {
+  const start = source.includes("const INSTALLER_ATTENTION_EXIT")
+    ? source.indexOf("const INSTALLER_ATTENTION_EXIT")
+    : source.indexOf("function completeAppliedAction(");
+  const code = source.slice(start, source.indexOf("function detectHarnessCli("));
+  const steps = [];
+  const sandbox = {
+    options: { json: true, details: false },
+    runNode(action, script, args) {
+      steps.push([script, ...args].join(" "));
+      return refresh;
+    },
+    runPostApplyVerification() {
+      steps.push("verify");
+      return { ok: true };
+    },
+    buildOperationResult: () => ({}),
+    printOperationReceipt: () => {}
+  };
+  const result = vm.runInNewContext(`${code}\ncompleteAppliedAction(applied, false, context);`, { ...sandbox, applied, context });
+  return { result: JSON.parse(JSON.stringify(result)), steps };
+}
+
+const report = (value) => ({ ok: true, status: 0, stdout: JSON.stringify(value) });
+const retry = "scripts/refresh-installed-plugin.mjs --apply --json";
+
+test("update retries the plugin refresh after the installer and before verification", () => {
+  const { result, steps } = completeApplied(report({ status: "refreshed" }));
+  assert.deepEqual(steps, [retry, "verify"]);
+  assert.equal(result.ok, true);
+  assert.equal(result.operation.pluginRefresh, undefined);
+});
+
+test("a plugin that still cannot be refreshed is named with the command to run", () => {
+  const unavailable = completeApplied(report({ status: "unavailable", warning: "plugin list timed out" })).result;
+  assert.deepEqual(unavailable.operation.pluginRefresh, { cause: "plugin list timed out", command: "node scripts/refresh-installed-plugin.mjs --apply" });
+  assert.equal(unavailable.applied, true);
+  assert.equal(unavailable.ok, false, "an old plugin that may still be active is not a verified update");
+  const failed = completeApplied({ ok: false, status: 1, output: "AgentChef plugin refresh error: add failed\n" });
+  assert.equal(failed.result.operation.pluginRefresh.cause, "AgentChef plugin refresh error: add failed");
+  assert.deepEqual(failed.steps, [retry, "verify"]);
+});
+
+test("a missing Codex CLI stays quiet and flows without a Codex install are not refreshed", () => {
+  assert.equal(completeApplied(report({ status: "unavailable", reason: "cli-missing" })).result.operation.pluginRefresh, undefined);
+  assert.deepEqual(completeApplied(null, { context: { kind: "update", target: "claude" } }).steps, ["verify"]);
+  assert.deepEqual(completeApplied(null, { context: { kind: "migrate-identity" } }).steps, ["verify"]);
+});
+
+test("an installer that kept the install but could not register the Claude plugin ends as attention", () => {
+  const { result, steps } = completeApplied(report({ status: "current" }), { applied: { ok: false, status: 3 } });
+  assert.deepEqual(steps, [retry, "verify"]);
+  assert.equal(result.ok, false);
+  assert.equal(result.applied, true);
+  assert.equal(result.operation.claudePluginRegistration, "attention");
 });

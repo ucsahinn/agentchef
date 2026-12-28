@@ -1077,6 +1077,7 @@ if ($InstallCodex) {
   }
 }
 
+$ClaudeRegisterAttention = $false
 if ($InstallClaude) {
   # One Node transaction owns every Claude-side mutation (files, additive JSON
   # merges with receipts, skill links, marketplace manifest, plugin CLI). It
@@ -1100,7 +1101,10 @@ if ($InstallClaude) {
   if ($AdoptMcp) { $ClaudeArgs += "--adopt-mcp" }
   if ($SkipClaudePluginRegister) { $ClaudeArgs += "--skip-plugin-register" }
   & node @ClaudeArgs
-  if ($LASTEXITCODE -ne 0) {
+  # Exit 3: everything is installed, only the claude plugin registration failed.
+  if ($LASTEXITCODE -eq 3) {
+    $ClaudeRegisterAttention = $true
+  } elseif ($LASTEXITCODE -ne 0) {
     throw "Claude Code target install failed with code $LASTEXITCODE; the helper rolled back its own changes."
   }
 }
@@ -1145,7 +1149,12 @@ if ($SkippedExistingCount -gt 0) {
 if ($WhatIfPreference) {
   Write-Action -Status "completed" -Message "AgentChef dry run"
 } else {
-  Write-Action -Status "completed" -Message "AgentChef install"
+  if ($ClaudeRegisterAttention) {
+    Write-Action -Status "attention" -Message "AgentChef files are installed, but Claude Code plugin registration failed"
+    Write-Note "Fix the failed claude command shown above, then rerun this installer with -Target claude."
+  } else {
+    Write-Action -Status "completed" -Message "AgentChef install"
+  }
   if ($InstallCodex) {
     Write-Note "Restart Codex, then run:"
     Write-Host "    codex doctor --summary"
@@ -1174,4 +1183,5 @@ Release-OperationLock
 
 # PowerShell can otherwise propagate the last native command exit code after a
 # successful dry run or install, which makes CI report a false failure.
+if ($ClaudeRegisterAttention) { exit 3 }
 exit 0
