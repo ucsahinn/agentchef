@@ -27,7 +27,17 @@ let states = 0;
 // Codex does not start on an override for a server its config no longer has.
 const configPath = path.join(codexHome, "config.toml");
 const config = fs.existsSync(configPath) ? fs.readFileSync(configPath, "utf8") : "";
-const isConfigured = (server) => new RegExp(`^\\s*\\[?\\s*mcp_servers\\s*\\.\\s*["']?${server}["']?\\s*[.\\]]`, "m").test(config);
+// A server can be written as its own table, as a dotted key, inside a plain
+// [mcp_servers] table, or inside one inline table.
+const root = String.raw`["']?mcp_servers["']?`;
+const sharedTable = new RegExp(String.raw`^\s*\[\s*${root}\s*\][^\n]*\n((?:(?!\s*\[)[^\n]*(?:\n|$))*)`, "m").exec(config)?.[1] ?? "";
+const inlineTable = new RegExp(String.raw`^\s*${root}\s*=\s*\{([^\n]*)`, "m").exec(config)?.[1] ?? "";
+function isConfigured(server) {
+  const name = String.raw`["']?${server}["']?\s*`;
+  return new RegExp(String.raw`^\s*\[?\s*${root}\s*\.\s*${name}[.\]=]`, "m").test(config)
+    || new RegExp(String.raw`^\s*${name}[.=]`, "m").test(sharedTable)
+    || new RegExp(String.raw`(?:^|[{,\s])${name}[.=]`).test(inlineTable);
+}
 const text = fs.readFileSync(profilePath, "utf8");
 for (const table of text.split(/(?=^\[)/m)) {
   const match = /^\[mcp_servers\.([A-Za-z0-9_-]+)\]\s*\r?\n([\s\S]*)$/.exec(table);
