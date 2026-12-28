@@ -174,3 +174,12 @@ test("M23: evasive phrases in the final answer produce a warning only (exit 0)",
   assert.match(evasionWarning([say("That failure is pre-existing, so I left it.")].map((r) => JSON.stringify(r))), /pre-existing/i);
   assert.equal(evasionWarning([say("All 40 tests pass.")].map((r) => JSON.stringify(r))), null);
 });
+
+test("helper transcripts are read only when the latest prompt can be gated", async () => {
+  const { gatedSince } = await import("../../plugins/agentchef/scripts/verifier-gate.mjs");
+  const profiles = JSON.parse(fs.readFileSync(new URL("../../plugins/agentchef/scripts/routing-index.json", import.meta.url), "utf8")).profiles;
+  const said = (text) => JSON.stringify({ type: "user", timestamp: "2026-01-01T00:00:00.000Z", message: { role: "user", content: text } });
+  assert.equal(gatedSince([said("security review of the auth middleware please")], profiles), Date.parse("2026-01-01T00:00:00.000Z"));
+  assert.equal(gatedSince([said("security review of the auth middleware please"), said("thanks, write a short summary")], profiles), null);
+  assert.equal(gatedSince([], profiles), null);
+});

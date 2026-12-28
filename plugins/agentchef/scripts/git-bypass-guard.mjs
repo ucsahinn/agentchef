@@ -14,7 +14,7 @@ import { hookEnabled } from "./hook-flags.mjs";
 
 const SHELL_TOOLS = new Set(["bash", "powershell", "shell", "local_shell", "exec_command"]);
 // Git verbs that run client-side hooks a `--no-verify` would skip.
-const HOOK_VERBS = /\bgit(?:\.exe)?\b[^;&|\n]*?\b(?:commit|push|merge|am|rebase|cherry-pick|revert)\b/i;
+const HOOK_VERBS = /\bgit(?:\.exe)?\b[^;&|\n]*?\b(?:commit|push|pull|merge|am|rebase|cherry-pick|revert)\b/i;
 const READ_ONLY_CONFIG = /--get(?:-all|-regexp)?\b|--list\b|--show-origin\b|(?:^|\s)-l(?=\s|$)/i;
 const CONFIG_WRITE = /--unset(?:-all)?\b|--add\b|--replace-all\b|--remove-section\b|(?:^|\s)(?:unset|remove-section|rename-section)(?=\s)/i;
 
@@ -29,14 +29,22 @@ function commandText(toolInput) {
 // flags inside are seen.
 function decodedPayloads(text) {
   const out = [];
-  for (const match of text.matchAll(/(?:^|\s)-e(?:nc(?:odedcommand)?)?\s+["']?([A-Za-z0-9+/=]{8,})/gi)) {
-    try { out.push(Buffer.from(match[1], "base64").toString("utf16le")); } catch { /* not base64 */ }
+  // PowerShell takes any prefix of -EncodedCommand, and -ec.
+  for (const match of text.matchAll(/(?:^|\s)-(e[a-z]*)\s+["']?([A-Za-z0-9+/=]{8,})/gi)) {
+    const flag = match[1].toLowerCase();
+    if (flag !== "ec" && !"encodedcommand".startsWith(flag)) continue;
+    try { out.push(Buffer.from(match[2], "base64").toString("utf16le")); } catch { /* not base64 */ }
   }
   return out;
 }
 
 function normalize(text) {
   return text
+    // git called by its full path, or quoted, is still git. The quoted text stays
+    // on a line of its own: it may be a command that only ends in such a path.
+    .replace(/(["'])((?:[A-Za-z]:|[\\/~.$])[^"'\n]*[\\/]git(?:\.exe)?)\1(?=\s)/gi, "$2\ngit")
+    .replace(/[^\s"';&|()=]*\\git(?:\.exe)?(?=\s)/gi, "git")
+    .replace(/(^|[;&|(\n]\s*)(["'])git(?:\.exe)?\2(?=\s)/gi, "$1git")
     .replace(/(\s-(?:[a-z]*m|C))(?=["'])/g, "$1 ")     // -m"note" is -m "note"
     .replace(/["']\s*\+\s*["']/g, "")               // "--no-" + "verify"
     .replace(/(?<=[\w-])[`^]+(?=[\w-])/g, "")        // --no-ve^rify, --no-ve`rify
@@ -49,18 +57,26 @@ function normalize(text) {
 // too. A value that still runs a command substitution is kept and checked.
 // A double-quoted value may hold a $(command) with quotes of its own.
 const QUOTED = String.raw`"(?:[^"\\$]|\\.|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'`;
-const MESSAGE = new RegExp(String.raw`(?:^|\s)(-[a-z]*m|--message)(?:=|\s+)(${QUOTED}|[^\s;&|]+)`, "g");
+const MESSAGE = new RegExp(String.raw`(?:^|\s)(-[a-z]*m|--(?:message|body|title|notes))(?:=|\s+)(${QUOTED}|[^\s;&|]+)`, "g");
 // Only git's own -C names a folder; for pwsh -C is the command to run. The value
 // ends at the first quote: PowerShell reads the backslash in "C:\repo\" literally.
 const GIT_OPTION_VALUE = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-[Cc]\s+[^\s"'()]+\s+|-(?![Cc]\s)[^\s"'()]+\s+)*?-(?:C\s*|c\s+[\w.-]+=))("(?:[^"$]|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'|\$\([^()]*\))`, "g");
+// A heredoc whose reader is a shell is run, not stored.
+const SHELL_NAME = String.raw`(?:[^\s;&|]*[\\/])?(?:bash|sh|zsh|dash|ksh|pwsh|powershell|cmd|ssh)(?:\.exe)?\b`;
+const SHELL_READS = new RegExp(String.raw`^\s*(?:\w+=\S*\s+|(?:sudo|env|exec|command|time|nohup)\s+)*${SHELL_NAME}`, "i");
+const SHELL_AFTER = new RegExp(String.raw`\|\s*(?:sudo\s+)?${SHELL_NAME}`, "i");
+function dropStoredHeredoc(match, quote, tag, tail, offset, whole) {
+  const before = whole.slice(whole.lastIndexOf("\n", offset) + 1, offset).split(/[;&|(]/).pop();
+  return SHELL_READS.test(before) || SHELL_AFTER.test(tail) ? match : ` ${tail}`; // the rest of the opening line still runs
+}
 function withoutMessages(text) {
   const executed = [];
   let rest = text
-    .replace(/<<-?\s*(['"])(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, " ")
+    .replace(/<<-?\s*(['"])(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2\b/g, dropStoredHeredoc)
     .replace(/[\\`]\r?\n/g, " ")                      // a continued line is one command
     .replace(MESSAGE, (match, flag, value) => {
       if (/\$\(|`/.test(value)) executed.push(value);
-      return flag !== "--message" && skipsHooks(flag) ? " -n " : " ";
+      return skipsHooks(flag) ? " -n " : " ";
     });
   // A folder or a -c value may hold ( ) & ; and git takes several, one per pass.
   for (let before = ""; before !== rest;) {
@@ -116,7 +132,9 @@ function commitShortNoVerify(text) {
 
 // core.hooksPath changes: a one-shot -c or --config-env, a config-variable
 // environment pair, or a git config call that writes (a value or an unset).
-function hooksPathChange(text) {
+function hooksPathChange(whole) {
+  // A search for the setting (grep -c core.hooksPath file) does not change it.
+  const text = whole.replace(/(^|[;&|\n])\s*(?:grep|egrep|rg)\b[^;&|\n]*/gi, (match, lead) => (/[(`]|--(?:pre|hostname-bin)\b/.test(match) ? match : lead));
   if (/(?:^|\s)(?:-c\s*["']?|--config-env[=\s]["']?)core\.hookspath/i.test(text)) return true;
   if (/GIT_CONFIG_(?:KEY_\d+|PARAMETERS)\b[^\n;]*core\.hookspath/i.test(text)) return true;
   for (const segment of segments(text)) {
@@ -125,7 +143,7 @@ function hooksPathChange(text) {
     if (!match || !/core\.hookspath/i.test(match[1])) continue;
     if (CONFIG_WRITE.test(match[1])) return true;
     if (READ_ONLY_CONFIG.test(match[1])) continue;
-    const afterKey = match[1].split(/core\.hookspath/i)[1].replace(/\d?[<>]+\s*\S*/g, "");
+    const afterKey = match[1].split(/core\.hookspath/i)[1].replace(/\s#.*$/, "").replace(/\d?[<>]+\s*\S*/g, "");
     if (/\S/.test(afterKey.replace(/^["']/, ""))) return true;
   }
   return false;
@@ -155,7 +173,7 @@ export function decide(input, env = process.env) {
   // --no-verif skip hooks too; a flag built from a variable is treated alike.
   if (HOOK_VERBS.test(checked) && /--no-ve(?:r(?:i(?:f(?:y)?)?)?)?(?![\w-])|--no-[$%{(]/i.test(checked)) return block("--no-verify");
   if (HOOK_VERBS.test(checked) && OVERRIDE_ASSIGNMENT.test(checked)) return block("a Git config or hook-manager override around a hook-running command");
-  if (/\b(?:rm|rmdir|del|erase|mv|move|ren|rename|Remove-Item|Move-Item|Rename-Item|ri|mi|rni)\b[^;&|\n]*(?:\.git[\\/]+hooks|\.githooks)\b/i.test(checked)) return block("removing or moving the Git hooks directory");
+  if (/(?<![-.\w])(?:rm|rmdir|rd|unlink|del|erase|mv|move|ren|rename|Remove-Item|Move-Item|Rename-Item|ri|mi|rni)\b[^;&|\n]*(?:\.git[\\/]+hooks|\.githooks)\b/i.test(checked)) return block("removing or moving the Git hooks directory");
   if (commitShortNoVerify(checked)) return block("git commit -n (no-verify)");
   if (hooksPathChange(checked)) return block("a core.hooksPath change");
   return null;

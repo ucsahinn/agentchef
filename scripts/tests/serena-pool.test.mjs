@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -289,7 +290,7 @@ test("stdio bridge exposes the safe tool surface without starting Serena on MCP 
   const port = await freeLoopbackPort();
   const { bridge, replies, stderr } = startBridge(home, { AGENTCHEF_SERENA_POOL_PORT: String(port) });
   try {
-    await waitFor(() => replies.length === 2).catch((error) => { throw new Error(`${error.message} stderr: ${stderr()}`); });
+    await waitFor(() => replies.length === 2 && portRecords(home).length === 1, 12000).catch((error) => { throw new Error(`${error.message} stderr: ${stderr()}`); });
     assert.equal(replies[0].result.serverInfo.name, "serena-project-pool");
     assert.deepEqual(replies[1].result.tools.map((tool) => tool.name), [
       "get_current_config", "initial_instructions", "list_memories", "read_memory",
@@ -311,7 +312,7 @@ test("the manager falls back to the next port in the sequence when the preferred
   const blocker = await listenLoopback();
   const { bridge, replies, stderr } = startBridge(home, { AGENTCHEF_SERENA_POOL_PORT: String(blocker.port) });
   try {
-    await waitFor(() => replies.length === 2).catch((error) => { throw new Error(`${error.message} stderr: ${stderr()}`); });
+    await waitFor(() => replies.length === 2 && portRecords(home).length === 1, 12000).catch((error) => { throw new Error(`${error.message} stderr: ${stderr()}`); });
     assert.equal(replies[1].result.tools.length, 11, "the bridge works through the fallback port");
     const record = portRecord(home);
     assert.notEqual(record.port, blocker.port);
@@ -339,29 +340,25 @@ test("the manager falls back to the next port in the sequence when the preferred
   }
 });
 
-test("two bridges that start at once with an unbindable preferred port end up on one manager", async () => {
+test("two managers that start at once with an unbindable preferred port end up as one", async () => {
   const home = tempDir("serena-pool-race-");
   const blocker = await listenLoopback();
-  const env = { AGENTCHEF_SERENA_POOL_PORT: String(blocker.port) };
-  const first = startBridge(home, env);
-  const second = startBridge(home, env);
+  const env = { ...process.env, CODEX_HOME: home, AGENTCHEF_SERENA_POOL_PORT: String(blocker.port) };
+  // A bridge writes the token before it starts a manager.
+  fs.mkdirSync(path.join(home, "serena-pool"), { recursive: true });
+  fs.writeFileSync(path.join(home, "serena-pool", "token"), "a".repeat(43));
+  const managers = [0, 1].map(() => spawn(process.execPath, [fileURLToPath(moduleUrl), "manager"], { cwd: home, env, stdio: "ignore" }));
+  const running = () => managers.filter((manager) => manager.exitCode === null);
   try {
-    await Promise.all([first, second].map((entry) => waitFor(() => entry.replies.length === 2, 8000).catch((error) => { throw new Error(`${error.message} stderr: ${entry.stderr()}`); })));
+    await waitFor(() => running().length === 1 && portRecords(home).length === 1, 12000);
     const record = portRecord(home);
+    assert.equal(record.pid, running()[0].pid, "the record belongs to the manager that stayed");
+    assert.equal(managers.find((manager) => manager.exitCode !== null).exitCode, 0, "the loser of the race leaves cleanly");
     const token = fs.readFileSync(path.join(home, "serena-pool", "token"), "utf8").trim();
     await managerRequest(record.port, token, "/health");
-    // The loser of the race exits without a record of its own: after the
-    // winner stops, nothing of this profile answers on the next candidates.
     await managerRequest(record.port, token, "/shutdown");
-    await waitFor(() => portRecords(home).length === 0, 3000);
-    const { fallbackPort } = await import(moduleUrl.href);
-    // Candidate 0 is the blocker, which answers nothing; the rest must refuse.
-    for (let step = 1; step < 8; step += 1) {
-      await assert.rejects(managerRequest(fallbackPort(blocker.port, step), token, "/health"), `no manager left on candidate ${step}`);
-    }
+    await waitFor(() => portRecords(home).length === 0 && running().length === 0, 5000);
   } finally {
-    first.bridge.stdin.end();
-    second.bridge.stdin.end();
     await stopManager(home);
     await new Promise((resolve, reject) => blocker.server.close((error) => error ? reject(error) : resolve()));
   }
@@ -388,7 +385,7 @@ test("the status probe reports the preferred port, whether it binds, and the man
 
     const { bridge, replies, stderr } = startBridge(home, env);
     try {
-      await waitFor(() => replies.length === 2).catch((error) => { throw new Error(`${error.message} stderr: ${stderr()}`); });
+      await waitFor(() => replies.length === 2 && portRecords(home).length === 1, 12000).catch((error) => { throw new Error(`${error.message} stderr: ${stderr()}`); });
       const running = probe(env);
       assert.equal(running.preferredPortState, "in_use");
       assert.notEqual(running.recordedPort, blocker.port);
@@ -644,9 +641,9 @@ test("copies with different launch profiles never stop each other's manager", as
   const env = { AGENTCHEF_SERENA_POOL_PORT: String(await freeLoopbackPort()) };
   const bridges = [];
   const open = async (script) => {
-    const entry = startBridge(home, env, script);
+    const entry = { ...startBridge(home, env, script), script };
     bridges.push(entry);
-    await waitFor(() => entry.replies.length === 2, 12000).catch((error) => { throw new Error(`${error.message} stderr: ${entry.stderr()}`); });
+    await waitFor(() => entry.replies.length === 2 && portRecords(home).length >= new Set(bridges.map((item) => item.script)).size, 12000).catch((error) => { throw new Error(`${error.message} stderr: ${entry.stderr()}`); });
   };
   let records = [];
   try {
@@ -739,4 +736,20 @@ test("a tool call that never left the bridge is still retried", async () => {
   });
   assert.equal(seen.calls, 1);
   assert.ok(reply.result, JSON.stringify(reply));
+});
+
+test("the bridge refuses to index the whole home folder, and names the reason", async () => {
+  const home = tempDir("serena-pool-home-root-");
+  const bridge = spawn(process.execPath, [fileURLToPath(moduleUrl), "bridge", "--project-root", os.homedir()], { stdio: ["pipe", "pipe", "ignore"], env: { ...process.env, CODEX_HOME: home, AGENTCHEF_SERENA_POOL_PORT: String(await freeLoopbackPort()) } });
+  let out = "";
+  bridge.stdout.on("data", (chunk) => { out += chunk; });
+  try {
+    bridge.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "get_current_config", arguments: {} } })}\n`);
+    await waitFor(() => out.includes("\n"), 12000);
+    assert.match(JSON.parse(out).error.message, /home folder/);
+    await waitFor(() => portRecords(home).length === 1, 12000);
+  } finally {
+    bridge.stdin.end();
+    await stopManager(home);
+  }
 });

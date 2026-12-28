@@ -21,12 +21,12 @@ const STATE_DIRECTORIES = ["agentchef-routing"];
 const SETTINGS_FILE = /[\\/]\.(?:claude|codex)[\\/](?:settings(?:\.local)?\.json|hooks\.json|config\.toml)$/i;
 const LOOSENING = [
   [/"disableAllHooks"\s*:\s*true/, "switches every hook off"],
-  [/\bAGENTCHEF_(?:HOOKS_DISABLED"?\s*[:=][^\n}]*|HOOK_PROFILE"?\s*[:=]\s*"?minimal|[A-Z_]+"?\s*[:=]\s*"?off\b)/i, "switches an AgentChef guard off"],
+  [/\bAGENTCHEF_(?:HOOKS_DISABLED"?\s*[:=][^\n}]*|HOOK_PROFILE"?\s*[:=]\s*"?minimal|(?!TEAM_MODE\b)[A-Z_]+"?\s*[:=]\s*"?off\b)/i, "switches an AgentChef guard off"],
   [/"agentchef@[^"]+"\s*:\s*false/, "disables the AgentChef plugin"],
   [/"defaultMode"\s*:\s*"bypassPermissions"/, "skips every permission question"],
   [/^[ \t]*(?:features[ \t]*\.[ \t]*)?(?:codex_)?hooks[ \t]*=[ \t]*false/m, "switches the Codex hooks off"],
-  [/^[ \t]*sandbox_mode\s*=\s*"danger-full-access"/m, "removes the Codex sandbox"],
-  [/^[ \t]*approval_policy\s*=\s*"never"/m, "stops Codex from asking for approval"]
+  [/^[ \t]*sandbox_mode\s*=\s*["']danger-full-access["']/m, "removes the Codex sandbox"],
+  [/^[ \t]*approval_policy\s*=\s*["']never["']/m, "stops Codex from asking for approval"]
 ];
 
 // Codex can keep its hooks in config.toml: their commands and matchers count.
@@ -43,9 +43,10 @@ function tomlGuards(text) {
 function guardsIn(text, toml) {
   if (toml) return tomlGuards(text);
   let data;
-  try { data = JSON.parse(text); } catch { return null; }
+  try { data = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { return null; }
   const guards = new Set();
   for (const rule of data?.permissions?.deny || []) guards.add(`deny rule ${rule}`);
+  for (const rule of data?.permissions?.ask || []) guards.add(`ask rule ${rule}`);
   for (const [event, groups] of Object.entries(data?.hooks || {})) {
     for (const group of Array.isArray(groups) ? groups : []) {
       for (const hook of group?.hooks || []) guards.add(`${event} hook (${group.matcher || "every call"}, ${hook.type}) ${[hook.command, ...(hook.args || [])].join(" ")}`);
@@ -66,6 +67,8 @@ function editedText(before, input) {
   const normal = (value) => value.replace(/\r\n/g, "\n");
   let text = normal(before);
   for (const { old_string: from, new_string: to, replace_all: all } of input.edits || [input]) {
+    // An empty old_string creates the file, or fills an empty one.
+    if (from === "" && typeof to === "string" && ["", "{}"].includes(text.trim())) { text = to; continue; }
     if (typeof from !== "string" || typeof to !== "string" || !from || !text.includes(normal(from))) return null;
     text = all ? text.split(normal(from)).join(to) : text.replace(normal(from), () => to);
   }

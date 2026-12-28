@@ -22,6 +22,7 @@ if (process.platform === "win32") process.env.NoDefaultCurrentDirectoryInExePath
 const SERENA_SOURCE = "949a27ef1e5fda1a6e7b561e777bcece345c6ffd";
 const PROTOCOL_VERSION = "2025-11-25";
 const DEFAULT_IDLE_TTL_MS = 15 * 60 * 1000;
+const MANAGER_START_TIMEOUT_MS = 30_000;
 export const TOOL_NAMES = [
   "get_current_config", "initial_instructions", "list_memories", "read_memory",
   "search_for_pattern", "find_symbol", "find_declaration", "find_implementations",
@@ -312,7 +313,7 @@ async function requestJson(options) {
   if (options.token) {
     const port = options.port ?? managerPort();
     try {
-      await proveManager(port, options.token, options.timeoutMs ?? 1500);
+      await proveManager(port, options.token, Math.min(options.timeoutMs ?? 1500, 5_000));
     } catch (error) {
       error.notSent = true;
       throw error;
@@ -377,7 +378,13 @@ async function findManager(token, timeoutMs) {
 // Managers of other profiles run beside this one and are never stopped here:
 // their sessions may still be working. An unused one exits by itself (see the
 // idle timer in runManager).
-async function ensureManager(token) {
+let managerStart = null;
+function ensureManager(token) {
+  managerStart ||= startManager(token).finally(() => { managerStart = null; });
+  return managerStart;
+}
+
+async function startManager(token) {
   const found = await findManager(token, 350);
   if (found) {
     activePort = found;
@@ -387,7 +394,8 @@ async function ensureManager(token) {
     cwd: codexHome(), detached: true, stdio: "ignore", windowsHide: true, env: process.env
   });
   child.unref();
-  const deadline = Date.now() + 5000;
+  // Under load a new Node process can take several seconds to listen.
+  const deadline = Date.now() + MANAGER_START_TIMEOUT_MS;
   while (Date.now() < deadline) {
     const ready = await findManager(token, 500);
     if (ready) {
@@ -441,7 +449,9 @@ function bridgeProjectRoot() {
 
 async function runBridge() {
   const token = loadOrCreateToken();
-  await ensureManager(token);
+  // The handshake never waits for the manager: a slow start would cost the
+  // session its server. The first call waits for it and reports a failure.
+  ensureManager(token).catch(() => {});
   const clientId = crypto.randomUUID();
   let buffer = "";
   process.stdin.setEncoding("utf8");
@@ -482,6 +492,8 @@ async function handleBridgeMessage(line, { token, clientId }) {
     return;
   }
   try {
+    // A session opened in the home folder has no project to index.
+    if (path.relative(os.homedir(), bridgeProjectRoot()) === "") throw new Error("the project is the whole home folder; open the session in a project folder to use Serena.");
     // Worst case is a 180 s first startup followed by a 175 s tool call.
     const call = () => requestJson({
       pathName: "/call-tool",
@@ -507,7 +519,7 @@ async function handleBridgeMessage(line, { token, clientId }) {
     // for any call whose id was not 2.
     if (message.id !== undefined) writeStdio({ ...(result.response || { error: { code: -32603, message: "Serena pool returned no tool response." } }), jsonrpc: "2.0", id: message.id });
   } catch (error) {
-    if (message.id !== undefined) writeStdio({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: "Serena pool request failed.", data: { reason: error.message } } });
+    if (message.id !== undefined) writeStdio({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: `Serena pool request failed: ${error.message}`, data: { reason: error.message } } });
   }
 }
 

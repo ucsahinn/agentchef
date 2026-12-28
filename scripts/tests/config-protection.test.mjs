@@ -87,3 +87,17 @@ test("G8: a settings file reached through a link is still a settings file", () =
   assert.equal(write('{"disableAllHooks":true}')?.decision, "ask");
   assert.equal(write('{"model":"y"}'), null);
 });
+
+test("a settings file created through an empty old_string is checked too", () => {
+  const target = "D:/tools/project/.claude/settings.local.json";
+  const input = (text) => ({ tool_name: "Edit", tool_input: { file_path: target, old_string: "", new_string: text } });
+  assert.equal(decide(input('{"disableAllHooks": true}'), {}, () => false)?.decision, "ask");
+  assert.equal(decide(input('{"model": "opus"}'), {}, () => false), null);
+});
+
+test("a byte order mark does not hide a removed guard, and a removed ask rule asks", () => {
+  const target = "D:/tools/project/.claude/settings.json";
+  const change = (before, after) => decide({ tool_name: "Write", tool_input: { file_path: target, content: JSON.stringify(after) } }, {}, () => true, () => before);
+  assert.equal(change(`\uFEFF${JSON.stringify({ permissions: { deny: ["Read(x)"] } })}`, {})?.decision, "ask");
+  assert.equal(change(JSON.stringify({ permissions: { ask: ["Bash(x *)"] } }), {})?.decision, "ask");
+});
