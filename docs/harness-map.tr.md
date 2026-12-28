@@ -50,7 +50,7 @@ Home dizinleri `CODEX_HOME`, `AGENTS_HOME` ve `CLAUDE_CONFIG_DIR` değerlerinden
 1.3.2 ile her agent rol dosyası modelini de belirtir:
 katalogdaki `workerModels` (Codex rol dosyalarında `gpt-6-luna`, Claude agent
 dosyalarında `sonnet`). Açtığın oturum harness'in parçası değildir ve kendi
-modelini korur; bkz. [Model Katmanları](agents.tr.md#model-katmanları).
+modelini korur; bkz. [Model Katmanları](agent-catalog.tr.md#model-katmanları).
 
 Envanter ayrıca bir kopyanın plugin'in önüne geçebileceği yerleri de tarar:
 `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`, `~/.claude/agents`

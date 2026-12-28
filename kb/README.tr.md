@@ -45,7 +45,7 @@ Dil girişleri:
 - [Kurulum rehberi](../docs/install.tr.md)
 - [Security model](../docs/security-model.tr.md)
 - [Doğrulama rehberi](../docs/verification.tr.md)
-- [Agent kataloğu](../docs/agents.tr.md)
+- [Agent kataloğu](../docs/agent-catalog.tr.md)
 - [Skill kataloğu](../docs/skills.tr.md)
 - [MCP kataloğu](../docs/mcp-catalog.tr.md)
 - [Public readiness](../docs/public-readiness.tr.md)

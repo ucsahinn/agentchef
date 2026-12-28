@@ -62,7 +62,9 @@ Code bir plugin'i sürüm başına cache'ler; bu yüzden cache'teki kopya kaynak
 farklıysa (örneğin pinned skill'ler kaynağa yeni yazıldığında) installer
 plugin'i yeniden kurar (önce uninstall, sonra install). Codex tarafında ise
 cache sapması denetimi, cache kaynaktan farklı olduğunda plugin'i yeniden
-ekler.
+ekler. `claude` CLI varken kayıt başarısız olursa kurulan dosyalar kalır,
+installer `attention` bildirir ve 3 koduyla çıkar; mesaj çalıştırılacak komutu
+yazar.
 
 Claude tarafının ayrıntıları, sahipliği ve kaldırılması
 [Claude Code yüzeyleri](claude-surfaces.tr.md) sayfasında; iki hedef arasındaki
@@ -179,13 +181,25 @@ Apply modunda clean worktree ister ve `git pull --ff-only` calistirir. Pull repo
 kurulu ortam doğrulamasıyla devam eder; ikinci çalıştırma gerekmez. Geniş `npm run check` paketi CI/release kapısı olarak kalır; Update rutin kullanıcıları installer-smoke senaryoları için bekletmez. Repo zaten guncelse managed dosyalari backup alan installer uzerinden yeniler.
 Update, yedek aldıktan sonra yalnızca kaynakta yönetilen dosyaları senkronlar ve
 yönetilen dizinlerdeki ilgisiz ek dosyaları korur. Managed config tablolarini
-senkronlar ve kullaniciya ait `config.toml` ayarlarini korur. Yönetilen tablolar
-(`features`, `shell_environment_policy`, `memories`, `windows`,
-`sandbox_workspace_write`, `agents.*`, `mcp_servers.*`) AgentChef'indir. Güncelleme
-onları şablona geri yazar; böylece güvenlik onayları ve yeni pinler sana her
-zaman ulaşır. Bunların içinde yaptığın bir düzenleme değiştirilir; önce alınan
-yedek onu saklar. Kalıcı değişiklikleri kendi tablolarına ya da bir profile koy.
-curated global skill veya
+senkronlar ve kullaniciya ait `config.toml` ayarlarini korur. Ayrıntısı:
+
+- `features`, `memories`, `agents`, `windows`: senin değerlerin kalır, yalnız eksik
+  anahtarlar eklenir. Buna daha yüksek bir `agents` sınırı ya da
+  `windows.sandbox = "unelevated"` gibi sınırı gevşeten değerler de girer.
+  `features.hooks` yeniden açılır, çünkü korumalar hook olarak çalışır.
+- `shell_environment_policy`, `sandbox_workspace_write`: eklediğin anahtarlar kalır,
+  AgentChef'in gönderdiği anahtarlar onun sınırlarına döner. Hariç tuttuğun
+  değişkenler listede kalır; bunun yerine `filters` kullanan ayara AgentChef'inkiler
+  orada eklenir. Eklenen bir anahtar erişimi genişletebilir: `writable_roots` ajanların
+  ve takım işçilerinin oraya yazmasına izin verir, `set` gizlenen bir değişkeni
+  geri getirebilir.
+- `agents.<rol>`, `mcp_servers.*`: şablona geri yazılır; böylece güvenlik onayları
+  ve yeni pinler sana her zaman ulaşır. Önce alınan yedek, orada yaptığın
+  düzenlemeyi saklar; kalıcı değişiklikleri kendi tablolarına ya da bir profile koy.
+- `windows = { ... }` gibi başlıksız tanımladığın tablo, sınırlar ve `hooks` dahil,
+  olduğu gibi bırakılır. Birleştirme ve kurulum kontrolü onun adını yazar.
+
+Update, curated global skill veya
 opsiyonel global Git guard kurmaz; bunlar icin
 `--install --apply` veya `--skills --apply` yuzeylerini acikca kullan. Daha
 once kurulmus namespaced AgentChef plugin'i managed kaynak senkronundan sonra
@@ -491,7 +505,7 @@ modelini taşır (`~/.codex/agents/*.toml` içinde `model = "gpt-6-luna"`, Claud
 plugin'inin agent dosyalarında `model: sonnet`) ve 1.11.1 ile rol başına reasoning effort pinler;
 yani model/reasoning ayrımı: worker modeli sabit, effort rol riskine göre.
 Açtığın oturum seçtiğin model ve profili korur; worker modelini değiştirmek
-için bkz. [Model Katmanları](agents.tr.md#model-katmanları). Broad veya uzun
+için bkz. [Model Katmanları](agent-catalog.tr.md#model-katmanları). Broad veya uzun
 islerde skill, agent ya da MCP kapatmadan daha dusuk verbosity ve daha dar
 tool-output limitleri icin `token-safe.config.toml` kullan.
 
@@ -754,7 +768,7 @@ Bilerek kalanlar:
   yedeği geri yükle, sonra kaldırmayı yeniden çalıştır.
 - Üretilen MCP profilleri (`full`, `multi-session`, `offline`).
 - `CODEX_HOME/serena-pool`, yani iki hedefin paylaştığı havuz token'ı ve
-  çalışan yöneticinin port kaydı.
+  her köprü sürümü için bir port kaydı.
 - İsteğe bağlı Git guard'ları. Bunları kurulumda yazdırılan makbuzla geri
   yükle.
 - Bütün yedek arşivleri.

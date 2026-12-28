@@ -221,7 +221,7 @@ session you open keeps its own model and profile. The update writes
 `model = "gpt-6-luna"` into each `~/.codex/agents/*.toml` and moves Claude Code
 to the plugin version whose agent files carry `model: sonnet`. Reasoning
 effort stays inherited. If you edited an installed role file, check the
-preview before applying. [Model Tiers](agents.md#model-tiers) explains the
+preview before applying. [Model Tiers](agent-catalog.md#model-tiers) explains the
 two tiers and how to change `workerModels`.
 
 ## Upgrading To 1.3.5

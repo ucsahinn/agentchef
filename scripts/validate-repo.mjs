@@ -24,8 +24,8 @@ const requiredFiles = [
   "docs/how-to.tr.md",
   "docs/README.md",
   "docs/README.tr.md",
-  "docs/agents.md",
-  "docs/agents.tr.md",
+  "docs/agent-catalog.md",
+  "docs/agent-catalog.tr.md",
   "docs/skills.md",
   "docs/skills.tr.md",
   "docs/mcp-catalog.md",
@@ -518,7 +518,7 @@ for (const requiredPattern of [
   /assets\/banner\.svg/,
   /assets\/workflow-overview\.svg/,
   /assets\/workflow-overview\.tr\.svg/,
-  /docs\/agents(?:\.tr)?\.md/,
+  /docs\/agent-catalog(?:\.tr)?\.md/,
   /docs\/skills(?:\.tr)?\.md/,
   /docs\/mcp-catalog(?:\.tr)?\.md/
 ]) {
@@ -659,7 +659,7 @@ if (fs.existsSync(agentCatalog)) {
   if (agents.length !== 21) {
     failures.push(`Public agent catalog contract expects 21 entries; found ${agents.length}.`);
   }
-  for (const doc of ["docs/agents.md", "docs/agents.tr.md"]) {
+  for (const doc of ["docs/agent-catalog.md", "docs/agent-catalog.tr.md"]) {
     if (!fs.existsSync(path.join(root, doc))) continue;
     const text = fs.readFileSync(path.join(root, doc), "utf8");
     for (const agent of agents) {

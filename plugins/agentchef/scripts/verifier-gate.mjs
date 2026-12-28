@@ -3,7 +3,7 @@
 // routing profile with autoVerify must not be reported done before that
 // profile's verifier has run.
 //
-// Signal (documented in docs/agents.md): the session transcript holds
+// Signal (documented in docs/agent-catalog.md): the session transcript holds
 //   1. an edit tool call (Edit, Write, MultiEdit, NotebookEdit) on the main thread,
 //      or a call to a helper other than a verifier whose own transcript holds one,
 //   2. the latest real user prompt (compaction summaries excluded) that the routing index matches with high confidence to

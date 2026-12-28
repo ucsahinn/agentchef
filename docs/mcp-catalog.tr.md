@@ -213,6 +213,6 @@ Upstream'de düzelene kadar:
 - Config değişince önce `codex mcp list --json` ile discovery'yi kontrol et;
   ardından Codex'i yeniden başlatıp `/mcp` ile canlı server/tool durumuna bak.
 
-Büyük resmi görmek için [agent kataloğuna](agents.tr.md), [skill
+Büyük resmi görmek için [agent kataloğuna](agent-catalog.tr.md), [skill
 kataloğuna](skills.tr.md) ve [workflow yüzey
 haritasına](workflow-surface-map.tr.md) geçebilirsin.

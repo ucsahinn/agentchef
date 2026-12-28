@@ -51,7 +51,7 @@ const canonicalReadmes = [
   {
     file: "README.md",
     signals: [
-      "docs/agents.md",
+      "docs/agent-catalog.md",
       "docs/skills.md",
       "docs/mcp-catalog.md",
       "docs/README.md",
@@ -63,7 +63,7 @@ const canonicalReadmes = [
   {
     file: "README.tr.md",
     signals: [
-      "docs/agents.tr.md",
+      "docs/agent-catalog.tr.md",
       "docs/skills.tr.md",
       "docs/mcp-catalog.tr.md",
       "docs/README.tr.md",

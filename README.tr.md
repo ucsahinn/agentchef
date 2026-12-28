@@ -49,7 +49,7 @@ lokal memory'sini kopyalamadan sağlam bir başlangıç düzeni kurar.
 
 | İncele | Ne bulacaksın? |
 | --- | --- |
-| [🤖 7 koordinatör + 21 uzmanı gör](docs/agents.tr.md) | Koordinasyon rolleri, uzman worker'lar ve delegasyonun ne zaman gerçekten faydalı olduğunu. |
+| [🤖 7 koordinatör + 21 uzmanı gör](docs/agent-catalog.tr.md) | Koordinasyon rolleri, uzman worker'lar ve delegasyonun ne zaman gerçekten faydalı olduğunu. |
 | [🧩 Skill kataloğunu aç](docs/skills.tr.md) | On bir bundled workflow'u, full install ile gelen on sekiz incelenmiş skill'i ve varsayılan yolu kalabalıklaştırmayan opsiyonları. |
 | [🔌 MCP kataloğuna bak](docs/mcp-catalog.tr.md) | İki sunuculu Codex varsayılanını, Claude Code plugin'inin getirdiği iki sunucuyu, proje başına eklenen browser sunucularını, opsiyonel lokal yetenekleri, yedi kontrollü connector'ı ve süreç/erişim sınırlarını. |
 | [📜 Kurulan çalışma sözleşmesini oku](templates/codex/AGENTS.md) | `~/.codex/AGENTS.md` olarak kurulan kullanıcı-geneli varsayılanlar; repo-içi `AGENTS.md` yine daha yüksek önceliklidir. |
@@ -68,7 +68,7 @@ paralel iş var, gürültülü log veya araştırma ana thread'den ayrılmalı y
 açıkça delegasyon istedin. Önemsiz, kesinlikle sıralı, sıkı bağlı ve tek
 dosyalık işler ana oturumda kalır.
 
-[Tüm agent'ları ve gerçek rol dosyalarını gör →](docs/agents.tr.md)
+[Tüm agent'ları ve gerçek rol dosyalarını gör →](docs/agent-catalog.tr.md)
 
 ### Global çalışma sözleşmesi: görünür ve kalıcı varsayılanlar
 
@@ -195,7 +195,7 @@ supply-chain göstergeleri ve güvenlik sınırlarını birlikte denetler.
 
 - [Türkçe dokümantasyon haritası](docs/README.tr.md)
 - [Kurulum ve güvenli ön izleme](docs/install.tr.md)
-- [Agent'lar](docs/agents.tr.md)
+- [Agent'lar](docs/agent-catalog.tr.md)
 - [Skill ve plugin'ler](docs/skills.tr.md)
 - [MCP kataloğu](docs/mcp-catalog.tr.md)
 - [Harness haritası ve envanter](docs/harness-map.tr.md)
@@ -221,4 +221,4 @@ bulmasına yardımcı olur. ⭐
 MIT lisanslıdır. Topluluk tarafından geliştirilir. Resmi bir OpenAI veya
 Anthropic ürünü değildir.
 
-Orkestrasyon geliştirme adayı ve arayüzler: [aday notları](docs/orchestration-candidate.tr.md). Hazırlanan paket sürümü: 1.14.7; uzaktan yayın ayrı bir adımdır.
+Orkestrasyon geliştirme adayı ve arayüzler: [aday notları](docs/orchestration-candidate.tr.md). Hazırlanan paket sürümü: 1.14.8; uzaktan yayın ayrı bir adımdır.

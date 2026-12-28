@@ -1,5 +1,30 @@
 # Release Notes
 
+## v1.14.8 - 2026-12-28
+
+AgentChef 1.14.8 fixes the update flow and team runs, and cuts wasted context.
+
+### What Changed
+
+- An update keeps the Codex settings you chose, and your own list of variables
+  hidden from agents. Security limits are still restored.
+- An interrupted Codex team worker can be resumed again on current Codex.
+- An update whose Codex plugin refresh timed out tries again, and one that could not
+  register the Claude Code plugin says so instead of reporting success.
+- An install that fails halfway puts your files back even when one was only partly
+  written.
+- The manual cleanup of stale MCP processes can no longer stop another program, such
+  as an editor with a file of a similar name open.
+- Installing from a linked folder no longer skips steps silently.
+- Codex and Claude no longer stop each other's Serena server when only one of them
+  is updated, and a slow tool call is not run twice.
+- Working in this repository on Windows no longer loads the whole agent guide into
+  every Claude session.
+- The verifier check follows helpers you give more work in a later message.
+
+After the update, open Codex and approve the changed AgentChef hooks with `/hooks`
+if it asks.
+
 ## v1.14.7 - 2026-12-26
 
 AgentChef 1.14.7 is a small fix release for Claude Code.
@@ -550,7 +575,7 @@ session you open keeps the model you chose. Update with
 
 - **Worker models.** All 28 roles run on the catalog `workerModels`: Codex
   `gpt-6-luna`, Claude Code `sonnet`. Reasoning effort is not pinned and
-  stays inherited. See [Model Tiers](agents.md#model-tiers) to change them.
+  stays inherited. See [Model Tiers](agent-catalog.md#model-tiers) to change them.
 - **Security and review roles** run on the worker tier too; for a high-stakes
   review, run it in your own session or pass a stronger `model` on that one
   Claude Code `Agent` call.

@@ -210,5 +210,5 @@ hedefleri [`catalog/skills-lock.json`](../catalog/skills-lock.json) içinde
 tam upstream commit SHA'ları ve tarihli Skills CLI uyumluluk/keşif metadatasıyla
 yansıtılır. Kurulumun kendisi doğrulanmış native-copy yolunu kullanır.
 
-[README'ye dön](../README.tr.md) veya [agent'lar](agents.tr.md) ve
+[README'ye dön](../README.tr.md) veya [agent'lar](agent-catalog.tr.md) ve
 [MCP'lerle](mcp-catalog.tr.md) devam et.

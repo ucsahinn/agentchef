@@ -49,7 +49,7 @@ Homes resolve from `CODEX_HOME`, `AGENTS_HOME`, and `CLAUDE_CONFIG_DIR`, with
 From 1.3.2, each agent role file also names its model: the
 catalog's `workerModels` (`gpt-6-luna` in the Codex role files, `sonnet` in the
 Claude agent files). The session you open is not part of the harness and keeps
-its own model; see [Model Tiers](agents.md#model-tiers).
+its own model; see [Model Tiers](agent-catalog.md#model-tiers).
 
 The inventory also scans the places where a copy can outrank the plugin:
 `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`, `~/.claude/agents`,

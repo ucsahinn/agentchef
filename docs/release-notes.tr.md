@@ -1,5 +1,30 @@
 # Sürüm Notları
 
+## v1.14.8 - 2026-12-28
+
+AgentChef 1.14.8, güncelleme akışını ve takım koşularını düzeltir, boşa giden bağlamı azaltır.
+
+### Neler Değişti
+
+- Güncelleme, seçtiğiniz Codex ayarlarını ve ajanlardan gizlediğiniz değişken
+  listesini korur. Güvenlik sınırları yine geri konur.
+- Yarım kalan Codex takım işçisi güncel Codex'te yeniden sürdürülebilir.
+- Codex eklentisini yenilerken zaman aşımına uğrayan güncelleme yeniden dener; Claude
+  Code eklentisini kaydedemeyen kurulum da başarılı demek yerine bunu söyler.
+- Yarıda kalan kurulum, dosyalardan biri yalnız kısmen yazılmış olsa bile
+  dosyalarınızı geri koyar.
+- Eski MCP süreçlerini elle temizleyen komut, örneğin benzer adlı bir dosya açık olan
+  editör gibi başka bir programı artık kapatamaz.
+- Bağlantılı bir klasörden kurulum, adımları artık sessizce atlamaz.
+- Yalnız biri güncellendiğinde Codex ve Claude birbirinin Serena sunucusunu
+  kapatmaz; yavaş bir araç çağrısı iki kez çalıştırılmaz.
+- Windows'ta bu depoda çalışmak, ajan rehberinin tamamını her Claude oturumuna
+  yüklemez.
+- Doğrulayıcı kontrolü, sonraki bir mesajda yeni iş verdiğiniz yardımcıları da izler.
+
+Güncellemeden sonra Codex'i açın; sorarsa değişen AgentChef hook'larını `/hooks`
+ile onaylayın.
+
 ## v1.14.7 - 2026-12-26
 
 AgentChef 1.14.7, Claude Code için küçük bir düzeltme sürümüdür.
@@ -554,7 +579,7 @@ AgentChef 1.3.2 her agent rolünü daha düşük maliyetli bir worker modelinde
 - **Worker modelleri.** 28 rolün hepsi katalogdaki `workerModels` ile
   çalışır: Codex `gpt-6-luna`, Claude Code `sonnet`. Reasoning effort
   pinlenmez, devralınır. Değiştirmek için bkz.
-  [Model Katmanları](agents.tr.md#model-katmanları).
+  [Model Katmanları](agent-catalog.tr.md#model-katmanları).
 - **Güvenlik ve inceleme rolleri** de worker katmanında çalışır; yüksek riskli
   bir inceleme için onu kendi oturumunda çalıştır ya da Claude Code'da o tek
   `Agent` çağrısına daha güçlü bir `model` ver.

@@ -44,7 +44,7 @@ Language entry points:
 - [Install guide](../docs/install.md)
 - [Security model](../docs/security-model.md)
 - [Verification guide](../docs/verification.md)
-- [Agent catalog](../docs/agents.md)
+- [Agent catalog](../docs/agent-catalog.md)
 - [Skill catalog](../docs/skills.md)
 - [MCP catalog](../docs/mcp-catalog.md)
 - [Public readiness](../docs/public-readiness.md)
