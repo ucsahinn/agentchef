@@ -599,7 +599,7 @@ function inspectManagedFileDrift(failures, warnings) {
   };
 }
 
-function inspectConfigDrift(failures) {
+function inspectConfigDrift(failures, warnings) {
   const template = path.join(
     root,
     "templates",
@@ -649,6 +649,10 @@ function inspectConfigDrift(failures) {
   const driftCount = Object.values(drift).reduce((count, values) => count + values.length, 0)
     + (parsed.fullTemplateInstall ? 1 : 0);
 
+  const skippedTables = parsed.skippedTables || [];
+  if (skippedTables.length > 0) {
+    warnings.push(`Codex config defines these tables without a [table] header, so AgentChef's defaults and limits are not applied to them: ${skippedTables.join(", ")}`);
+  }
   if (driftCount > 0) {
     failures.push("Installed Codex config has managed drift; run `npm run repair:install -- --apply` to sync the safe automation template.");
   }
@@ -657,6 +661,7 @@ function inspectConfigDrift(failures) {
     inspected: true,
     status: driftCount > 0 ? "fail" : "ok",
     fullTemplateInstall: parsed.fullTemplateInstall === true,
+    skippedTables,
     ...drift
   };
 }
@@ -1135,7 +1140,7 @@ const report = {
   targets: [...selectedTargets],
   installed: options.verifyCodex ? inspectInstalledFiles(failures) : { inspected: false, codexHome: redact(options.codexHome), agentsHome: redact(options.agentsHome), agents: { installed: 0, expected: 0 }, mcp: { installed: 0, expected: 0 } },
   managedFiles: options.verifyCodex ? inspectManagedFileDrift(failures, warnings) : { inspected: false, matched: 0, expected: 0 },
-  configDrift: options.verifyCodex ? inspectConfigDrift(failures) : { inspected: false },
+  configDrift: options.verifyCodex ? inspectConfigDrift(failures, warnings) : { inspected: false },
   supabaseScope: options.verifyCodex ? inspectSupabaseScope(failures) : { inspected: false },
   runtime: options.verifyCodex ? inspectCodexRuntime(failures, warnings) : { inspected: false },
   plugin: options.verifyCodex ? inspectPluginRuntime(failures, warnings) : { inspected: false },

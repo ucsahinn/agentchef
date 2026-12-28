@@ -2,12 +2,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { scanLines, statements, stringItems, withAddedItems } from "./lib/toml-lines.mjs";
 
 const args = process.argv.slice(2);
 
 function profileHeader(text) {
-  const firstTable = /^\s*\[/m.exec(normalizeNewlines(text));
-  return (firstTable ? text.slice(0, firstTable.index) : text).trimEnd();
+  const lines = normalizeNewlines(text).split("\n");
+  return lines.slice(0, firstTableIndex(lines)).join("\n").trimEnd();
 }
 
 function mcpProfileTargetStates(templateTables) {
@@ -122,19 +123,15 @@ const managedRootKeys = new Set([
   "sandbox_mode"
 ]);
 
-// A TOML table header, with an optional trailing comment. An array-of-tables
-// header ([[x]]) gets a bracketed name so it never matches a managed table and
-// is never folded into the table before it.
-function tableHeader(line) {
-  const match = /^\s*(\[\[?)\s*([^\[\]]+?)\s*(\]\]?)\s*(?:#.*)?$/.exec(line);
-  if (!match) return null;
-  const isArray = match[1] === "[[";
-  if (isArray !== (match[3] === "]]")) return null;
-  // [mcp_servers."x"] and [mcp_servers.x] are the same table; treating them as
-  // two would append a duplicate definition and break the file.
-  const name = match[2].replace(/(["'])([A-Za-z0-9_-]+)\1/g, "$2");
-  return { name: isArray ? `[[${name}]]` : name, isArray };
-}
+// The user's own choices: a sync adds a key the template gained and leaves the
+// rest alone, except features.hooks: the guards run as hooks.
+const preferenceTables = new Set(["features", "memories", "agents", "windows"]);
+// Limits on what an agent's shell may see and write: a sync restores AgentChef's
+// value for each key it ships, keeps the user's other keys, and only ever adds
+// to the excluded variables.
+const safetyTables = new Set(["shell_environment_policy", "sandbox_workspace_write"]);
+// Two names Codex reads as one setting: never write the second beside the first.
+const keyAliases = new Map([["max_concurrent_threads_per_session", "max_threads"]]);
 
 function normalizeNewlines(text) {
   return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
@@ -144,24 +141,47 @@ function parseRootAssignments(text) {
   const normalized = normalizeNewlines(text);
   const assignments = new Map();
   const lines = normalized.split("\n");
-  for (const line of lines) {
-    if (/^\s*\[/.test(line)) break;
-    const match = /^\s*([A-Za-z0-9_.-]+)\s*=/.exec(line);
-    if (match) assignments.set(match[1], line);
+  for (const { key, text: line } of statements(lines.slice(0, firstTableIndex(lines)))) {
+    if (key) assignments.set(key, line);
   }
   return assignments;
+}
+
+function firstTableIndex(lines) {
+  const index = scanLines(lines).findIndex((entry) => entry.header);
+  return index < 0 ? lines.length : index;
+}
+
+// Tables a file defines without a header: `features.x = 1` or `windows = {}`.
+// Appending [features] or [windows] to it would define the table twice.
+function headerlessTables(text) {
+  const lines = normalizeNewlines(text).split("\n");
+  const dotted = new Set();
+  const inline = [];
+  const collect = (table, body) => {
+    for (const { path: keys, value } of statements(body)) {
+      if (!keys) continue;
+      const full = table ? [table, ...keys] : keys;
+      for (let end = table ? 2 : 1; end < full.length; end += 1) dotted.add(full.slice(0, end).join("."));
+      if (value.startsWith("{")) inline.push(full.join("."));
+    }
+  };
+  collect("", lines.slice(0, firstTableIndex(lines)));
+  for (const [name, block] of parseTables(text)) collect(name, block.split("\n").slice(1));
+  return (name) => dotted.has(name) || inline.some((table) => name === table || name.startsWith(`${table}.`));
 }
 
 function insertBeforeFirstTable(text, insertion) {
   const normalized = normalizeNewlines(text).trimEnd();
   if (!insertion) return normalized;
-  const firstTableMatch = /^\s*\[/m.exec(normalized);
-  if (!firstTableMatch) {
+  const lines = normalized.split("\n");
+  const firstTable = firstTableIndex(lines);
+  if (firstTable === lines.length) {
     return `${normalized}${normalized ? "\n\n" : ""}${insertion}`;
   }
 
-  const before = normalized.slice(0, firstTableMatch.index).trimEnd();
-  const after = normalized.slice(firstTableMatch.index).trimStart();
+  const before = lines.slice(0, firstTable).join("\n").trimEnd();
+  const after = lines.slice(firstTable).join("\n");
   return `${before}${before ? "\n\n" : ""}${insertion}\n\n${after}`;
 }
 
@@ -180,8 +200,7 @@ function parseTables(text) {
     tables.set(current, currentLines.slice(0, end).join("\n"));
   }
 
-  for (const line of lines) {
-    const match = tableHeader(line);
+  for (const { line, header: match } of scanLines(lines)) {
     if (match) {
       flush();
       current = match.name;
@@ -205,6 +224,19 @@ const templateRootAssignments = parseRootAssignments(template);
 const destinationRootAssignments = parseRootAssignments(destination);
 const templateTables = parseTables(template);
 const destinationTables = parseTables(destination);
+// Codex refuses `exclude` beside the newer `filters`. A config that uses
+// `filters`, in any of its three spellings, keeps it: AgentChef's hidden
+// variables are added there instead.
+const ENV_POLICY = "shell_environment_policy";
+const ENV_FILTERS = `${ENV_POLICY}.filters`;
+const hiddenVariables = [];
+if (destinationTables.has(ENV_FILTERS)
+  || statements((destinationTables.get(ENV_POLICY) || "").split("\n").slice(1)).some((entry) => entry.path?.[0] === "filters")) {
+  const lines = (templateTables.get(ENV_POLICY) || "").split("\n");
+  const entries = statements(lines.slice(1));
+  hiddenVariables.push(...entries.filter((entry) => entry.key === "exclude").flatMap((entry) => stringItems(entry.value)));
+  templateTables.set(ENV_POLICY, [lines[0], ...entries.filter((entry) => entry.key !== "exclude").map((entry) => entry.text)].join("\n"));
+}
 const missing = [];
 const missingRootAssignments = [];
 const removedDeprecatedFields = [];
@@ -214,6 +246,8 @@ const driftedManagedTables = [];
 const retiredRemovedTables = [];
 const retiredPendingTables = [];
 const retiredUserModifiedTables = [];
+const skippedTables = [];
+const definedWithoutHeader = headerlessTables(destination);
 const fullTemplateInstall = !destinationExists;
 
 // Tables earlier templates wrote, keyed by name, each with the sha256 of every
@@ -259,8 +293,7 @@ function normalizeManagedFields(text) {
     appsSeen = null;
   }
 
-  for (const line of lines) {
-    const tableMatch = tableHeader(line);
+  for (const { line, header: tableMatch } of scanLines(lines)) {
     if (tableMatch) {
       flushAppsDefaults();
       currentTable = tableMatch.name;
@@ -328,6 +361,53 @@ function templateBlockForDestination(tableName) {
     .join("\n");
 }
 
+// Lines of `filters` entries with every AgentChef exclusion present; `prefix` is
+// "filters." for entries spelled out in the parent table.
+function withHiddenVariables(entryLines, prefix) {
+  const missing = new Set(hiddenVariables);
+  const kept = statements(entryLines).map((entry) => {
+    const name = entry.path?.at(-1);
+    if (!hiddenVariables.includes(name) || entry.key !== `${prefix}${name}`) return entry.text;
+    missing.delete(name);
+    return stringItems(entry.value)[0] === "exclude" ? entry.text : `${prefix}${JSON.stringify(name)} = "exclude"`;
+  });
+  return [...kept, ...[...missing].map((name) => `${prefix}${JSON.stringify(name)} = "exclude"`)];
+}
+
+function withHiddenVariablesInline(entry) {
+  const pairs = [...entry.value.matchAll(/("[^"\n]*"|'[^'\n]*'|[A-Za-z0-9_-]+)\s*=\s*("[^"\n]*"|'[^'\n]*')/g)].map((match) => `${match[1]} = ${match[2]}`);
+  const merged = withHiddenVariables(pairs, "");
+  return merged.join() === pairs.join() ? entry.text : `filters = { ${merged.join(", ")} }`;
+}
+
+// The user's table with the template's keys merged in, or null for a table that
+// is replaced whole.
+function mergedByKey(tableName, currentLines, templateBlock) {
+  const safety = safetyTables.has(tableName);
+  if (!safety && !preferenceTables.has(tableName)) return null;
+  const wanted = new Map(statements(templateBlock.split("\n").slice(1)).filter((entry) => entry.key).map((entry) => [entry.key, entry]));
+  const kept = statements(currentLines.slice(1)).map((entry) => {
+    if (tableName === ENV_POLICY && entry.key === "filters") return withHiddenVariablesInline(entry);
+    if (keyAliases.has(entry.key)) wanted.delete(keyAliases.get(entry.key));
+    const ours = wanted.get(entry.key);
+    if (!ours) return entry.text;
+    wanted.delete(entry.key);
+    if (!safety && !(tableName === "features" && entry.key === "hooks")) return entry.text;
+    if (tableName === "shell_environment_policy" && entry.key === "exclude") {
+      const mine = stringItems(entry.value);
+      const missingItems = stringItems(ours.value).filter((item) => !mine.includes(item));
+      if (missingItems.length === 0) return entry.text;
+      return withAddedItems(entry.text, missingItems) ?? ours.text;
+    }
+    const bare = (value) => value.replace(/\s+#[^"'\n]*$/, "").trim();
+    return bare(entry.value) === bare(ours.value) ? entry.text : ours.text;
+  });
+  if (tableName === ENV_POLICY && !destinationTables.has(ENV_FILTERS) && statements(kept).some((entry) => entry.path?.length > 1 && entry.path[0] === "filters")) {
+    kept.splice(0, kept.length, ...withHiddenVariables(kept.join("\n").split("\n"), "filters."));
+  }
+  return [currentLines[0], ...kept, ...[...wanted.values()].map((entry) => entry.text)].join("\n").trimEnd();
+}
+
 function syncManagedTables(text) {
   const normalized = normalizeNewlines(text);
   const lines = normalized.split("\n");
@@ -392,7 +472,20 @@ function syncManagedTables(text) {
       currentLines = [];
       return;
     }
-    if (templateBlock && isManagedTable(currentTable)) {
+    const merged = currentTable === ENV_FILTERS
+      ? [currentLines[0], ...withHiddenVariables(currentLines.slice(1), "")].join("\n").trimEnd()
+      : templateBlock && mergedByKey(currentTable, currentLines, templateBlock);
+    if (merged) {
+      if (merged === currentBlock) {
+        next.push(...currentLines);
+      } else if (options.syncManagedTables) {
+        addUnique(updatedManagedTables, currentTable);
+        next.push(...merged.split("\n"));
+      } else {
+        addUnique(driftedManagedTables, currentTable);
+        next.push(...currentLines);
+      }
+    } else if (templateBlock && isManagedTable(currentTable)) {
       if (currentBlock !== templateBlock) {
         if (options.syncManagedTables) {
           addUnique(updatedManagedTables, currentTable);
@@ -411,8 +504,7 @@ function syncManagedTables(text) {
     currentLines = [];
   }
 
-  for (const line of lines) {
-    const tableMatch = tableHeader(line);
+  for (const { line, header: tableMatch } of scanLines(lines)) {
     if (tableMatch) {
       flush();
       currentTable = tableMatch.name;
@@ -429,6 +521,10 @@ function syncManagedTables(text) {
 for (const [tableName, tableText] of templateTables.entries()) {
   if (!isManagedTable(tableName)) continue;
   if (destinationTables.has(tableName)) continue;
+  if (definedWithoutHeader(tableName)) {
+    skippedTables.push(tableName);
+    continue;
+  }
   missing.push({ tableName, tableText });
 }
 
@@ -452,6 +548,7 @@ const report = {
   addedRootKeyCount: missingRootAssignments.length,
   addedTables: missing.map((entry) => entry.tableName),
   addedTableCount: missing.length,
+  skippedTables,
   removedDeprecatedFields,
   updatedManagedFields,
   updatedManagedTables,
@@ -480,6 +577,9 @@ if (fullTemplateInstall && !options.dryRun) {
   fs.writeFileSync(destinationPath, next, "utf8");
 }
 
+if (skippedTables.length > 0) {
+  console.error(`Left as you wrote them, without AgentChef's defaults (defined without a [table] header): ${skippedTables.join(", ")}`);
+}
 if (options.json) {
   console.log(JSON.stringify(report, null, 2));
 } else if (fullTemplateInstall && options.dryRun) {
