@@ -54,10 +54,21 @@ Planı ancak inceledikten sonra uygula:
 npm run chef -- --processes --cleanup-stale --apply --no-log
 ```
 
-Yalnız canlı sahibi (Codex ya da Claude Code oturumu, veya Serena havuz yöneticisi) olmayan, bekleme süresi dolmuş lokal MCP ağaçları aday
-olur. Aktif Codex ağaçları ve ilgisiz runtime'lar dışarıda kalır. Durdurmadan
+Bir süreç yalnız neyle başlatıldığına bakılarak lokal MCP sayılır:
+çalıştırılabilir dosyası ile betik, modül ya da paket argümanı (`npx`,
+`cmd /c`, `sh -c`, paketi veya `mcp-launch.mjs` dosyasını çalıştıran `node`,
+`uvx`, `python -m` ya da sunucunun kendi ikilisi). Komut satırının başka bir
+yerinde geçen sunucu adı (açık bir dosya, bir build bayrağı) sayılmaz;
+tanınmayan başlatma biçimine dokunulmaz.
+
+Yalnız bekleme süresi dolmuş lokal MCP ağaçları, o da ağacı başlatan süreç yok
+olduysa aday olur: süreç tablosunda yoktur ya da PID'i artık daha yeni bir
+sürece aittir. Her türden canlı üst süreç (Codex ya da Claude Code oturumu,
+Serena havuz yöneticisi, başka bir editör, bir kabuk) kullanımda demektir.
+Bir porttan ya da HTTP üzerinden hizmet veren sunucu hiçbir zaman aday olmaz, çünkü
+istemcileri onun alt süreci değildir. İlgisiz runtime'lar dışarıda kalır. Durdurmadan
 hemen önce her aday taze bir süreç tablosuna karşı yeniden doğrulanır: aynı PID
-ve oluşturulma zamanı, hâlâ canlı bir sahibi yok, bekleme süresi hâlâ dolmuş.
+ve oluşturulma zamanı, hâlâ canlı bir üst süreci yok, bekleme süresi hâlâ dolmuş.
 Doğrulamayı geçemeyen ağaç atlanır; PID yeniden kullanılmışsa işlem güvenli
 biçimde durur. Aday varken hiçbiri durdurulamadıysa komut sıfırdan farklı kodla
 çıkar.
@@ -74,7 +85,10 @@ bir bekleme başlatır. Sahip kapandıktan sonra tarama süreç tablosunu okur v
 yalnızca sahibin başlattığı MCP ağaçlarını durdurur: sahibin PID'inin MCP imzası
 taşıyan doğrudan çocuğu, sahipten sonra oluşmuş ve sahibin PID'ini sonradan
 alan bir süreçten daha eski. Windows'ta durdurma `taskkill /T /F` ile yapılır;
-gizli bir Node süreci `/F` olmadan durmayı reddeder. Subagent lifecycle
+gizli bir Node süreci `/F` olmadan durmayı reddeder. Ağaçta MCP başlatma
+zincirine ait olmayan bir süreç (tarayıcı, geliştirme sunucusu) varsa `/T`
+kullanılmaz: yalnız MCP süreçleri tek tek durdurulur, gerisi çalışmaya devam
+eder. Elle temizlik de ağaçları aynı biçimde durdurur. Subagent lifecycle
 olaylarında çalışmaz; context eklemez, prompt metni okumaz, dosya silmez ve
 ilgisiz Node/Python süreçlerini taramaz.
 Codex `SessionEnd` için üç saniyelik bir üst sınır belgeler. Windows'ta bütün

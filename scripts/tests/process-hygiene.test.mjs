@@ -28,12 +28,12 @@ function fixtureProcesses() {
     proc(100, 1, "node.exe", "node C:\\tools\\@openai\\codex\\bin\\codex.js"),
     proc(101, 100, "codex.exe", "codex.exe app-server"),
     proc(200, 101, "cmd.exe", "cmd /c npx.cmd -y @playwright/mcp@0.0.76"),
-    proc(201, 200, "node.exe", "node @playwright/mcp/dist/index.js"),
+    proc(201, 200, "node.exe", "node C:\\npx\\node_modules\\@playwright\\mcp\\dist\\index.js"),
     proc(300, 1, "node.exe", "node C:\\workspace\\node_modules\\next\\dist\\bin\\next dev"),
     proc(400, 999, "cmd.exe", "cmd /c npx.cmd -y codebase-memory-mcp@0.8.1"),
-    proc(401, 400, "node.exe", "node codebase-memory-mcp/dist/index.js"),
+    proc(401, 400, "node.exe", "node C:\\npx\\node_modules\\codebase-memory-mcp\\dist\\index.js"),
     proc(500, 999, "cmd.exe", "cmd /c npx.cmd -y @upstash/context7-mcp@3.2.1", recent),
-    proc(501, 500, "node.exe", "node @upstash/context7-mcp/dist/index.js", recent),
+    proc(501, 500, "node.exe", "node C:\\npx\\node_modules\\@upstash\\context7-mcp\\dist\\index.js", recent),
     proc(600, 1, "node.exe", "node C:\\tools\\codex-chef-control\\dist\\mcp-server.mjs")
   ];
 }
@@ -196,9 +196,9 @@ test("separate same-server roots remain separate logical MCP instances", async (
     proc(100, 1, "node.exe", "node C:\\tools\\@openai\\codex\\bin\\codex.js"),
     proc(101, 100, "codex.exe", "codex.exe app-server"),
     proc(200, 101, "cmd.exe", "cmd /c npx.cmd -y @playwright/mcp@0.0.76"),
-    proc(201, 200, "node.exe", "node @playwright/mcp/dist/index.js"),
+    proc(201, 200, "node.exe", "node C:\\npx\\node_modules\\@playwright\\mcp\\dist\\index.js"),
     proc(210, 101, "cmd.exe", "cmd /c npx.cmd -y @playwright/mcp@0.0.76"),
-    proc(211, 210, "node.exe", "node @playwright/mcp/dist/index.js")
+    proc(211, 210, "node.exe", "node C:\\npx\\node_modules\\@playwright\\mcp\\dist\\index.js")
   ];
   const report = analyzeProcessSnapshot(processes, {
     now,
@@ -327,7 +327,7 @@ test("SessionEnd cleanup keeps same-server roots and process counts separate", a
   const startProcesses = [
     ...fixtureProcesses(),
     proc(210, 101, "cmd.exe", "cmd /c npx.cmd -y @playwright/mcp@0.0.76"),
-    proc(211, 210, "node.exe", "node @playwright/mcp/dist/index.js"),
+    proc(211, 210, "node.exe", "node C:\\npx\\node_modules\\@playwright\\mcp\\dist\\index.js"),
     proc(700, 701, "node.exe", "node codex-process-hygiene.mjs --session-end"),
     proc(701, 101, "cmd.exe", "cmd /c node codex-process-hygiene.mjs --session-end")
   ];
@@ -429,14 +429,14 @@ test("MCP servers a live Claude Code session started are active, never orphans",
     // A native Claude Code session with a context7 server.
     proc(700, 1, "claude.exe", "claude.exe"),
     proc(710, 700, "cmd.exe", "cmd /c npx.cmd -y @upstash/context7-mcp@4.1.1"),
-    proc(711, 710, "node.exe", "node @upstash/context7-mcp/dist/index.js"),
+    proc(711, 710, "node.exe", "node C:\\npx\\node_modules\\@upstash\\context7-mcp\\dist\\index.js"),
     // An npm-installed Claude Code session with a playwright server.
     proc(800, 1, "node.exe", "node C:\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js"),
     proc(810, 800, "cmd.exe", "cmd /c npx.cmd -y @playwright/mcp@0.0.83"),
-    proc(811, 810, "node.exe", "node @playwright/mcp/dist/index.js"),
+    proc(811, 810, "node.exe", "node C:\\npx\\node_modules\\@playwright\\mcp\\dist\\index.js"),
     // A tree whose owner is really gone: this one is still an orphan.
     proc(900, 999, "cmd.exe", "cmd /c npx.cmd -y codebase-memory-mcp@0.8.1"),
-    proc(901, 900, "node.exe", "node codebase-memory-mcp/dist/index.js")
+    proc(901, 900, "node.exe", "node C:\\npx\\node_modules\\codebase-memory-mcp\\dist\\index.js")
   ];
   const report = analyzeProcessSnapshot(snapshot, { now, orphanGraceMs: 60_000 });
 
@@ -593,4 +593,106 @@ test("session-end outcome records are capped at the newest 50", (t) => {
   assert.equal(names.length, 50);
   assert.equal(names[0], "1700000000011-aaaa.json");
   assert.ok(fs.existsSync(path.join(outcomes, "keep.txt")));
+});
+
+// The three shapes that a name match anywhere on the command line used to select
+// for "taskkill /T /F".
+const misfires = {
+  "an editor with a file named after a server open": [
+    proc(1000, 999, "Code.exe", "\"C:\\Programs\\Microsoft VS Code\\Code.exe\" \"D:\\notes\\chrome-devtools-mcp-guide.md\""),
+    proc(1001, 1000, "Code.exe", "\"C:\\Programs\\Microsoft VS Code\\Code.exe\" --type=renderer")
+  ],
+  "a playwright server another editor started and is using": [
+    proc(2000, 999, "Cursor.exe", "\"C:\\Programs\\cursor\\Cursor.exe\""),
+    proc(2001, 2000, "cmd.exe", "cmd /d /s /c npx.cmd -y @playwright/mcp@latest"),
+    proc(2002, 2001, "node.exe", "node C:\\npx\\node_modules\\@playwright\\mcp\\cli.js")
+  ],
+  "a build that only mentions a server name, with its dev server": [
+    proc(3000, 999, "cmd.exe", "cmd /c \"npm run build -- --external chrome-devtools-mcp && npm run dev\""),
+    proc(3001, 3000, "node.exe", "node C:\\app\\build.js --external chrome-devtools-mcp @playwright/mcp@0.0.83"),
+    proc(3002, 3000, "node.exe", "node C:\\app\\node_modules\\vite\\bin\\vite.js")
+  ]
+};
+
+function recorder(calls) {
+  return (command, args) => {
+    calls.push([command, args]);
+    return { status: 0, stdout: "", stderr: "" };
+  };
+}
+
+for (const [label, snapshot] of Object.entries(misfires)) {
+  test(`manual cleanup never selects ${label}`, async () => {
+    const { analyzeProcessSnapshot, terminateStaleCandidates } = await import(hygieneModuleUrl);
+    const report = analyzeProcessSnapshot(snapshot, { now });
+    const calls = [];
+    terminateStaleCandidates(report.cleanupCandidates, { processes: snapshot, now, platform: "win32", spawnSync: recorder(calls) });
+    assert.deepEqual(report.cleanupCandidates, []);
+    assert.deepEqual(calls, []);
+  });
+}
+
+test("truly orphaned AgentChef launches are still found, in every launch form", async () => {
+  const { analyzeProcessSnapshot } = await import(hygieneModuleUrl);
+  const launches = [
+    ["node.exe", "node C:/Users/user/agentchef/scripts/mcp-launch.mjs @upstash/context7-mcp@4.1.1", "context7"],
+    ["node.exe", "\"C:\\Program Files\\nodejs\\node.exe\" \"C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npx-cli.js\" -y chrome-devtools-mcp@1.10.1 --isolated", "chrome-devtools"],
+    ["cmd.exe", "C:\\WINDOWS\\system32\\cmd.exe /d /s /c npx.cmd -y @modelcontextprotocol/server-sequential-thinking@2026.8.31", "sequential-thinking"],
+    ["cmd.exe", "\"cmd\" /d /s /c \"set npm_config_cache=%LOCALAPPDATA%\\agentchef\\npm-cache\\codebase-memory && npx.cmd -y codebase-memory-mcp@0.8.1\"", "codebase-memory"],
+    ["cmd.exe", "C:\\WINDOWS\\system32\\cmd.exe /d /s /c mcp-server-sequential-thinking", "sequential-thinking"],
+    ["node.exe", "node C:\\c\\_npx\\a\\node_modules\\.bin\\..\\@playwright\\mcp\\cli.js --isolated", "playwright"],
+    ["codebase-memory-mcp.exe", "C:\\c\\codebase-memory-mcp.exe", "codebase-memory"],
+    ["MainThread", "node /home/user/.npm/_npx/a/node_modules/.bin/context7-mcp", "context7"],
+    ["npm", "exec @playw npm exec @playwright/mcp@0.0.83 --isolated", "playwright"],
+    ["sh", "sh -c chrome-devtools-mcp \"--isolated\"", "chrome-devtools"],
+    ["uv.exe", "uv.exe tool uvx --from git+https://github.com/oraios/serena.git@949a27e serena start-mcp-server", "serena"]
+  ];
+  const report = analyzeProcessSnapshot(launches.map(([name, commandLine], index) => proc(4000 + index, 999, name, commandLine)), { now });
+  assert.deepEqual(
+    report.cleanupCandidates.map((item) => [item.rootPid, item.server]).sort((a, b) => a[0] - b[0]),
+    launches.map(([, , server], index) => [4000 + index, server])
+  );
+});
+
+test("a live parent keeps a tree; a parent pid reused by a newer process does not", async () => {
+  const { analyzeProcessSnapshot } = await import(hygieneModuleUrl);
+  const child = proc(5001, 5000, "cmd.exe", "cmd /c npx.cmd -y @playwright/mcp@0.0.83");
+  const eligible = (parent) => analyzeProcessSnapshot([parent, child], { now }).cleanupCandidates.map((item) => item.rootPid);
+  assert.deepEqual(eligible(proc(5000, 1, "explorer.exe", "explorer.exe")), []);
+  assert.deepEqual(eligible(proc(5000, 1, "explorer.exe", "explorer.exe", null)), [], "unknown start time: leave it");
+  assert.deepEqual(eligible(proc(5000, 1, "explorer.exe", "explorer.exe", recent)), [5001]);
+});
+
+test("a tree kill never reaches a process that is not itself a candidate", async () => {
+  const { analyzeProcessSnapshot, buildOwnerExitPlan, terminateCleanupPlan, terminateStaleCandidates } = await import(hygieneModuleUrl);
+  const processes = [
+    proc(6000, 999, "cmd.exe", "cmd /c npx.cmd -y @playwright/mcp@0.0.83"),
+    proc(6001, 6000, "node.exe", "node C:\\npx\\node_modules\\@playwright\\mcp\\cli.js"),
+    proc(6002, 6001, "chrome.exe", "chrome.exe --remote-debugging-pipe")
+  ];
+  const expected = [
+    ["taskkill.exe", ["/PID", "6001", "/F"]],
+    ["taskkill.exe", ["/PID", "6000", "/F"]]
+  ];
+  const manual = [];
+  terminateStaleCandidates(analyzeProcessSnapshot(processes, { now }).cleanupCandidates, { processes, now, platform: "win32", spawnSync: recorder(manual) });
+  assert.deepEqual(manual, expected);
+  const sweep = [];
+  terminateCleanupPlan(buildOwnerExitPlan(processes, { pid: 999, createdAt: old }), { processes, platform: "win32", spawnSync: recorder(sweep) });
+  assert.deepEqual(sweep, expected);
+});
+
+test("the SessionEnd sweep ignores owner children that only mention a server name", async () => {
+  const { buildOwnerExitPlan } = await import(hygieneModuleUrl);
+  const snapshot = misfires["a build that only mentions a server name, with its dev server"];
+  assert.deepEqual(buildOwnerExitPlan(snapshot, { pid: 999, createdAt: old }), []);
+});
+
+test("a server that listens on a port is never stale: its clients are not its children", async () => {
+  const { analyzeProcessSnapshot } = await import(hygieneModuleUrl);
+  const candidates = (commandLine) => analyzeProcessSnapshot([proc(700, 999, "node.exe", commandLine)], { now, orphanGraceMs: 60_000 }).orphanCandidates;
+  const script = "node C:\\npx\\node_modules\\@playwright\\mcp\\dist\\index.js";
+  assert.equal(candidates(script), 1);
+  assert.equal(candidates(`${script} --transport stdio`), 1);
+  for (const flags of ["--port 8931", "--port=8931", "--transport sse", "--transport=streamable-http"]) assert.equal(candidates(`${script} ${flags}`), 0, flags);
 });
