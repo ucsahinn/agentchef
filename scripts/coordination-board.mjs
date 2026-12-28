@@ -146,7 +146,7 @@ try {
         output({ ok: true, task });
         break;
       case "transition":
-        task = mutate(options.state, (current) => transitionTask(current, { taskId: options.task, status: options.status, verifiedBy: options["verified-by"], reason: options.reason, by: options.by, receipt: { summary: options["receipt-summary"], outcome: options["receipt-outcome"], artifactSha256: options["receipt-artifact-sha256"] }, actualArtifactSha256: artifactDigest(current, options.task) }));
+        task = mutate(options.state, (current) => transitionTask(current, { taskId: options.task, status: options.status, verifiedBy: options["verified-by"], reason: options.reason, by: options.by, receipt: { summary: options["receipt-summary"], outcome: options["receipt-outcome"], artifactSha256: options["receipt-artifact-sha256"] }, actualArtifactSha256: artifactDigest(current, options.task), allowOverlap: options.allowoverlap }));
         output({ ok: true, task });
         break;
       case "handoff":
@@ -215,7 +215,7 @@ try {
         break;
       }
       case "renew-lease":
-        task = mutate(options.state, (current) => renewLease(current, { taskId: options.task, minutes: options.minutes, by: options.by }));
+        task = mutate(options.state, (current) => renewLease(current, { taskId: options.task, minutes: options.minutes, by: options.by, allowOverlap: options.allowoverlap }));
         output({ ok: true, task });
         break;
       case "add-evidence": {
@@ -229,7 +229,9 @@ try {
         break;
       case "ready": {
         const state = readState(options.state);
-        const ready = state.tasks.filter((entry) => entry.status === "todo" && scopeConflicts(state, entry).length === 0)
+        // A queued card without a lease holds nothing yet; counting it would hide both of two overlapping todo cards.
+        const holds = ({ taskId }) => { const other = state.tasks.find((entry) => entry.id === taskId); return other.status !== "todo" || Date.parse(other.leaseUntil || "") > Date.now(); };
+        const ready = state.tasks.filter((entry) => entry.status === "todo" && !scopeConflicts(state, entry).some(holds))
           .sort((a, b) => (Number(a.priority ?? 0) - Number(b.priority ?? 0)) || String(a.createdAt).localeCompare(String(b.createdAt)));
         output({ ok: true, tasks: ready, note: "Board schema has no dependency field; todo cards are filtered by active write-scope conflicts." });
         break;

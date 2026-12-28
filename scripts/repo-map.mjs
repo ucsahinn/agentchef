@@ -78,10 +78,13 @@ export function buildRepoMap(directory, budgetTokens) {
   const limit = Math.max(0, Math.floor(budgetTokens * CHARS_PER_TOKEN));
   let out = "";
   let shown = 0;
+  // Once something has to be left out, the closing count needs its own room.
+  const full = ranked.reduce((size, item) => size + `${item.rel}\n  ${item.symbols.join(", ")}\n`.length, out.length);
+  const cap = full <= limit ? limit : limit - `(+${ranked.length} more files omitted by budget)\n`.length;
   for (const item of ranked) {
     const block = `${item.rel}\n  ${item.symbols.join(", ")}\n`;
-    if (out.length + block.length > limit) {
-      const room = limit - out.length - item.rel.length - 6;
+    if (out.length + block.length > cap) {
+      const room = cap - out.length - item.rel.length - 6;
       if (shown === 0 && room > 8) out += `${item.rel}\n  ${item.symbols.join(", ").slice(0, room)}\n`;
       break;
     }
@@ -90,7 +93,7 @@ export function buildRepoMap(directory, budgetTokens) {
   }
   const omitted = ranked.length - shown;
   const trailer = omitted > 0 ? `(+${omitted} more files omitted by budget)\n` : "";
-  return (out + trailer).slice(0, Math.max(limit, trailer.length));
+  return out.slice(0, Math.max(0, limit - trailer.length)) + trailer;
 }
 
 function main(argv) {

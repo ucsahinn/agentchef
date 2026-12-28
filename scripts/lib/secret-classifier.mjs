@@ -15,7 +15,8 @@ const SECRET_PATTERNS = [
   ["aws-access-key", /\bAKIA[0-9A-Z]{16}\b/],
   ["bearer-token", /\bbearer\s+[A-Za-z0-9._~+/-]{20,}=*/i],
   ["jwt", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
-  ["url-credentials", /\b[a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:[^\s@/]+@/i],
+  // The scheme is bounded: unbounded, a long "a.a.a." run takes quadratic time.
+  ["url-credentials", /[a-z][a-z0-9+.-]{0,30}:\/\/[^\s:@/]+:[^\s@/]+@/i],
   // Last, so a key-shaped value is reported as the key it is. A quote may close
   // the name (JSON) and an underscore may precede it (DB_PASSWORD).
   ["labeled-secret", new RegExp(String.raw`${LABEL}(?!${REFERENCE})[^\s]{12,}`, "i")]

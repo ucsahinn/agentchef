@@ -54,6 +54,11 @@ function safeId(value, label) {
   return text;
 }
 
+// A path starts at a boundary, so the slash in "and/or" or "UI/UX" is not one. A folder name may hold spaces: a quoted
+// path is taken whole, a later word joins when a separator follows it, and a home folder keeps up to two name words.
+const QUOTED_PATH = /(["'`])(?:[A-Za-z]:[\\/]|\\\\|\/(?!\s))[^"'`\n]*\1/g;
+const BARE_PATH = /(?<![\p{L}\p{N}_.\-\/\\])(?:(?:[A-Za-z]:)?[\\/](?:Users|home)[\\/][^\s"'\\/]+(?: +\p{Lu}\p{Ll}+){0,2}|[A-Za-z]:[\\/]|\\\\|\/(?=[^\s"']))[^\s"']*(?:(?: +(?:[^\s"'\\/]+(?: +[^\s"'\\/]+){0,2}\\|[\p{Lu}(][^\s"'\\/]*(?: +[\p{Lu}(][^\s"'\\/]*){0,2}\/))[^\s"']*)*/gu;
+
 function redactText(value) {
   // Classify the whole text first: a secret straddling the cut-off would
   // otherwise be stored in part.
@@ -61,7 +66,7 @@ function redactText(value) {
   const category = secretLikeCategory(full);
   let text = full.slice(0, 1000);
   if (category) fail(`Coordination content contains a ${category} and was rejected.`);
-  text = text.replace(/(?:[A-Za-z]:\\|\\\\|\/)[^\s"']+/g, "[redacted-path]");
+  text = text.replace(QUOTED_PATH, "$1[redacted-path]$1").replace(BARE_PATH, "[redacted-path]");
   text = text.replace(/\b(?:token|api[_-]?key|password|secret)\s*[=:]\s*[^\s]+/gi, "[redacted-secret]");
   text = text.replace(/\b(?:session|memory)(?:[ _-]?(?:id|content|dump|transcript))?\s*[:=][^\n]*/gi, "[redacted-private-content]");
   return text;

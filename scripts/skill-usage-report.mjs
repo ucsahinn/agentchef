@@ -27,7 +27,10 @@ export function summarize(lines, skillNames) {
 }
 
 if (invokedDirectly(import.meta.url)) {
-  const file = process.argv.includes("--file") ? process.argv[process.argv.indexOf("--file") + 1] : usageFile();
+  const flag = process.argv.indexOf("--file");
+  const given = flag >= 0 ? process.argv[flag + 1] : null;
+  if (flag >= 0 && (!given || given.startsWith("--"))) { console.error("--file needs a path."); process.exit(2); }
+  const file = given || usageFile();
   const names = fs.readdirSync(path.join(root, "plugins", "agentchef", "skills")).sort();
   let lines = [];
   try { lines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean); } catch { lines = []; }

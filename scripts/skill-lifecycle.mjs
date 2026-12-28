@@ -15,11 +15,11 @@ try {
   if (!options.ledger || !options.source) throw new Error('--source and --ledger are required.');
   const root = fs.realpathSync(process.cwd()), ledger = path.resolve(options.ledger);
   const relative = path.relative(root, ledger);
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Ledger must stay inside the working repository.');
+  if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error('Ledger must stay inside the working repository.');
   let ancestor = path.dirname(ledger);
   while (!fs.existsSync(ancestor)) ancestor = path.dirname(ancestor);
   const realAncestor = fs.realpathSync(ancestor), ancestorRelative = path.relative(root, realAncestor);
-  if (ancestorRelative.startsWith('..') || path.isAbsolute(ancestorRelative)) throw new Error('Linked ledger directories are forbidden.');
+  if (ancestorRelative === '..' || ancestorRelative.startsWith(`..${path.sep}`) || path.isAbsolute(ancestorRelative)) throw new Error('Linked ledger directories are forbidden.');
   for (let current = path.dirname(ledger); current !== root && current !== path.dirname(current); current = path.dirname(current)) {
     if (fs.existsSync(current) && fs.lstatSync(current).isSymbolicLink()) throw new Error('Linked ledger directories are forbidden.');
   }

@@ -161,6 +161,8 @@ export function contractSchema(kind) {
 // worker can run. Referenced files come from Goal and Evidence only; anything inside the write scope may be created by
 // the worker and is not required to exist yet.
 const RUNNERS = /^(?:npm(?:\.cmd)?|npx(?:\.cmd)?|node|pnpm|yarn|bun|deno|pytest|python3?|pip|cargo|go|dotnet|godot|git|rg|make|gradle|mvn|pwsh|powershell|bash|sh|tsc|eslint|vitest|jest|coordination-board|team-run)\b/i;
+// Product names spelled like a file. Only the capitalised product spelling is skipped, and never with a folder before it.
+const PRODUCT_NAMES = new Set(["Node.js", "Next.js", "Nuxt.js", "Vue.js", "React.js", "Express.js", "Nest.js", "Three.js", "Chart.js", "D3.js", "Ember.js", "Backbone.js", "Alpine.js", "Moment.js"]);
 const PATH_TOKEN = /(?:^|[\s`'"(\[])((?:[A-Za-z0-9_.@-]+\/)+[A-Za-z0-9_.@-]+\.[A-Za-z0-9]{1,6}|[A-Za-z0-9_@-][A-Za-z0-9_.@-]*\.(?:mjs|cjs|js|ts|tsx|jsx|json|md|toml|ya?ml|py|gd|cs|ps1|sh|sql|html|css|tscn))(?=$|[\s`'",;)\]:])/g;
 
 export function doneWhenCommands(text) {
@@ -181,6 +183,7 @@ export function briefReferencedFiles(fields, writeScope = []) {
     for (const match of String(text ?? "").matchAll(PATH_TOKEN)) {
       const file = match[1].replaceAll("\\", "/").replace(/^\.\//, "");
       if (/^(?:[A-Za-z]:|~|\/)/.test(file) || file.includes("://") || file.split("/").includes("..")) continue;
+      if (PRODUCT_NAMES.has(match[1])) continue;
       if (scope.some((entry) => file === entry || file.startsWith(`${entry}/`))) continue;
       found.add(file);
     }

@@ -122,7 +122,8 @@ export function parseExecEvent(line, result) {
   try { event = JSON.parse(line); } catch { return false; }
   const type = event.type || event.event;
   if (type === "thread.started" && event.thread_id) result.threadId = event.thread_id;
-  if (type === "turn.completed") result.turns = (result.turns || 0) + 1;
+  // A reconnect notice arrives as an "error" event; a turn that then completes did not fail.
+  if (type === "turn.completed") { result.turns = (result.turns || 0) + 1; result.failure = null; }
   if (type === "turn.completed" && event.usage) result.usage = event.usage;
   if (type === "item.completed") {
     result.items.push(event.item);
@@ -157,15 +158,64 @@ export function workerMcpOverrides(template = fs.readFileSync(new URL('../../tem
 // Only table headers are read; values never leave the file.
 export const WORKER_ALLOWED_MCP = Object.freeze([]);
 export const WORKER_ALLOWED_PLUGIN_PREFIXES = Object.freeze(["agentchef@"]);
-export function userConfigTables(text) {
-  const servers = new Set(); const plugins = new Set();
-  for (const line of String(text || "").split(/\r?\n/)) {
-    const server = /^\s*\[mcp_servers\.(?:"([^"\]]+)"|([A-Za-z0-9_-]+))\]\s*(?:#.*)?$/.exec(line);
-    if (server) servers.add(server[1] ?? server[2]);
-    const plugin = /^\s*\[plugins\."([^"\]]+)"\]\s*(?:#.*)?$/.exec(line);
-    if (plugin) plugins.add(plugin[1]);
+// Every key path a TOML text defines through table headers, dotted keys and inline tables. A server can be written any
+// of those ways; strings and comments are skipped, so text inside them never counts as a definition.
+function tomlKeyPaths(text) {
+  const source = String(text || ""), paths = [];
+  let at = 0, table = [];
+  const skipString = () => {
+    const quote = source[at], end = source.startsWith(quote.repeat(3), at) ? quote.repeat(3) : quote;
+    at += end.length;
+    while (at < source.length && !source.startsWith(end, at)) at += quote === '"' && source[at] === "\\" ? 2 : 1;
+    at += end.length;
+  };
+  const skipBlank = (newlines) => {
+    while (at < source.length) {
+      if (source[at] === "#") while (at < source.length && source[at] !== "\n") at += 1;
+      else if (" \t\r\uFEFF".includes(source[at]) || (newlines && source[at] === "\n")) at += 1;
+      else return;
+    }
+  };
+  const readKey = () => {
+    const parts = [];
+    for (;;) {
+      skipBlank(false);
+      if (source[at] === '"' || source[at] === "'") { const start = at; skipString(); parts.push(source.slice(start + 1, at - 1)); }
+      else { const bare = /[A-Za-z0-9_-]+/y; bare.lastIndex = at; const match = bare.exec(source); if (!match) return parts; parts.push(match[0]); at = bare.lastIndex; }
+      skipBlank(false);
+      if (source[at] !== ".") return parts;
+      at += 1;
+    }
+  };
+  const readValue = (prefix) => {
+    skipBlank(false);
+    const open = source[at];
+    if (open === "{" || open === "[") {
+      const close = open === "{" ? "}" : "]";
+      at += 1;
+      while (at < source.length) {
+        skipBlank(true);
+        if (source[at] === close) { at += 1; return; }
+        const before = at;
+        if (open === "[") readValue([null]);
+        else { const key = readKey(); if (key.length && source[at] === "=") { at += 1; paths.push([...prefix, ...key]); readValue([...prefix, ...key]); } }
+        if (at === before) at += 1;
+      }
+    } else if (open === '"' || open === "'") skipString();
+    else while (at < source.length && !",}]#\n".includes(source[at])) at += 1;
+  };
+  while (at < source.length) {
+    skipBlank(true);
+    if (source[at] === "[") { at += source[at + 1] === "[" ? 2 : 1; table = readKey(); paths.push(table); }
+    else { const key = readKey(); if (key.length && source[at] === "=") { at += 1; paths.push([...table, ...key]); readValue([...table, ...key]); } }
+    while (at < source.length && source[at] !== "\n") at += 1;
   }
-  return { servers: [...servers], plugins: [...plugins] };
+  return paths;
+}
+export function userConfigTables(text) {
+  const paths = tomlKeyPaths(text);
+  const names = (root) => [...new Set(paths.filter((keys) => keys[0] === root && keys.length > 1).map((keys) => keys[1]))];
+  return { servers: names("mcp_servers"), plugins: names("plugins") };
 }
 const TOML_BARE_KEY = /^[A-Za-z0-9_-]+$/;
 const TOML_QUOTED_KEY = /^[A-Za-z0-9_.@:\/-]+$/;
@@ -273,12 +323,15 @@ export function withoutStoreAliases(value) {
 
 export function workerEnv({ runId, taskId, worktree, role, boardState, resources }, env = process.env, platform = process.platform) {
   const allow = new Set(String(env.AGENTCHEF_TEAM_WORKER_ENV_ALLOW ?? "").split(",").map((name) => name.trim()).filter(Boolean));
-  const safe = /^(?:OPENAI_API_KEY|CODEX_API_KEY|AZURE_OPENAI_API_KEY|CODEX_HOME|CODEX_[A-Z0-9_]*|AGENTCHEF_[A-Z0-9_]*|PATH|SystemRoot|TEMP|TMP|HOME|USERPROFILE|APPDATA|LOCALAPPDATA)$/i;
-  const sensitive = /(TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|PRIVATE_KEY|_KEY$|_PAT$|COOKIE|SESSION)/i;
+  // The key and the login variables Codex documents are kept by exact name; other CODEX_ and AGENTCHEF_ names are filtered.
+  const safe = /^(?:OPENAI_API_KEY|CODEX_API_KEY|CODEX_ACCESS_TOKEN|AZURE_OPENAI_API_KEY|CODEX_HOME|PATH|SystemRoot|TEMP|TMP|HOME|USERPROFILE|APPDATA|LOCALAPPDATA)$/i;
+  const sensitive = /(TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|PRIVATE_KEY|ACCESS_KEY|_KEY$|APIKEY$|_PAT$|_PWD$|_PASS$|^SSHPASS$|_AUTH$|_DSN$|CONNECTION_?STRING|(?:DATABASE|DB|REDIS|MONGO|MONGODB|POSTGRES|POSTGRESQL|MYSQL|AMQP)_?(?:URL|URI)$|COOKIE|SESSION|^(?:CODEX|AGENTCHEF)_.*KEY)/i;
+  // A URL with a password in it is a credential whatever its name; proxy variables are how Codex reaches the network.
+  const credentialUrl = (name, value) => !/^(?:https?|all|ftp|no)_proxy$/i.test(name) && /^[a-z][a-z0-9+.-]*:\/\/[^/?#\s@]*:[^/?#\s@]+@/i.test(String(value));
   const result = {};
   for (const [name, value] of Object.entries(env)) {
     if (name === "BEYIN_CHILD") continue;
-    if (!sensitive.test(name) || safe.test(name) || allow.has(name)) result[name] = value;
+    if ((!sensitive.test(name) && !credentialUrl(name, value)) || safe.test(name) || allow.has(name)) result[name] = value;
   }
   delete result.AGENTCHEF_TEAM_WORKER_ENV_ALLOW;
   if (platform === "win32") for (const name of Object.keys(result)) if (name.toLowerCase() === "path") result[name] = withoutStoreAliases(result[name]);
@@ -401,6 +454,9 @@ export function spawnCodexExec({ prompt, worktree, runDir, schema, output, runId
       if (result.exitCode !== 0 && !result.failure) { const rawMessage = stderr.trim() || result.finalMessage || `Codex exited with ${result.exitCode ?? result.signal}`; result.failure = { kind: classifyFailure(rawMessage), message: safeFailureMessage(rawMessage) }; }
       resolve({ ...result });
     };
+    // Decode across chunk boundaries: a split multi-byte character (Turkish text) must not turn into U+FFFD.
+    child.stdout?.setEncoding?.("utf8");
+    child.stderr?.setEncoding?.("utf8");
     child.stdout?.on("data", (chunk) => {
       const text = String(chunk);
       noteActivity();

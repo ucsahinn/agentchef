@@ -119,7 +119,10 @@ function normalizeScope(scope, repo) {
   return raw.map((entry) => {
     const value = String(entry).trim().replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
     if (!value || path.posix.isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.split("/").includes("..")) throw new Error(`Invalid repository-relative write scope: ${entry}`);
-    return value.replace(/\/$/, "") || ".";
+    // "src/**" means the src folder. Scopes are paths, not globs: any other wildcard would match no file at collect.
+    const folder = value.replace(/(?:(?:^|\/)\*\*)+\/?$/, "").replace(/\/$/, "") || ".";
+    if (/[*?]/.test(folder)) throw new Error(`Invalid repository-relative write scope: ${entry} (name a file or a folder; only a trailing /** is read as that folder)`);
+    return folder;
   });
 }
 function containsPath(parent, candidate) {
@@ -251,6 +254,7 @@ function planCommand(options) {
 // Snapshot of a dirty working tree: tracked changes plus untracked, non-ignored files, written through a temporary
 // index into a commit on refs/agentchef/snapshots/<runId>. The user's branch, HEAD, index and files are not touched.
 const SNAPSHOT_SECRET_NAME = /(^|\/)(\.env(\..*)?|.*\.(pem|key|p12|pfx|keystore)|id_(rsa|dsa|ecdsa|ed25519)|\.npmrc|\.netrc|credentials(\.json)?|auth\.json)$/i;
+const SNAPSHOT_TEMPLATE_NAME = /(^|\/)\.env(\.[A-Za-z0-9_-]+)?\.(example|sample|template)$/i;
 function createSnapshot(repo, runId) {
   const ref = `refs/agentchef/snapshots/${runId}`;
   const indexFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-snapshot-")), "index");
@@ -261,7 +265,9 @@ function createSnapshot(repo, runId) {
     run(["add", "--all", "--", "."]);
     // A tracked credential file with local edits counts too: its new content would reach the workers' worktrees.
     const changed = run(["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--no-renames", "-z", "--diff-filter=d", "HEAD"]).split("\0").filter(Boolean);
-    const secretLike = changed.filter((file) => SNAPSHOT_SECRET_NAME.test(file));
+    // A template is allowed by its exact name, and only while its staged content holds no secret.
+    const template = (file) => SNAPSHOT_TEMPLATE_NAME.test(file) && !secretLikeCategory(run(["show", `:${file}`]), { filePath: file });
+    const secretLike = changed.filter((file) => SNAPSHOT_SECRET_NAME.test(file) && !template(file));
     if (secretLike.length) throw new Error(`Snapshot refused: new or changed ${secretLike.join(", ")} look like credential files; add them to .gitignore, restore them, or move them out first.`);
     const tree = run(["write-tree"]);
     const commit = run(["commit-tree", tree, "-p", "HEAD", "-m", `agentchef team-run snapshot ${runId}`]);
@@ -457,7 +463,10 @@ async function statusCommand(options) {
   const warnings = [];
   for (const worker of run.workers) {
     if (!worker.worktree || !fs.existsSync(worker.worktree)) continue;
-    const changed = porcelainPaths(worker.worktree);
+    // A dependent worktree also holds its predecessors' patches; only what differs from them is this worker's change.
+    let changed = null;
+    if (worker.deliveryBase) try { changed = deliveryPatch(worker, worker.deliveryBase, path.join(path.dirname(runFile(options.state, options.run)), run.runId, "reports")).paths; } catch { /* fall back to the worktree status */ }
+    changed ||= porcelainPaths(worker.worktree);
     const outside = changed.filter((file) => !pathWithinScope(file, worker.writeScope));
     if (outside.length) warnings.push({ taskId: worker.taskId, outsideScope: outside });
   }
@@ -709,11 +718,11 @@ function earlyDeliveryProblem(worker, base, resultPath) {
   if (worker.sandbox === "read-only" || !worker.worktree || !base) return null;
   let tracked, untracked;
   try {
-    tracked = git(["-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-textconv", base], worker.worktree);
+    tracked = git(["-c", "core.quotePath=false", "diff", ...PATCH_FORMAT, "--no-ext-diff", "--no-textconv", base], worker.worktree);
     untracked = git(["ls-files", "--others", "--exclude-standard"], worker.worktree).split(/\r?\n/).filter(Boolean);
   } catch { return null; }
   if (!tracked && !untracked.length) return reportsNoChange(readHandoffQuietly(resultPath)) ? null : { kind: "empty" };
-  const added = untracked.map((name) => { let text = ""; try { const stat = fs.statSync(path.join(worker.worktree, name)); if (stat.isFile() && stat.size <= 1_000_000) text = fs.readFileSync(path.join(worker.worktree, name), "utf8"); } catch { /* unreadable */ } return [`+++ b/${name}`, "@@ -0,0 +1 @@", ...text.split(/\r?\n/).map((line) => `+${line}`)].join("\n"); });
+  const added = untracked.map((name) => { let text = ""; try { const stat = fs.statSync(path.join(worker.worktree, name)); if (stat.isFile() && stat.size <= 1_000_000) text = fs.readFileSync(path.join(worker.worktree, name), "utf8"); } catch { /* unreadable */ } return [`diff --git a/${name} b/${name}`, `+++ b/${name}`, "@@ -0,0 +1 @@", ...text.split(/\r?\n/).map((line) => `+${line}`)].join("\n"); });
   const secret = findAddedSecret([tracked, ...added].join("\n"));
   return secret ? { kind: "secret", file: secret.file, line: secret.line, category: secret.category } : null;
 }
@@ -767,6 +776,7 @@ function stopRecordedWorker(worker) {
 }
 function abortCommand(options) {
   const file = runFile(options.state, options.run); const run = readRun(options.state, options.run);
+  if (["merged", "completed"].includes(run.status)) throw new Error(`Run ${run.runId} is already ${run.status}; abort changes nothing. Use cleanup to remove its worktrees.`);
   const reason = options.reason || "cancelled by conductor"; assertTeamTextSafe(reason);
   const startLock = path.join(path.dirname(file), run.runId, "start.lock");
   if (fs.existsSync(startLock) && !teamOperationLockIsStale(startLock)) {
@@ -809,6 +819,8 @@ function porcelainPaths(cwd) {
   }
   return [...new Set(paths)];
 }
+// A user's diff settings (noprefix, color, context) must not reshape a patch that is applied or scanned later.
+const PATCH_FORMAT = ["--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--unified=3"];
 const BOARD_EVIDENCE_LIMIT = 1900;
 function boardEvidence(text) {
   const value = String(text);
@@ -818,24 +830,27 @@ function boardEvidence(text) {
   return `${value.slice(0, cut)} [truncated: ${value.length} characters; full text in the worker report]`;
 }
 function committedPaths(cwd, base) {
-  return [...new Set(gitBytes(["-c", "core.quotePath=false", "diff", "--name-only", "-z", base, "HEAD"], cwd).toString("utf8").split("\0").filter(Boolean).map((item) => item.replace(/\\/g, "/")))];
+  return [...new Set(gitBytes(["-c", "core.quotePath=false", "diff", "--no-renames", "--name-only", "-z", base, "HEAD"], cwd).toString("utf8").split("\0").filter(Boolean).map((item) => item.replace(/\\/g, "/")))];
 }
-function deliveryPatch(worker, base, directory) {
+function deliveryPatch(worker, base, directory, { scan = false } = {}) {
   fs.mkdirSync(directory, { recursive: true });
   const index = path.join(directory, `${worker.taskId}.${crypto.randomUUID()}.index`);
   const command = args => execFileSync('git', args, { cwd: worker.worktree, env: { ...process.env, GIT_INDEX_FILE: index }, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     command(['read-tree', base]); command(['add', '-A']);
-    return { patch: command(['diff', '--cached', '--binary', '--full-index', '--no-ext-diff', '--no-textconv', base]), paths: command(['diff', '--cached', '--name-only', '-z', base]).toString('utf8').split('\0').filter(Boolean) };
+    return { patch: command(['diff', '--cached', ...PATCH_FORMAT, '--no-renames', '--binary', '--full-index', '--no-ext-diff', '--no-textconv', base]), paths: command(['diff', '--cached', '--no-renames', '--name-only', '-z', base]).toString('utf8').split('\0').filter(Boolean), secret: scan ? findBlobSecret(command, ['--cached', base]) : null };
   } finally { try { fs.rmSync(index, { force: true }); } catch {} }
 }
 function integrationPatchTree(cwd, before, patchFile, directory) {
   const index = path.join(directory, `integration-${crypto.randomUUID()}.index`);
   const command = args => execFileSync('git', args, { cwd, env: { ...process.env, GIT_INDEX_FILE: index, GIT_OPTIONAL_LOCKS: '0' }, encoding: 'utf8', maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   try {
-    command(['read-tree', before]); command(['apply', '--cached', patchFile]);
+    command(['read-tree', before]); command(['apply', '--cached', '--whitespace=nowarn', patchFile]);
     return command(['write-tree']);
   } finally { try { fs.rmSync(index, { force: true }); } catch {} }
+}
+function patchReverses(cwd, patchFile) {
+  try { git(["apply", "-R", "--check", "--index", "--whitespace=nowarn", patchFile], cwd); return true; } catch { return false; }
 }
 const SUPERVISOR_TICK_FAILURE_LIMIT = 5;
 function teamExecutionEnabled(env = process.env) {
@@ -854,17 +869,53 @@ function workerFinalPath(run, worker) {
   const candidates = [path.join(run.worktreeRoot, `${worker.taskId}.final.json`), path.join(worker.worktree, "final.json")];
   return candidates.find((candidate) => fs.existsSync(candidate));
 }
-function assertAddedDiffTextSafe(diff) {
-  const secret = findAddedSecret(diff);
+function assertNoSecret(secret) {
   if (secret) throw new Error(`Team content in ${secret.file}:${secret.line} contains a ${secret.category} and was rejected.`);
 }
+function assertAddedDiffTextSafe(diff) { assertNoSecret(findAddedSecret(diff)); }
+// A diff shows no lines for a file Git treats as binary (UTF-16 text, or a -diff attribute), yet the binary patch or the
+// merge still delivers it. Those blobs are read whole; one too large to scan is refused.
+const BLOB_SCAN_LIMIT = 16 * 1024 * 1024;
+const blobReader = (cwd) => (args) => gitBytes(args, cwd);
+function findBlobSecret(read, range) {
+  const diff = (format) => read(["-c", "core.quotePath=false", "diff", ...range, format, "-z", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv"]).toString("utf8").split("\0");
+  const binary = new Set(diff("--numstat").filter((entry) => entry.startsWith("-\t-\t")).map((entry) => entry.slice(4)));
+  const changes = diff("--raw");
+  for (let i = 0; i + 1 < changes.length; i += 2) {
+    const [, mode, , sha] = changes[i].split(" "), file = changes[i + 1];
+    if (mode === "000000" || mode === "160000") continue;
+    const size = Number(read(["cat-file", "-s", sha]).toString("utf8"));
+    const tooLarge = { file, line: 1, category: "binary blob too large to scan" };
+    if (binary.has(file) && size > BLOB_SCAN_LIMIT) return tooLarge;
+    const blob = read(["cat-file", "blob", sha]);
+    if (!binary.has(file) && !blob.includes(0)) continue; // its added lines are in the text diff
+    if (size > BLOB_SCAN_LIMIT) return tooLarge;
+    const secret = findSecretInBlob(blob, file);
+    if (secret) return secret;
+  }
+  return null;
+}
+function findSecretInBlob(blob, file) {
+  const utf8 = blob.toString("utf8"), even = blob.subarray(0, blob.length - (blob.length % 2));
+  // Dropping the NUL bytes also reads ASCII secrets in UTF-16 or UTF-32 text that starts at an odd offset.
+  for (const text of [utf8, utf8.replaceAll("\0", ""), even.toString("utf16le"), Buffer.from(even).swap16().toString("utf16le")]) {
+    const lines = text.split(/\r\n|\r|\n/);
+    for (let i = 0; i < lines.length; i += 1) {
+      const category = secretLikeCategory(lines[i], { filePath: file });
+      if (category) return { file, line: i + 1, category };
+    }
+  }
+  return null;
+}
 function findAddedSecret(diff) {
-  let file = "unknown", oldLine = 0, newLine = 0;
+  let file = "unknown", oldLine = 0, newLine = 0, inHeader = true;
   for (const line of String(diff).split(/\r?\n/)) {
-    if (line.startsWith("+++ ")) { file = line.slice(4).replace(/^b\//, ""); continue; }
-    if (line.startsWith("--- ")) continue;
+    // "+++ " and "--- " are headers only before the first hunk; inside one they are changed lines starting "++ " or "-- ".
+    if (line.startsWith("diff --")) { inHeader = true; continue; }
+    if (inHeader && line.startsWith("+++ ")) { file = line.slice(4).replace(/^b\//, ""); continue; }
+    if (inHeader && line.startsWith("--- ")) continue;
     const hunk = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-    if (hunk) { oldLine = Number(hunk[1]); newLine = Number(hunk[2]); continue; }
+    if (hunk) { oldLine = Number(hunk[1]); newLine = Number(hunk[2]); inHeader = false; continue; }
     if (line.startsWith("+")) {
       const category = secretLikeCategory(line.slice(1), { filePath: file });
       if (category) return { file, line: newLine, category };
@@ -908,7 +959,7 @@ function collectCommandLocked(options) {
     try { handoff = parseWorkerHandoff(fs.readFileSync(final, "utf8")).data; }
     catch (error) { partial = true; settleWorker(file, worker.taskId, "failed", 1, `invalid final handoff: ${error.message}`); releaseFailedWorkerLease(options.state, worker.taskId); continue; }
     const warnings = collectWarnings(file, run, worker, handoff);
-    const delivery = worker.sandbox === 'read-only' ? null : deliveryPatch(worker, worker.deliveryBase || run.baseCommit, path.join(path.dirname(file), run.runId, 'reports'));
+    const delivery = worker.sandbox === 'read-only' ? null : deliveryPatch(worker, worker.deliveryBase || run.baseCommit, path.join(path.dirname(file), run.runId, 'reports'), { scan: true });
     // A read-only worker that inherited patches is compared with what it inherited, not with the base commit.
     let changed = delivery ? delivery.paths : worker.deliveryBase ? deliveryPatch(worker, worker.deliveryBase, path.join(path.dirname(file), run.runId, 'reports')).paths : [...new Set([...committedPaths(worker.worktree, run.baseCommit), ...porcelainPaths(worker.worktree)])], priorCommit = null;
     if (worker.sandbox !== "read-only") {
@@ -956,6 +1007,7 @@ function collectCommandLocked(options) {
     try {
       // The temporary delivery index includes worker commits and dirty files without changing its real index.
       assertAddedDiffTextSafe(patch.toString("utf8"));
+      assertNoSecret(delivery.secret);
       assertTeamTextSafe(report); assertTeamTextSafe(evidenceText);
     } catch (error) {
       if (!/contains a .+ and was rejected\.$/.test(error.message)) throw error;
@@ -1025,9 +1077,14 @@ function runCheck(command, cwd, timeoutMs) {
   const parts = command.match(/(?:[^\s"]+|"[^"]*")+/g)?.map((part) => part.replace(/^"|"$/g, "")) || [];
   if (!parts.length) throw new Error("An integration check cannot be empty.");
   let invocation = { command: parts[0], args: parts.slice(1) };
-  if (process.platform === "win32" && /\.(?:cmd|bat)$/i.test(invocation.command)) invocation = cmdShimInvocation(invocation.command, invocation.args);
+  if (process.platform === "win32") {
+    // Node ignores PATHEXT, so "npm" or "npx" must be resolved to its .cmd shim. cmdShimInvocation refuses what cmd.exe would reinterpret.
+    const resolved = /[\\/.]/.test(invocation.command) ? invocation.command : resolveWindowsCli(invocation.command) || invocation.command;
+    try { invocation = /\.(?:cmd|bat)$/i.test(resolved) ? cmdShimInvocation(resolved, invocation.args) : { command: resolved, args: invocation.args }; }
+    catch (error) { return { command, status: 1, signal: null, stdout: "", stderr: "", error: error.message.split(":")[0] }; }
+  }
   const result = spawnSync(invocation.command, invocation.args, { cwd, encoding: "utf8", timeout: timeoutMs, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, windowsVerbatimArguments: invocation.options?.windowsVerbatimArguments });
-  const safeOutput = (value) => { try { return assertTeamTextSafe(String(value || "")).slice(0, 10_000); } catch { return "[sensitive command output omitted]"; } };
+  const safeOutput = (value) => { try { return assertTeamTextSafe(String(value || "")).slice(-10_000); } catch { return "[sensitive command output omitted]"; } };
   return { command, status: result.status ?? 1, signal: result.signal || null, stdout: safeOutput(result.stdout), stderr: safeOutput(result.stderr), error: result.error?.message ? safeOutput(result.error.message) : null };
 }
 function integrateCommand(options) {
@@ -1038,7 +1095,9 @@ function integrateCommandLocked(options) {
   const file = runFile(options.state, options.run);
   let run = readRun(options.state, options.run);
   if (options.recheck) return recheckIntegration(options, file, run);
-  if (run.status !== "collected") throw new Error(`Cannot integrate a run in ${run.status} state.${run.status === "integrated" && run.integration && !run.integration.ok ? " After repairing the integration branch, rerun its checks with --recheck." : ""}`);
+  // A failed integration can be run again for the workers that were not applied; integrated ones are never reapplied.
+  const retry = run.status === "integrated" && run.integration && !run.integration.ok && run.workers.some((worker) => ["conflict", "collected"].includes(worker.status));
+  if (run.status !== "collected" && !retry) throw new Error(`Cannot integrate a run in ${run.status} state.${run.status === "integrated" && run.integration && !run.integration.ok ? " After repairing the integration branch, rerun its checks with --recheck." : ""}`);
   const cwd = run.integrationWorktree || path.join(run.worktreeRoot, "_integration");
   if (!fs.existsSync(path.join(cwd, ".git"))) throw new Error("Integration worktree is missing.");
   if (run.integrationIntent) {
@@ -1048,7 +1107,7 @@ function integrateCommandLocked(options) {
       const patch = worker?.patchFile && fs.existsSync(worker.patchFile) ? fs.readFileSync(worker.patchFile) : null;
       const exactPendingPatch = head === intent.before && patch && crypto.createHash('sha256').update(patch).digest('hex') === intent.patchHash && worker.patchHash === intent.patchHash && git(['write-tree'], cwd) === intent.tree && !git(['diff', '--name-only'], cwd) && !git(['ls-files', '--others', '--exclude-standard'], cwd);
       if (!exactPendingPatch) throw new Error('Interrupted integration has unrelated uncommitted changes; inspect the preserved worktree.');
-      git(['apply', '-R', '--index', worker.patchFile], cwd);
+      git(['apply', '-R', '--index', '--whitespace=nowarn', worker.patchFile], cwd);
       if (git(['status', '--porcelain'], cwd)) throw new Error('Interrupted integration could not restore its exact base; inspect the preserved worktree.');
     }
     const committed = head !== intent.before && git(['rev-parse', 'HEAD^'], cwd) === intent.before && git(['rev-parse', 'HEAD^{tree}'], cwd) === intent.tree && git(['log', '-1', '--format=%s'], cwd) === intent.subject;
@@ -1057,6 +1116,10 @@ function integrateCommandLocked(options) {
     run = readRun(options.state, options.run);
   }
   if (git(['status', '--porcelain'], cwd)) throw new Error('Integration requires a clean worktree and index.');
+  if (retry && run.workers.some((worker) => worker.status === "conflict")) {
+    updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((worker) => worker.status === "conflict" ? { ...transitionWorker(worker, "collected"), outsideScope: [], failure: null } : worker), history: [...current.history, { at: now(), event: "integration_retry" }] }));
+    run = readRun(options.state, options.run);
+  }
   const merged = run.workers.filter(worker => worker.status === 'integrated').map(worker => worker.taskId), conflicts = [];
   for (const worker of run.workers.filter((entry) => entry.status === "collected")) {
     if (worker.sandbox === "read-only") {
@@ -1079,26 +1142,33 @@ function integrateCommandLocked(options) {
         if (crypto.createHash('sha256').update(patch).digest('hex') !== worker.patchHash) throw new Error('Collected delivery patch changed.');
         assertAddedDiffTextSafe(patch.toString('utf8'));
         writeReviewDiff(path.join(runDirectory, 'reports'), worker.taskId, patch);
-        git(['apply', '--check', '--index', worker.patchFile], cwd);
-        const before = git(['rev-parse', 'HEAD'], cwd);
-        const intent = { taskId: worker.taskId, before, tree: integrationPatchTree(cwd, before, worker.patchFile, path.dirname(file)), subject: 'feat(team-mode): ' + worker.taskId + ' integration', patchHash: worker.patchHash };
-        updateRunRecord(file, current => ({ ...current, integrationIntent: intent }));
-        git(['apply', '--index', worker.patchFile], cwd);
-        appliedPatch = worker.patchFile;
-        git(['-c', 'core.hooksPath=' + emptyHooks, 'commit', '--no-verify', '-m', intent.subject], cwd);
-        appliedPatch = null;
+        // The lead may have committed this delivery by hand since it conflicted; applying it again could duplicate lines.
+        const present = worker.conflictBase && git(['diff', '--name-only', '--no-renames', worker.conflictBase, 'HEAD', '--', ...worker.changedPaths], cwd) && patchReverses(cwd, worker.patchFile);
+        if (!present) {
+          git(['apply', '--check', '--index', '--whitespace=nowarn', worker.patchFile], cwd);
+          const before = git(['rev-parse', 'HEAD'], cwd);
+          const intent = { taskId: worker.taskId, before, tree: integrationPatchTree(cwd, before, worker.patchFile, path.dirname(file)), subject: 'feat(team-mode): ' + worker.taskId + ' integration', patchHash: worker.patchHash };
+          updateRunRecord(file, current => ({ ...current, integrationIntent: intent }));
+          git(['apply', '--index', '--whitespace=nowarn', worker.patchFile], cwd);
+          appliedPatch = worker.patchFile;
+          git(['-c', 'core.hooksPath=' + emptyHooks, 'commit', '--no-verify', '-m', intent.subject], cwd);
+          appliedPatch = null;
+        }
       } else git(["-c", 'core.hooksPath=' + emptyHooks, "merge", "--no-ff", "--no-edit", worker.branch], cwd);
       integrated = true;
-    } catch {
+    } catch (error) {
       if (appliedPatch) {
-        try { git(['apply', '-R', '--index', appliedPatch], cwd); } catch { throw new Error('Integration commit failed and its patch could not be reverted; inspect the preserved worktree before retrying.'); }
+        try { git(['apply', '-R', '--index', '--whitespace=nowarn', appliedPatch], cwd); } catch { throw new Error('Integration commit failed and its patch could not be reverted; inspect the preserved worktree before retrying.'); }
         updateRunRecord(file, current => ({ ...current, integrationIntent: null }));
         throw new Error('Integration commit failed; its patch was reverted. Repair Git identity or signing configuration and retry integrate.');
       }
       const paths = [...new Set([...conflictPaths(cwd), ...(worker.changedPaths || [])])];
       try { git(["merge", "--abort"], cwd); } catch { /* preserve the recorded conflict as the primary result */ }
       conflicts.push(...paths);
-      updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? withOutcome({ ...transitionWorker(item, "conflict"), outsideScope: [...new Set([...item.outsideScope, ...paths])] }) : item) }));
+      const detail = String(error?.stderr || error?.message || error).trim().split(/\r?\n/).slice(0, 5).join(" ").slice(0, 500);
+      const failure = secretLikeCategory(detail) ? "integration failed; the reason was withheld because it looks like it holds a secret" : `integration failed: ${detail}`;
+      const conflictBase = worker.conflictBase || git(["rev-parse", "HEAD"], cwd);
+      updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? withOutcome({ ...transitionWorker(item, "conflict"), outsideScope: [...new Set([...item.outsideScope, ...paths])], failure, conflictBase }) : item) }));
       appendRunLedger(runDirectory, run.runId, rulingLine(`${worker.taskId} not integrated: conflict on ${paths.join(", ") || "unknown paths"}`));
     }
     if (integrated) {
@@ -1118,15 +1188,16 @@ function integrateCommandLocked(options) {
     const result = runCheck(check, cwd, remaining); checks.push(result);
     if (result.status !== 0) checksOk = false;
   }
-  const diff = git(["-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-textconv", "--unified=0", run.baseCommit], cwd), stat = git(["-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-textconv", "--unified=0", "--stat", run.baseCommit], cwd);
+  const diff = git(["-c", "core.quotePath=false", "diff", ...PATCH_FORMAT, "--no-ext-diff", "--no-textconv", "--unified=0", run.baseCommit], cwd), stat = git(["-c", "core.quotePath=false", "diff", ...PATCH_FORMAT, "--no-ext-diff", "--no-textconv", "--unified=0", "--stat", run.baseCommit], cwd);
   assertAddedDiffTextSafe(diff); assertAddedDiffTextSafe(stat);
+  assertNoSecret(findBlobSecret(blobReader(cwd), [run.baseCommit, "HEAD"]));
   const integrationCommit = git(["rev-parse", "HEAD"], cwd);
   const runDir = path.join(path.dirname(file), run.runId); fs.mkdirSync(runDir, { recursive: true });
   fs.writeFileSync(path.join(runDir, "integration.diff"), diff, "utf8"); fs.writeFileSync(path.join(runDir, "integration.stat"), stat, "utf8");
   const ok = conflicts.length === 0 && checksOk && merged.length === run.workers.length;
   // H20: a worker that claimed passing tests while a host check failed.
   const claims = checksOk ? [] : run.workers.filter((item) => item.testsClaim).flatMap((item) => claimWarnings({ checks, testsClaim: true }).map((message) => `${item.taskId}: ${message}`));
-  updateRunRecord(file, (current) => ({ ...transitionRun(current, "integrated"), workers: current.workers.map((item) => merged.includes(item.taskId) && item.status === "collected" ? transitionWorker(item, "integrated") : item).map(withOutcome), integration: { worktree: cwd, merged, conflicts: [...new Set(conflicts)], checks, ok, diffStat: stat, commit: integrationCommit, ...(claims.length ? { claimWarnings: claims } : {}) }, history: [...current.history, { at: now(), event: "integration_complete" }, ...(claims.length ? [{ at: now(), event: "claim_check_warning", warnings: claims }] : [])] }));
+  updateRunRecord(file, (current) => ({ ...(current.status === "integrated" ? current : transitionRun(current, "integrated")), workers: current.workers.map((item) => merged.includes(item.taskId) && item.status === "collected" ? transitionWorker(item, "integrated") : item).map(withOutcome), integration: { worktree: cwd, merged, conflicts: [...new Set(conflicts)], checks, ok, diffStat: stat, commit: integrationCommit, ...(claims.length ? { claimWarnings: claims } : {}) }, history: [...current.history, { at: now(), event: "integration_complete" }, ...(claims.length ? [{ at: now(), event: "claim_check_warning", warnings: claims }] : [])] }));
   appendRunLedger(runDir, run.runId, rulingLine(`integration ${ok ? "ok" : "failed"}: ${merged.length}/${run.workers.length} worker(s) merged, ${conflicts.length} conflict path(s), checks ${checksOk ? "pass" : "fail"}`));
   output({ ok, run: readRun(options.state, options.run), conflicts: [...new Set(conflicts)], checks, ...(claims.length ? { claimWarnings: claims } : {}) }, options.json);
   return ok ? 0 : 4;
@@ -1188,9 +1259,10 @@ function checkIntegration(file, run, cwd, checkList) {
     if (remaining <= 0) { checks.push({ command: check, status: 1, error: "integration check deadline exceeded" }); checksOk = false; break; }
     const result = runCheck(check, cwd, remaining); checks.push(result); if (result.status !== 0) checksOk = false;
   }
-  const args = ["-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-textconv", "--unified=0"];
+  const args = ["-c", "core.quotePath=false", "diff", ...PATCH_FORMAT, "--no-ext-diff", "--no-textconv", "--unified=0"];
   const diff = git([...args, run.baseCommit], cwd), stat = git([...args, "--stat", run.baseCommit], cwd);
   assertAddedDiffTextSafe(diff); assertAddedDiffTextSafe(stat);
+  assertNoSecret(findBlobSecret(blobReader(cwd), [run.baseCommit, "HEAD"]));
   const runDir = path.join(path.dirname(file), run.runId); fs.mkdirSync(runDir, { recursive: true });
   fs.writeFileSync(path.join(runDir, "integration.diff"), diff, "utf8"); fs.writeFileSync(path.join(runDir, "integration.stat"), stat, "utf8");
   return { checks, checksOk, stat, commit: git(["rev-parse", "HEAD"], cwd) };
@@ -1208,13 +1280,25 @@ function fixRunnerAlive(run) {
   return alive(runnerPid, runnerCreatedAt) || alive(workerPid, workerCreatedAt);
 }
 // Puts the integration worktree back on the checked commit, so a retry or a manual repair starts clean. The change is kept
-// as a patch, unless it holds a secret.
-function setAsideFixChange(cwd, base, branch, patchFile, secret = null) {
-  if (branch && git(["rev-parse", "--abbrev-ref", "HEAD"], cwd) !== branch) git(["checkout", "--force", branch], cwd);
+// as a patch, unless it holds a secret. With keepUnsaved, a change that looks like it holds one is not discarded either.
+function setAsideFixChange(cwd, base, branch, patchFile, { secret = null, keepUnsaved = false } = {}) {
   git(["add", "-A"], cwd);
-  const rejected = git(["-c", "core.quotePath=false", "diff", "--cached", "--no-ext-diff", "--no-textconv", base], cwd);
-  const kept = Boolean(rejected.trim()) && !secret && !findAddedSecret(rejected);
-  if (kept) { fs.mkdirSync(path.dirname(patchFile), { recursive: true }); fs.writeFileSync(patchFile, `${rejected}\n`, "utf8"); }
+  // Raw bytes: a trimmed or text-only diff is a patch that no longer applies.
+  const rejected = gitBytes(["-c", "core.quotePath=false", "diff", "--cached", ...PATCH_FORMAT, "--no-renames", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", base], cwd);
+  const found = secret || (rejected.length ? findAddedSecret(rejected.toString("utf8")) || findBlobSecret(blobReader(cwd), ["--cached", base]) : null);
+  // The match may be a false positive, so an interrupted round's only copy of the change stays where it is.
+  if (found && keepUnsaved) throw new Error(`the interrupted fix change in ${found.file}:${found.line} looks like it holds a ${found.category}, so no patch was written and nothing was reset; the change is still staged in ${cwd}. Review it, reset that worktree, then retry.`);
+  const kept = Boolean(rejected.length) && !found;
+  if (kept) {
+    const saved = path.resolve(patchFile);
+    fs.mkdirSync(path.dirname(saved), { recursive: true }); fs.writeFileSync(saved, rejected);
+    // The reset below is the point of no return: the patch must first rebuild the exact staged tree.
+    let rebuilt = null;
+    try { rebuilt = integrationPatchTree(cwd, base, saved, path.dirname(saved)); } catch { /* reported below */ }
+    if (rebuilt !== git(["write-tree"], cwd)) throw new Error(`the saved patch does not reproduce the fix change, so nothing was reset; the change is still staged in ${cwd}. Save it, reset that worktree, then retry.`);
+  }
+  // Only now: a forced checkout discards uncommitted work too.
+  if (branch && git(["rev-parse", "--abbrev-ref", "HEAD"], cwd) !== branch) git(["checkout", "--force", branch], cwd);
   git(["reset", "--hard", base], cwd);
   return kept;
 }
@@ -1223,7 +1307,7 @@ function setAsideFixChange(cwd, base, branch, patchFile, secret = null) {
 function recoverInterruptedFix(file, run, runDir) {
   const scheduled = run.fixLoop?.scheduled, cwd = run.integrationWorktree;
   if (!scheduled?.runnerPid || !cwd || !fs.existsSync(path.join(cwd, ".git")) || !git(["status", "--porcelain"], cwd).trim()) return run;
-  const kept = setAsideFixChange(cwd, run.integration.commit, scheduled.branch, path.join(runDir, `fix-${scheduled.round}`, `rejected-${scheduled.attempts || 1}.patch`));
+  const kept = setAsideFixChange(cwd, run.integration.commit, scheduled.branch, path.join(runDir, `fix-${scheduled.round}`, `rejected-${scheduled.attempts || 1}.patch`), { keepUnsaved: true });
   updateRunRecord(file, (current) => ({ ...current, fixLoop: { ...current.fixLoop, scheduled: { ...current.fixLoop.scheduled, runnerPid: null, workerPid: null, failure: "the fix round was interrupted" } }, history: [...current.history, { at: now(), event: "fix_round_interrupted", round: scheduled.round, taskId: scheduled.taskId, rejectedPatch: kept }] }));
   appendRunLedger(runDir, run.runId, rulingLine(`fix round ${scheduled.round} ${scheduled.taskId}: interrupted; worktree restored${kept ? ", change kept as a patch" : ""}`));
   return JSON.parse(fs.readFileSync(file, "utf8"));
@@ -1282,7 +1366,7 @@ async function fixCommandLocked(options, minutes) {
     git(["reset", "--soft", base], cwd); git(["add", "-A"], cwd);
     paths = git(["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--no-renames", base], cwd).split(/\r?\n/).filter(Boolean);
     if (!paths.length) throw new Error("fix worker changed nothing");
-    secret = findAddedSecret(git(["-c", "core.quotePath=false", "diff", "--cached", "--no-ext-diff", "--no-textconv", "--unified=0", base], cwd));
+    secret = findAddedSecret(git(["-c", "core.quotePath=false", "diff", ...PATCH_FORMAT, "--cached", "--no-ext-diff", "--no-textconv", "--unified=0", base], cwd)) || findBlobSecret(blobReader(cwd), ["--cached", base]);
     if (secret) throw new Error(`fix content in ${secret.file}:${secret.line} contains a ${secret.category} and was rejected`);
     const outside = paths.filter((entry) => !pathWithinScope(entry, run.workers.flatMap((w) => w.writeScope || [])));
     if (outside.length) throw new Error(`fix changed files outside the plan's write scopes: ${outside.join(", ")}`);
@@ -1295,7 +1379,7 @@ async function fixCommandLocked(options, minutes) {
   if (failure) {
     // A restore that fails keeps runnerPid, so the next fix call sees an interrupted round and restores it then.
     let kept = false, restored = true;
-    try { kept = setAsideFixChange(cwd, base, branch, path.join(fixDir, `rejected-${(scheduled.attempts || 0) + 1}.patch`), secret); }
+    try { kept = setAsideFixChange(cwd, base, branch, path.join(fixDir, `rejected-${(scheduled.attempts || 0) + 1}.patch`), { secret }); }
     catch (error) { restored = false; failure = `${failure}; the integration worktree was not restored: ${error.message}`; }
     updateRunRecord(file, (current) => ({ ...current, fixLoop: { ...current.fixLoop, scheduled: { ...current.fixLoop.scheduled, runnerPid: restored ? null : process.pid, workerPid: null, failure } }, history: [...current.history, { at: now(), event: "fix_round_failed", round: scheduled.round, taskId: worker.taskId, failure }] }));
     appendRunLedger(runDir, run.runId, rulingLine(`fix round ${scheduled.round} ${worker.taskId}: not applied (${failure})`));
@@ -1452,7 +1536,7 @@ function deliverAsPatch(options, file, run) {
   if (git(["rev-parse", "HEAD"], run.repo) !== baseHead) throw new Error("The base branch moved since planning; plan a new run on the current commit.");
   const runDir = path.join(path.dirname(file), run.runId); fs.mkdirSync(runDir, { recursive: true });
   const patchFile = path.join(runDir, "integration.patch");
-  const patch = gitBytes(["-c", "core.quotePath=false", "diff", "--no-renames", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", run.baseCommit, run.verification.integrationCommit], run.repo);
+  const patch = gitBytes(["-c", "core.quotePath=false", "diff", ...PATCH_FORMAT, "--no-renames", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", run.baseCommit, run.verification.integrationCommit], run.repo);
   fs.writeFileSync(patchFile, patch);
   const paths = git(["-c", "core.quotePath=false", "diff", "--no-renames", "--name-only", run.baseCommit, run.verification.integrationCommit], run.repo).split(/\r?\n/).filter(Boolean);
   // Keep each file's line endings. With core.autocrlf=true, git apply rewrites a whole LF working file as CRLF (run
