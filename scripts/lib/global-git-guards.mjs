@@ -617,12 +617,11 @@ function restoreReceiptUnsafe({
   for (const entry of receipt.files) {
     if (!fileIds.has(entry.id)) continue;
     const targetPath = pathFromHome(home, entry.relativePath);
-    if (expectedCurrent) {
-      const expectedEntry = expectedCurrent.files.find((candidate) => candidate.id === entry.id);
-      assertTargetUnchanged(home, targetPath, receiptFileState(expectedEntry));
-    } else {
-      readTargetState(home, targetPath);
-    }
+    // Nothing to undo, as when the write that failed never touched the target.
+    if (sameFileState(readTargetState(home, targetPath), receiptFileState(entry))) continue;
+    // A rollback has no expected state for a write that did not complete.
+    const expectedEntry = expectedCurrent?.files.find((candidate) => candidate.id === entry.id);
+    if (expectedEntry) assertTargetUnchanged(home, targetPath, receiptFileState(expectedEntry));
     mutatedFileIds.add(entry.id);
     if (!entry.present) {
       if (lstatOrNull(targetPath)) fs.unlinkSync(targetPath);
@@ -634,10 +633,10 @@ function restoreReceiptUnsafe({
   }
   for (const entry of receipt.gitConfig) {
     if (!configKeys.has(entry.key)) continue;
-    if (expectedCurrent) {
-      const expectedEntry = expectedCurrent.gitConfig.find((candidate) => candidate.key === entry.key);
-      assertConfigUnchanged(home, gitConfigGlobal, entry.key, expectedEntry.values);
-    }
+    // Writing needs the config lock, which may be why the first write failed.
+    if (JSON.stringify(readConfigValues(home, gitConfigGlobal, entry.key)) === JSON.stringify(entry.values)) continue;
+    const expectedEntry = expectedCurrent?.gitConfig.find((candidate) => candidate.key === entry.key);
+    if (expectedEntry) assertConfigUnchanged(home, gitConfigGlobal, entry.key, expectedEntry.values);
     mutatedConfigKeys.add(entry.key);
     setConfigValues(home, gitConfigGlobal, entry.key, entry.values);
   }

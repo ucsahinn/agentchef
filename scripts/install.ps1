@@ -190,6 +190,14 @@ function Test-PathEntryExists {
   return $null -ne $entry
 }
 
+# Windows PowerShell 5.1 turns redirected native stderr into a terminating error
+# under "Stop". Run such calls through here and decide on $LASTEXITCODE.
+function Invoke-RedirectedNative {
+  param([Parameter(Mandatory=$true)][scriptblock]$NativeCall)
+  $ErrorActionPreference = "Continue"
+  & $NativeCall
+}
+
 function Invoke-PreflightValidators {
   Write-Section "Preflight validation"
   $Checks = @(
@@ -197,13 +205,19 @@ function Invoke-PreflightValidators {
     @{ Label = "MCP config"; Script = "scripts\validate-mcp-config.mjs" },
     @{ Label = "approval harmony"; Script = "scripts\validate-approval-harmony.mjs" }
   )
-  foreach ($Check in $Checks) {
-    $ScriptPath = Join-Path $RepoRoot $Check.Script
-    & node $ScriptPath
-    if ($LASTEXITCODE -ne 0) {
-      throw "Preflight validation failed for $($Check.Label); refusing to install managed global files."
+  # The validators read the catalog from the current directory.
+  Push-Location -LiteralPath $RepoRoot
+  try {
+    foreach ($Check in $Checks) {
+      $ScriptPath = Join-Path $RepoRoot $Check.Script
+      & node $ScriptPath
+      if ($LASTEXITCODE -ne 0) {
+        throw "Preflight validation failed for $($Check.Label); refusing to install managed global files."
+      }
+      Write-Action -Status "validated" -Message $Check.Label
     }
-    Write-Action -Status "validated" -Message $Check.Label
+  } finally {
+    Pop-Location
   }
 }
 
@@ -427,18 +441,24 @@ function Acquire-OperationLock {
         ConvertTo-Json -Compress | ForEach-Object { [System.IO.File]::WriteAllText($ownerPath, $_, (New-Object System.Text.UTF8Encoding($false))) }
     }
   } catch {
-    foreach ($lockPath in @($acquired | Sort-Object -Descending)) {
-      $ownerPath = Join-Path $lockPath "owner.json"
+    $lockReason = $_.Exception.Message
+    # $lockPath keeps naming the lock that failed, so the loop uses its own name.
+    foreach ($ownedPath in @($acquired | Sort-Object -Descending)) {
+      $ownerPath = Join-Path $ownedPath "owner.json"
+      $ownerId = $null
+      # This run created the directory: a missing or unreadable owner record is
+      # its own partial write. A readable foreign owner keeps the lock.
+      try { $ownerId = (Get-Content -LiteralPath $ownerPath -Raw -ErrorAction Stop | ConvertFrom-Json).id } catch { }
+      if ($ownerId -and $ownerId -ne $OperationLockId) { continue }
       try {
-        $owner = Get-Content -LiteralPath $ownerPath -Raw -ErrorAction Stop | ConvertFrom-Json
-        if ($owner.id -eq $OperationLockId) { Remove-Item -LiteralPath $lockPath -Force -ErrorAction Stop }
+        [System.IO.File]::Delete($ownerPath)
+        # Non-recursive: fails instead of prompting when something else is inside.
+        [System.IO.Directory]::Delete($ownedPath)
       } catch {
-        # The directory was created by this acquisition before its owner record could be written.
-        Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue
+        Write-Warning "Could not remove the operation lock created by this run: $ownedPath"
       }
     }
     # Name the lock and the recovery: a run killed with Ctrl+C leaves it behind.
-    $lockReason = $_.Exception.Message
     throw "Another AgentChef operation is already in progress for a managed Codex home; refusing concurrent install. Lock: $lockPath. If no AgentChef install, repair, migration, or removal is running, a previous run was interrupted: remove that directory and retry. ($lockReason)"
   }
   $Script:OperationLockPaths = @($acquired)
@@ -498,17 +518,19 @@ function Mark-InstallTreeApplied {
 }
 
 trap {
+  # Rollback and unlock must run to the end even when a helper writes to stderr.
+  $ErrorActionPreference = "Continue"
   $compensationReceipts = @($Script:SkillCompensationReceipts)
   [array]::Reverse($compensationReceipts)
   foreach ($receiptPath in $compensationReceipts) {
-    & node (Join-Path $RepoRoot "scripts\install-pinned-skill.mjs") --rollback-receipt $receiptPath --json 2>&1 | Write-Warning
+    & node (Join-Path $RepoRoot "scripts\install-pinned-skill.mjs") --rollback-receipt $receiptPath --json 2>&1 | ForEach-Object { Write-Warning "$_" }
   }
   if ($Script:OperationJournalActive) {
-    & node $OperationJournalScript rollback $BackupRoot - $CodexHome $AgentsHome 2>&1 | Write-Warning
+    & node $OperationJournalScript rollback $BackupRoot - $CodexHome $AgentsHome 2>&1 | ForEach-Object { Write-Warning "$_" }
   }
   if ($Script:GitGuardReceipt -and (Test-Path -LiteralPath $Script:GitGuardReceipt)) {
     $RollbackGuardArgs = Get-GlobalGitGuardArgs -Command "restore" -ReceiptPath $Script:GitGuardReceipt
-    & node @RollbackGuardArgs 2>&1 | Write-Warning
+    & node @RollbackGuardArgs 2>&1 | ForEach-Object { Write-Warning "$_" }
   }
   Finish-OperationJournal -State "failed"
   Release-OperationLock
@@ -702,6 +724,12 @@ function Install-File {
     Assert-ManagedWriteTarget $Destination
     Prepare-InstallWrite -Path $Destination -BackupPath $backupPath
     Copy-Item -LiteralPath $Source -Destination $Destination -Force
+    if ((Split-Path -Leaf $Destination) -eq "default.rules" -and $backupPath -ne "-") {
+      # The user's own forbidden and prompt rules survive the update.
+      $left = & node (Join-Path $RepoRoot "scripts\carry-local-rules.mjs") $backupPath $Destination
+      if ($LASTEXITCODE -ne 0) { Write-Warning "Your local approval rules were not carried over; they are in $backupPath" }
+      elseif ([int]($left | Select-Object -Last 1) -gt 0) { Write-Warning "$left local allow rule(s) were not carried over; they are in $backupPath" }
+    }
   }
   if ($changed) {
     Mark-InstallWriteApplied -Path $Destination
@@ -981,82 +1009,98 @@ if ($InstallSkills) {
   } else {
     $CatalogPath = Get-CuratedSkillsCatalogPath
     $Catalog = Get-Content -LiteralPath $CatalogPath -Raw | ConvertFrom-Json
-    if (-not $env:GIT_CONFIG_COUNT) {
-      $env:GIT_CONFIG_COUNT = "1"
-      $env:GIT_CONFIG_KEY_0 = "http.sslBackend"
-      $env:GIT_CONFIG_VALUE_0 = "openssl"
-    }
-    $env:CI = "1"
-    $env:NO_COLOR = "1"
-    $env:FORCE_COLOR = "0"
-    $env:TERM = "dumb"
-    if (-not $env:npm_config_cache) {
-      $env:npm_config_cache = Join-Path $RepoRoot "tmp\npm-cache"
-    }
-    if (-not $env:NPM_CONFIG_CACHE) {
-      $env:NPM_CONFIG_CACHE = $env:npm_config_cache
-    }
-    foreach ($Skill in $Catalog.skills | Where-Object { $_.install -eq $true }) {
-      if (-not $Skill.package -or -not $Skill.commit -or -not $Skill.skill) {
-        Write-Warning "Skipped skill without verified package, commit, and skill fields: $($Skill.name)"
-        continue
+    # The overrides below are for the skill helpers only. An in-session caller
+    # shares this process environment, so put it back afterwards.
+    $SavedSkillEnv = @(
+      "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "CI", "NO_COLOR",
+      "FORCE_COLOR", "TERM", "npm_config_cache", "NPM_CONFIG_CACHE"
+    ) | ForEach-Object { [pscustomobject]@{ Name = $_; Value = [Environment]::GetEnvironmentVariable($_) } }
+    try {
+      if (-not $env:GIT_CONFIG_COUNT) {
+        $env:GIT_CONFIG_COUNT = "1"
+        $env:GIT_CONFIG_KEY_0 = "http.sslBackend"
+        $env:GIT_CONFIG_VALUE_0 = "openssl"
       }
-      $PinnedHelper = Join-Path $RepoRoot "scripts\install-pinned-skill.mjs"
-      $SkillArgs = @(
-        $PinnedHelper,
-        "--package",
-        $Skill.package,
-        "--commit",
-        $Skill.commit,
-        "--skill",
-        $Skill.skill,
-        "--cli-version",
-        $Catalog.skillsCliVersion,
-        "--json"
-      )
-      if ($Skill.fullDepth -eq $true) {
-        $SkillArgs += "--full-depth"
+      $env:CI = "1"
+      $env:NO_COLOR = "1"
+      $env:FORCE_COLOR = "0"
+      $env:TERM = "dumb"
+      if (-not $env:npm_config_cache) {
+        $env:npm_config_cache = Join-Path $RepoRoot "tmp\npm-cache"
       }
-      # Pinned skills live inside the AgentChef plugin's marketplace source, so
-      # both CLIs list them with the bundled skills under one plugin.
-      $SkillArgs += @("--skills-root", (Join-Path $AgentsHome "plugins\sources\agentchef\skills"))
-      $DepthFlag = if ($Skill.fullDepth -eq $true) { " --full-depth" } else { "" }
-      Write-Action -Status "installing pinned skill" -Message "$($Skill.name) from $($Skill.package)@$($Skill.commit) --skill $($Skill.skill)$DepthFlag"
-      # stdout carries the JSON receipt; stderr (a Node warning, for one) is kept
-      # apart so it can never break the parse and lose the compensation receipt.
-      $StderrFile = [System.IO.Path]::GetTempFileName()
-      try {
-        $Output = & node @SkillArgs 2> $StderrFile
-        $ExitCode = $LASTEXITCODE
-        $StderrText = [System.IO.File]::ReadAllText($StderrFile)
-      } finally {
-        Remove-Item -LiteralPath $StderrFile -Force -ErrorAction SilentlyContinue
+      if (-not $env:NPM_CONFIG_CACHE) {
+        $env:NPM_CONFIG_CACHE = $env:npm_config_cache
       }
-      $OutputText = ($Output -join [Environment]::NewLine)
-      if ($ExitCode -ne 0 -or "$OutputText$StderrText" -match "Failed to install|Installation failed|Failed to clone") {
-        $Output | ForEach-Object { Write-Host $_ }
-        if ($StderrText) { Write-Host $StderrText }
-        throw "Skill install failed for $($Skill.name)"
-      }
-      try {
-        $SkillResult = $OutputText | ConvertFrom-Json
-      } catch {
-        if ($StderrText) { Write-Host $StderrText }
-        $Output | ForEach-Object { Write-Host $_ }
-        throw "Skill install returned an invalid status receipt for $($Skill.name)"
-      }
-      if ($SkillResult.compensation -and $SkillResult.compensation.receiptPath) {
-        $Script:SkillCompensationReceipts += [string]$SkillResult.compensation.receiptPath
-      }
-      switch ($SkillResult.outcome) {
-        "installed" { Write-Action -Status "installed skill" -Message $Skill.name }
-        "upgraded" { Write-Action -Status "upgraded managed skill" -Message $Skill.name }
-        "already-current" { Write-Action -Status "skill already current" -Message $Skill.name }
-        "skipped-user-owned" { Write-Action -Status "preserved user-owned skill" -Message $Skill.name }
-        "adopted" { Write-Action -Status "adopted skill" -Message $Skill.name }
-        default {
+      foreach ($Skill in $Catalog.skills | Where-Object { $_.install -eq $true }) {
+        if (-not $Skill.package -or -not $Skill.commit -or -not $Skill.skill) {
+          Write-Warning "Skipped skill without verified package, commit, and skill fields: $($Skill.name)"
+          continue
+        }
+        $PinnedHelper = Join-Path $RepoRoot "scripts\install-pinned-skill.mjs"
+        $SkillArgs = @(
+          $PinnedHelper,
+          "--package",
+          $Skill.package,
+          "--commit",
+          $Skill.commit,
+          "--skill",
+          $Skill.skill,
+          "--cli-version",
+          $Catalog.skillsCliVersion,
+          "--json"
+        )
+        if ($Skill.fullDepth -eq $true) {
+          $SkillArgs += "--full-depth"
+        }
+        # Pinned skills live inside the AgentChef plugin's marketplace source, so
+        # both CLIs list them with the bundled skills under one plugin.
+        $SkillArgs += @("--skills-root", (Join-Path $AgentsHome "plugins\sources\agentchef\skills"))
+        $DepthFlag = if ($Skill.fullDepth -eq $true) { " --full-depth" } else { "" }
+        Write-Action -Status "installing pinned skill" -Message "$($Skill.name) from $($Skill.package)@$($Skill.commit) --skill $($Skill.skill)$DepthFlag"
+        # stdout carries the JSON receipt; stderr (a Node warning, for one) is kept
+        # apart so it can never break the parse and lose the compensation receipt.
+        $StderrFile = [System.IO.Path]::GetTempFileName()
+        try {
+          $Output = Invoke-RedirectedNative { & node @SkillArgs 2> $StderrFile }
+          $ExitCode = $LASTEXITCODE
+          $StderrText = [System.IO.File]::ReadAllText($StderrFile)
+        } finally {
+          Remove-Item -LiteralPath $StderrFile -Force -ErrorAction SilentlyContinue
+        }
+        $OutputText = ($Output -join [Environment]::NewLine)
+        if ($ExitCode -ne 0 -or "$OutputText$StderrText" -match "Failed to install|Installation failed|Failed to clone") {
           $Output | ForEach-Object { Write-Host $_ }
-          throw "Skill install returned an unknown outcome for $($Skill.name): $($SkillResult.outcome)"
+          if ($StderrText) { Write-Host $StderrText }
+          throw "Skill install failed for $($Skill.name)"
+        }
+        try {
+          $SkillResult = $OutputText | ConvertFrom-Json
+        } catch {
+          if ($StderrText) { Write-Host $StderrText }
+          $Output | ForEach-Object { Write-Host $_ }
+          throw "Skill install returned an invalid status receipt for $($Skill.name)"
+        }
+        if ($SkillResult.compensation -and $SkillResult.compensation.receiptPath) {
+          $Script:SkillCompensationReceipts += [string]$SkillResult.compensation.receiptPath
+        }
+        switch ($SkillResult.outcome) {
+          "installed" { Write-Action -Status "installed skill" -Message $Skill.name }
+          "upgraded" { Write-Action -Status "upgraded managed skill" -Message $Skill.name }
+          "already-current" { Write-Action -Status "skill already current" -Message $Skill.name }
+          "skipped-user-owned" { Write-Action -Status "preserved user-owned skill" -Message $Skill.name }
+          "adopted" { Write-Action -Status "adopted skill" -Message $Skill.name }
+          default {
+            $Output | ForEach-Object { Write-Host $_ }
+            throw "Skill install returned an unknown outcome for $($Skill.name): $($SkillResult.outcome)"
+          }
+        }
+      }
+    } finally {
+      foreach ($Saved in $SavedSkillEnv) {
+        if ($null -eq $Saved.Value) {
+          Remove-Item -LiteralPath "Env:$($Saved.Name)" -ErrorAction SilentlyContinue
+        } else {
+          Set-Item -LiteralPath "Env:$($Saved.Name)" -Value $Saved.Value
         }
       }
     }
@@ -1172,7 +1216,7 @@ if ($WhatIfPreference) {
 }
 if (-not $NoBackup -and (Test-Path -LiteralPath $BackupRoot)) {
   $ManifestScript = Join-Path $RepoRoot "scripts\write-backup-manifest.mjs"
-  $ManifestOutput = & node $ManifestScript --backup-root $BackupRoot --operation install --platform windows 2>&1
+  $ManifestOutput = Invoke-RedirectedNative { & node $ManifestScript --backup-root $BackupRoot --operation install --platform windows 2>&1 }
   if ($LASTEXITCODE -ne 0) {
     Write-Warning "Could not write backup manifest: $($ManifestOutput -join [Environment]::NewLine)"
   }

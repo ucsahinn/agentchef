@@ -198,7 +198,7 @@ const matrix = [
   ["git ls-remote requires approval", ["git", "ls-remote", "origin"], "prompt"],
   ["node --check requires approval", ["node", "--check", "--require", "./x.js", "a.js"], "prompt"],
   ["rg preprocessor requires approval", ["rg", "--pre", "sh", "needle"], "prompt"],
-  ["plain rg stays allowed", ["rg", "needle"], "allow"],
+  ["rg has no allow rule, which would also cover a later --pre", ["rg", "needle", "--pre", "sh"], ["no-match"]],
   ["read-only GitHub PR checks", ["gh", "pr", "checks", "1"], "allow"],
   ["misspelled gh pr check is not allowed", ["gh", "pr", "check", "1"], "no-match"],
   ["read-only GitHub PR view", ["gh", "pr", "view", "1"], "allow"],

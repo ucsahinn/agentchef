@@ -110,3 +110,26 @@ test("an installer that kept the install but could not register the Claude plugi
   assert.equal(result.applied, true);
   assert.equal(result.operation.claudePluginRegistration, "attention");
 });
+
+test("the installers get 900 seconds, and under chef they leave the plugin refresh to chef", () => {
+  const limits = [];
+  const code = source.slice(source.indexOf("function runPowerShell("), source.indexOf("function isMenuInteraction("));
+  vm.runInNewContext(`${code}\nrunPowerShell("a", "install.ps1"); runBash("b", "install.sh");`, {
+    runLoggedCommand: (action, command, args, extra) => limits.push(extra.timeout)
+  });
+  assert.deepEqual(limits, [900000, 900000]);
+
+  const applies = source.split("\n").filter((line) => /run(PowerShell|Bash)\("(update-install|install|reset-apply)"/.test(line));
+  assert.equal(applies.length, 8);
+  for (const line of applies) assert.match(line, /env: installerRefreshEnv\(/);
+
+  const start = source.indexOf("function installerRefreshEnv(");
+  const env = vm.runInNewContext(`${source.slice(start, source.indexOf("\n}\n", start) + 2)}\n[installerRefreshEnv(undefined), installerRefreshEnv("both"), installerRefreshEnv("claude")];`);
+  assert.deepEqual(JSON.parse(JSON.stringify(env)), [
+    { AGENTCHEF_PLUGIN_REFRESH_DEFERRED: "1" },
+    { AGENTCHEF_PLUGIN_REFRESH_DEFERRED: "1" },
+    {}
+  ]);
+  // chef's own refresh must run even when the caller's shell carries the variable.
+  assert.match(source, /runNode\("post-apply-plugin-refresh"[^\n]*env: \{ AGENTCHEF_PLUGIN_REFRESH_DEFERRED: "0" \}/);
+});

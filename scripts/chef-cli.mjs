@@ -101,6 +101,12 @@ function installerTargetArgs(target) {
   return { plan: ["--target", target], powershell: ["-Target", target], bash: [`--target=${target}`] };
 }
 
+// The installers refresh the Codex plugin cache themselves; under chef that
+// listing is skipped because chef refreshes and verifies it right after.
+function installerRefreshEnv(target) {
+  return target === "claude" ? {} : { AGENTCHEF_PLUGIN_REFRESH_DEFERRED: "1" };
+}
+
 function localText(en, tr) {
   return isTr() ? tr : en;
 }
@@ -1377,6 +1383,8 @@ function runNode(action, script, scriptArgs = [], extra = {}) {
   return runLoggedCommand(action, process.execPath, [script, ...scriptArgs], extra);
 }
 
+// Installers get 900 s: a loaded machine took more than 300 s, and killing one
+// mid-run leaves a partial install behind.
 function runPowerShell(action, script, scriptArgs = [], extra = {}) {
   return runLoggedCommand(action, "powershell.exe", [
     "-NoProfile",
@@ -1385,11 +1393,11 @@ function runPowerShell(action, script, scriptArgs = [], extra = {}) {
     "-File",
     script,
     ...scriptArgs
-  ], { timeout: 300000, ...extra });
+  ], { timeout: 900000, ...extra });
 }
 
 function runBash(action, script, scriptArgs = [], extra = {}) {
-  return runLoggedCommand(action, "bash", [script, ...scriptArgs], { timeout: 300000, ...extra });
+  return runLoggedCommand(action, "bash", [script, ...scriptArgs], { timeout: 900000, ...extra });
 }
 
 function isMenuInteraction(interaction = {}) {
@@ -2229,9 +2237,9 @@ async function runUpdate(interaction = {}) {
     let applied;
     if (resumableReceipt) advanceUpdateRecoveryReceipt(resumableReceipt, "managed-refresh-started", { sourceHead: beforeHead.value });
     if (process.platform === "win32") {
-      applied = runPowerShell("update-install", ".\\scripts\\install.ps1", ["-Update", "-PlainOutput", "-InstallSkills", ...installerTargetArgs(updateTarget()).powershell], { quiet: !options.details });
+      applied = runPowerShell("update-install", ".\\scripts\\install.ps1", ["-Update", "-PlainOutput", "-InstallSkills", ...installerTargetArgs(updateTarget()).powershell], { quiet: !options.details, env: installerRefreshEnv(updateTarget()) });
     } else {
-      applied = runBash("update-install", "scripts/install.sh", ["--update", "--plain-output", "--install-skills", ...installerTargetArgs(updateTarget()).bash], { quiet: !options.details });
+      applied = runBash("update-install", "scripts/install.sh", ["--update", "--plain-output", "--install-skills", ...installerTargetArgs(updateTarget()).bash], { quiet: !options.details, env: installerRefreshEnv(updateTarget()) });
     }
     const completed = completeAppliedAction(applied, false, {
       kind: "update",
@@ -2317,9 +2325,9 @@ async function runUpdate(interaction = {}) {
   printProgress(80, localText("Refreshing managed files", "Managed dosyalar yenileniyor"));
   advanceUpdateRecoveryReceipt(recoveryReceipt, "managed-refresh-started", { sourceHead: afterHead.value });
   if (process.platform === "win32") {
-    applied = runPowerShell("update-install", ".\\scripts\\install.ps1", ["-Update", "-PlainOutput", "-InstallSkills", ...installerTargetArgs(updateTarget()).powershell], { quiet: !options.details });
+    applied = runPowerShell("update-install", ".\\scripts\\install.ps1", ["-Update", "-PlainOutput", "-InstallSkills", ...installerTargetArgs(updateTarget()).powershell], { quiet: !options.details, env: installerRefreshEnv(updateTarget()) });
   } else {
-    applied = runBash("update-install", "scripts/install.sh", ["--update", "--plain-output", "--install-skills", ...installerTargetArgs(updateTarget()).bash], { quiet: !options.details });
+    applied = runBash("update-install", "scripts/install.sh", ["--update", "--plain-output", "--install-skills", ...installerTargetArgs(updateTarget()).bash], { quiet: !options.details, env: installerRefreshEnv(updateTarget()) });
   }
   if (applied.ok) printProgress(90, localText("Verifying installed runtime", "Kurulu runtime doğrulanıyor"));
   const completed = completeAppliedAction(applied, false, {
@@ -2498,11 +2506,11 @@ function runRemovalVerification(removeClaude, removeCodex) {
 // Code plugin could not be registered.
 const INSTALLER_ATTENTION_EXIT = 3;
 
-// The installer only warns when `codex plugin list` does not answer in time,
-// which left the old plugin to fail verification. Refresh once more (a no-op
-// when the plugin is current) and report why when that cannot be done either.
+// The installer leaves the plugin cache to this step (installerRefreshEnv), so
+// the listing runs once, after the files are in place. Refresh (a no-op when
+// the plugin is current) and report why when that cannot be done.
 function retryPluginRefresh(quiet) {
-  const run = runNode("post-apply-plugin-refresh", "scripts/refresh-installed-plugin.mjs", ["--apply", "--json"], { quiet, timeout: 300000 });
+  const run = runNode("post-apply-plugin-refresh", "scripts/refresh-installed-plugin.mjs", ["--apply", "--json"], { quiet, timeout: 300000, env: { AGENTCHEF_PLUGIN_REFRESH_DEFERRED: "0" } });
   const failure = (cause) => ({ cause, command: "node scripts/refresh-installed-plugin.mjs --apply" });
   if (!run.ok) return failure(run.error || String(run.output || "").trim().split(/\r?\n/).pop() || `exit code ${run.status}`);
   let report;
@@ -2639,9 +2647,9 @@ async function runInstall(interaction = {}) {
   if (!allowed) return { ok: false, skipped: true };
   let applied;
   if (process.platform === "win32") {
-    applied = runPowerShell("install", ".\\scripts\\install.ps1", ["-All", "-PlainOutput", ...targetArgs.powershell]);
+    applied = runPowerShell("install", ".\\scripts\\install.ps1", ["-All", "-PlainOutput", ...targetArgs.powershell], { env: installerRefreshEnv(target) });
   } else {
-    applied = runBash("install", "scripts/install.sh", ["--all", "--plain-output", ...targetArgs.bash]);
+    applied = runBash("install", "scripts/install.sh", ["--all", "--plain-output", ...targetArgs.bash], { env: installerRefreshEnv(target) });
   }
   return completeAppliedAction(applied, true, {
     kind: "install",
@@ -2751,9 +2759,9 @@ async function runReset(interaction = {}) {
   const resetTargetArgs = installerTargetArgs(options.target);
   let applied;
   if (process.platform === "win32") {
-    applied = runPowerShell("reset-apply", ".\\scripts\\install.ps1", ["-All", "-Force", "-PlainOutput", ...resetTargetArgs.powershell]);
+    applied = runPowerShell("reset-apply", ".\\scripts\\install.ps1", ["-All", "-Force", "-PlainOutput", ...resetTargetArgs.powershell], { env: installerRefreshEnv(options.target) });
   } else {
-    applied = runBash("reset-apply", "scripts/install.sh", ["--all", "--force", "--plain-output", ...resetTargetArgs.bash]);
+    applied = runBash("reset-apply", "scripts/install.sh", ["--all", "--force", "--plain-output", ...resetTargetArgs.bash], { env: installerRefreshEnv(options.target) });
   }
   return completeAppliedAction(applied, true, {
     kind: "reset",

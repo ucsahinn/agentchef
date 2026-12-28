@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { resolveCodexCommand } from "../lib/codex-exec.mjs";
+import { dropRules, findProblemRules, isRetiredRule, parsePrefixRules, ruleKey } from "../lib/approval-rules.mjs";
 
 const root = path.resolve(process.cwd());
 const rulesPath = path.join(root, "templates", "codex", "rules", "default.rules");
@@ -130,4 +131,67 @@ test("approval validator executes the full decision matrix", (t) => {
   assert.notEqual(result.status, 0, "the fake allow-only policy must violate prompt expectations");
   assert.match(executionLog, /git branch -D obsolete/, "later Git mutation case was not executed");
   assert.match(executionLog, /npm\.cmd audit fix/, "later npm mutation case was not executed");
+});
+
+test("local rules are checked in every form Codex reads, not only one-line calls", () => {
+  const text = [
+    "# prefix_rule(pattern = [\"gh\"], decision = \"allow\")",
+    "prefix_rule(",
+    "    pattern = [",
+    "        \"npx\",  # any package",
+    "    ],",
+    "    justification = \"has ) and ] inside\",",
+    ")",
+    "prefix_rule(decision = 'allow', pattern = ['git', ['branch', 'status']])",
+    "prefix_rule(pattern = [\"mytool\"], decision = \"allow\")"
+  ].join("\r\n");
+  const problems = findProblemRules(text);
+  assert.deepEqual(problems.map((rule) => [rule.lineNumber, rule.endLineNumber]), [[2, 7], [8, 8]]);
+  assert.match(problems[0].reason, /broad npx/);
+  assert.equal(problems[0].decision, "allow", "Codex allows when no decision is given");
+  assert.match(problems[1].reason, /mutable Git/);
+  assert.deepEqual(findProblemRules(text, { sourceText: text }), [], "rules the source ships are exempt");
+  assert.equal(parsePrefixRules(text).at(-1).line, "prefix_rule(pattern = [\"mytool\"], decision = \"allow\")");
+});
+
+test("positional and triple-quoted rules are read, and a conflicting rule can be dropped whole", () => {
+  const text = [
+    "prefix_rule([\"npx\"], \"allow\")",
+    "prefix_rule(",
+    "    pattern = [\"npx\"],",
+    "    justification = \"\"\"one ) \"quoted\"",
+    "note\"\"\",",
+    ")",
+    "prefix_rule(pattern = [\"mytool\"], decision = \"allow\")"
+  ].join("\n");
+  const problems = findProblemRules(text);
+  assert.deepEqual(problems.map((rule) => [rule.lineNumber, rule.endLineNumber]), [[1, 1], [2, 6]]);
+  assert.equal(dropRules(text, problems), "prefix_rule(pattern = [\"mytool\"], decision = \"allow\")");
+});
+
+test("a retired managed rule is a problem only with the decision AgentChef shipped", () => {
+  const retired = ["git diff", "git diff --", "git diff --stat", "git diff --cached", "git log", "git show", "git branch"]
+    .map((command) => `prefix_rule(pattern = ${JSON.stringify(command.split(" "))}, decision = "allow")`);
+  assert.equal(findProblemRules(retired.join("\n")).length, retired.length);
+  const stricter = retired.map((rule) => rule.replace("\"allow\")", "\"forbidden\")"));
+  assert.deepEqual(findProblemRules(stricter.join("\n")), []);
+  assert.deepEqual(findProblemRules("prefix_rule(pattern = [\"git\", \"diff\", \"--check\"], decision = \"allow\")"), []);
+});
+
+test("dropping a rule keeps another rule on the same line", () => {
+  const own = "prefix_rule(pattern = [\"mytool\"], decision = \"allow\")";
+  const npx = "prefix_rule(pattern = [\"npx\"], decision = \"allow\")";
+  for (const text of [`${npx}; ${own}`, `${own}; ${npx}`, `${npx}; ${own};`, `prefix_rule(\n    pattern = [\"npx\"],\n\n); ${own}`]) {
+    const next = dropRules(text, findProblemRules(text));
+    assert.deepEqual(parsePrefixRules(next).map((rule) => rule.pattern), [["mytool"]], next);
+    assert.match(next, /^prefix_rule\(pattern = \["mytool"\], decision = "allow"\);?$/, "no stray separator or indent");
+  }
+});
+
+test("every rule 1.14.8 shipped is still shipped or listed as retired", (t) => {
+  const shown = spawnSync("git", ["show", "v1.14.8:templates/codex/rules/default.rules"], { cwd: root, encoding: "utf8", windowsHide: true });
+  if (shown.status !== 0) return t.skip("the v1.14.8 tag is not in this checkout");
+  const shipped = new Set(parsePrefixRules(fs.readFileSync(rulesPath, "utf8")).map(ruleKey));
+  const lost = parsePrefixRules(shown.stdout).filter((rule) => !shipped.has(ruleKey(rule)) && !isRetiredRule(rule));
+  assert.deepEqual(lost.map((rule) => rule.line), [], "add these to templates/codex/retired-rules.json");
 });

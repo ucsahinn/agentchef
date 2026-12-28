@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { scaledTimeout } from "../lib/test-timeouts.mjs";
-import { claudeInstallActionIds } from "../install-claude-target.mjs";
+import { claudeInstallActionIds, writeFileAtomic } from "../install-claude-target.mjs";
 import { createReceipt, pointerFor, valueSha256, writeReceipt } from "../lib/json-merge-receipt.mjs";
 import { buildClaudeMcpEntry } from "../lib/claude-mcp-merge.mjs";
 
@@ -217,6 +217,7 @@ function fakeClaude(home, binName = "fake-bin") {
     "const fs = require('node:fs');",
     "const args = process.argv.slice(2);",
     "fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify(args) + String.fromCharCode(10));",
+    "if (args[0] === '--version' && process.env.FAKE_CLAUDE_MODE === 'hang-version') { setTimeout(() => process.exit(0), 5000); return; }",
     "if (args[0] === '--version') { console.log('9.9.9 (Claude Code)'); process.exit(0); }",
     "const mode = process.env.FAKE_CLAUDE_MODE || 'ok';",
     "if (mode === 'notfound') { console.error('Plugin not found in installed plugins'); process.exit(1); }",
@@ -232,13 +233,14 @@ function fakeClaude(home, binName = "fake-bin") {
   return { bin, log: path.join(home, "fake-claude.log") };
 }
 
-function runWithCli(fixtureState, args, { bin = null, mode = "ok", log }) {
+function runWithCli(fixtureState, args, { bin = null, mode = "ok", log, extraEnv = {} }) {
   const systemDirs = process.platform === "win32" ? [path.join(process.env.SystemRoot || "C:\Windows", "System32")] : ["/usr/bin", "/bin"];
   const env = {
     ...fixtureEnv,
     PATH: [...(bin ? [bin] : []), ...systemDirs].join(path.delimiter),
     FAKE_CLAUDE_MODE: mode,
-    FAKE_CLAUDE_LOG: log
+    FAKE_CLAUDE_LOG: log,
+    ...extraEnv
   };
   delete env.Path;
   const result = spawnSync(process.execPath, [
@@ -506,4 +508,125 @@ test("the installer reports a failed plugin registration in its summary instead 
   assert.doesNotMatch(text, /completed: AgentChef install/);
   assert.ok(fs.existsSync(path.join(home, ".claude", "rules", "agentchef-working-agreement.md")), "nothing is rolled back");
   fs.rmSync(home, { recursive: true, force: true });
+});
+
+const settingsFragment = readJson(path.join(root, "templates", "claude", "settings.fragment.json"));
+
+test("an allow rule the user removed stays removed on update; ask rules come back and new allow rules are added", () => {
+  const state = fixture();
+  run(state, ["--apply"]);
+  const settingsPath = path.join(state.claudeHome, "settings.json");
+  const receiptPath = path.join(state.claudeHome, "agentchef", "receipts", "claude-settings-merge-receipt.json");
+  const [removedAllow, newAllow] = settingsFragment.permissions.allow.filter((rule) => rule !== "Bash(ls *)");
+  const removedAsk = settingsFragment.permissions.ask[0];
+  const settings = readJson(settingsPath);
+  settings.permissions.allow = settings.permissions.allow.filter((rule) => rule !== removedAllow && rule !== newAllow);
+  settings.permissions.ask = settings.permissions.ask.filter((rule) => rule !== removedAsk);
+  fs.writeFileSync(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+  // A rule that is new in this release has no receipt entry yet.
+  const receipt = readJson(receiptPath);
+  writeReceipt(receiptPath, { ...receipt, entries: receipt.entries.filter((entry) => entry.preview !== newAllow) });
+
+  for (const args of [["--apply", "--refresh-managed"], ["--apply"]]) {
+    run(state, args);
+    const after = readJson(settingsPath);
+    assert.ok(!after.permissions.allow.includes(removedAllow), "the removed allow rule stays removed");
+    assert.ok(after.permissions.allow.includes(newAllow), "a new allow rule is added");
+    assert.ok(after.permissions.ask.includes(removedAsk), "a removed ask rule is put back");
+    const recorded = readJson(receiptPath);
+    assert.ok(!recorded.entries.some((entry) => entry.preview === removedAllow), "the receipt no longer claims the rule, so verify does not call it missing");
+    assert.deepEqual(recorded.declined.map((entry) => entry.preview), [removedAllow]);
+  }
+  run(state, ["--remove", "--apply"]);
+  assert.deepEqual(readJson(settingsPath), state.settings);
+  fs.rmSync(state.home, { recursive: true, force: true });
+});
+
+test("the fragment's env keys are merged, a user value is kept, and removal takes back only AgentChef's value", () => {
+  const [[key, value]] = Object.entries(settingsFragment.env);
+
+  const added = fixture();
+  const addedPath = path.join(added.claudeHome, "settings.json");
+  run(added, ["--apply"]);
+  assert.equal(readJson(addedPath).env?.[key], value);
+  run(added, ["--remove", "--apply"]);
+  assert.deepEqual(readJson(addedPath), added.settings, "our key and the env object we created are gone");
+  fs.rmSync(added.home, { recursive: true, force: true });
+
+  const kept = fixture();
+  const keptPath = path.join(kept.claudeHome, "settings.json");
+  fs.writeFileSync(keptPath, `${JSON.stringify({ ...kept.settings, env: { [key]: "999", MINE: "1" } }, null, 2)}\n`);
+  run(kept, ["--apply"]);
+  assert.deepEqual(readJson(keptPath).env, { [key]: "999", MINE: "1" });
+  run(kept, ["--remove", "--apply"]);
+  assert.deepEqual(readJson(keptPath).env, { [key]: "999", MINE: "1" });
+  fs.rmSync(kept.home, { recursive: true, force: true });
+
+  const edited = fixture();
+  const editedPath = path.join(edited.claudeHome, "settings.json");
+  run(edited, ["--apply"]);
+  const document = readJson(editedPath);
+  document.env[key] = "1";
+  fs.writeFileSync(editedPath, `${JSON.stringify(document, null, 2)}\n`);
+  run(edited, ["--apply", "--refresh-managed"]);
+  assert.equal(readJson(editedPath).env[key], "1");
+  run(edited, ["--remove", "--apply"]);
+  assert.deepEqual(readJson(editedPath).env, { [key]: "1" });
+  fs.rmSync(edited.home, { recursive: true, force: true });
+});
+
+test("a recorded user-scope server entry is retired only once the plugin that replaces it is registered", () => {
+  const state = fixture();
+  const claudeJsonPath = withRecordedSerena(state);
+  const cli = fakeClaude(state.home);
+
+  const failed = runWithCli(state, ["--apply"], { bin: cli.bin, mode: "fail", log: cli.log });
+  assert.equal(failed.status, 3, failed.stderr);
+  assert.ok(readJson(claudeJsonPath).mcpServers.serena, "registration failed: the entry is still the only Serena");
+
+  const noCli = runWithCli(state, ["--apply"], { bin: null, log: cli.log });
+  assert.equal(noCli.status, 0, noCli.stderr);
+  assert.ok(readJson(claudeJsonPath).mcpServers.serena, "no claude CLI: the entry stays");
+  const merge = noCli.report.outcome.results.find((result) => result.id === "claude-mcp-merge");
+  assert.deepEqual(merge.deferred, ["serena"]);
+
+  const done = runWithCli(state, ["--apply"], { bin: cli.bin, log: cli.log });
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(readJson(claudeJsonPath).mcpServers.serena, undefined, "registered: the plugin's Serena takes over");
+  assert.equal(readJson(claudeJsonPath).mcpServers.context7.command, "custom");
+  fs.rmSync(state.home, { recursive: true, force: true });
+});
+
+test("a claude --version probe that times out is a failed registration, not a skipped one", () => {
+  const state = fixture();
+  const cli = fakeClaude(state.home);
+  const applied = runWithCli(state, ["--apply"], { bin: cli.bin, mode: "hang-version", log: cli.log, extraEnv: { AGENTCHEF_TEST_MODE: "1", AGENTCHEF_TEST_CLAUDE_PROBE_TIMEOUT_MS: "1000" } });
+  assert.equal(applied.status, 3, applied.stderr);
+  const register = applied.report.outcome.results.find((result) => result.id === "claude-plugin-register");
+  assert.equal(register.status, "attention");
+  assert.match(register.reason, /timed out/);
+  fs.rmSync(state.home, { recursive: true, force: true });
+});
+
+test("an atomic write keeps the mode of the file it replaces", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-mode-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const target = path.join(dir, ".claude.json");
+  fs.writeFileSync(target, "{}\n");
+  if (process.platform !== "win32") fs.chmodSync(target, 0o600);
+  // Windows has no POSIX modes, so the existing file's mode is stated here.
+  const statSync = fs.statSync;
+  t.mock.method(fs, "statSync", (file, ...rest) => (file === target ? { mode: 0o100600 } : statSync(file, ...rest)));
+  const modes = [];
+  const chmodSync = fs.chmodSync;
+  t.mock.method(fs, "chmodSync", (file, mode) => {
+    modes.push([file.startsWith(`${target}.`), mode]);
+    return chmodSync(file, mode);
+  });
+
+  writeFileAtomic(target, Buffer.from("{\"a\":1}\n"));
+
+  assert.deepEqual(modes, [[true, 0o600]], "the temporary file gets the mode before it takes the target's name");
+  assert.equal(fs.readFileSync(target, "utf8"), "{\"a\":1}\n");
+  if (process.platform !== "win32") assert.equal(statSync(target).mode & 0o777, 0o600);
 });

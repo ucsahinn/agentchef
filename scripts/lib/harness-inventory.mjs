@@ -149,7 +149,8 @@ function inventorySkills(catalog, homes, targets) {
         value = isAgentChefCopy(path.join(dir, dirent.name), dirent.name, catalog) || state === "link" ? "migration-pending" : "shadowed";
       } else value = entry.source === "user" ? "user" : entry.source;
       // A harness skill keeps its worst state; a second root only adds a note.
-      if (["-", "installed", "missing"].includes(entry[target])) entry[target] = value;
+      // A copy elsewhere does not supply a skill the plugin lacks.
+      if (["-", "installed"].includes(entry[target])) entry[target] = value;
       entry.notes.push(`${target}: ${path.basename(path.dirname(dir))}/${path.basename(dir)}/${dirent.name}`);
     }
   }
@@ -168,7 +169,7 @@ function inventoryAgents(catalog, homes, targets) {
     if (targets.includes("codex")) entry.codex = fs.existsSync(path.join(codexAgents, `${role.name}.toml`)) ? "installed" : "missing";
     if (targets.includes("claude")) {
       const fromPlugin = fs.existsSync(path.join(pluginAgents, `${kebab(role.name)}.md`));
-      entry.claude = fs.existsSync(path.join(claudeUserAgents, `${kebab(role.name)}.md`)) ? "shadowed" : fromPlugin ? "installed" : "missing";
+      entry.claude = !fromPlugin ? "missing" : fs.existsSync(path.join(claudeUserAgents, `${kebab(role.name)}.md`)) ? "shadowed" : "installed";
     }
     rows.push(entry);
   }

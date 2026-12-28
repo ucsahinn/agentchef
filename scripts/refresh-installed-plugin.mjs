@@ -358,12 +358,16 @@ function main(argv) {
     }
   }
 
-  const result = refreshInstalledPlugin({
-    ...options,
-    // stdout stays pure JSON under --json.
-    log: options.json ? console.error : console.log,
-    expectedVersion: options.expectedVersion || readExpectedVersion()
-  });
+  // Set by chef on the installer it starts: chef runs this script itself right
+  // after, so listing the plugins twice would only slow the install down.
+  const result = process.env.AGENTCHEF_PLUGIN_REFRESH_DEFERRED === "1"
+    ? { inspected: false, status: "deferred" }
+    : refreshInstalledPlugin({
+      ...options,
+      // stdout stays pure JSON under --json.
+      log: options.json ? console.error : console.log,
+      expectedVersion: options.expectedVersion || readExpectedVersion()
+    });
   if (options.json) {
     console.log(JSON.stringify(result, null, 2));
     return;
@@ -373,6 +377,8 @@ function main(argv) {
     console.log(`Plugin cache: refreshed ${result.previousVersion || "unknown"} -> ${result.currentVersion}`);
   } else if (result.status === "planned") {
     console.log(`Plugin cache: would refresh ${result.currentVersion || "unknown"} -> ${result.expectedVersion}`);
+  } else if (result.status === "deferred") {
+    console.log("Plugin cache: left to chef, which refreshes and verifies it after the installer");
   } else if (result.status === "unavailable") {
     console.warn(`Plugin cache: skipped (${result.warning}) Run \`node scripts/refresh-installed-plugin.mjs --apply\` to retry.`);
   } else if (result.status === "refresh-uncertain") {

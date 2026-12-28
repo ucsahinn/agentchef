@@ -328,3 +328,30 @@ test("repair reports an unverified plugin cache refresh as attention", () => {
   assert.equal(payload.status, "attention");
   assert.match(payload.attentionReasons.join("\n"), /verification is uncertain/i);
 });
+
+test("repair removes a conflicting multi-line rule and keeps the user's other rules", () => {
+  const target = fixture("multiline-rule");
+  const rules = path.join(target.codexHome, "rules", "default.rules");
+  write(rules, 'prefix_rule(\n  pattern = ["npx"],\n  decision = "allow",\n)\nprefix_rule(pattern = ["my-tool", "status"], decision = "allow")\n');
+  const result = report(runRepair(target, ["--apply"]));
+  const text = fs.readFileSync(rules, "utf8");
+  assert.doesNotMatch(text, /pattern = \["npx"\],\n/, JSON.stringify(result).slice(0, 400));
+  assert.match(text, /\["my-tool", "status"\]/);
+});
+
+test("repair drops retired managed rules and keeps a stricter rule on the same command", () => {
+  const target = fixture("retired-rules");
+  const rulesPath = path.join(target.codexHome, "rules", "default.rules");
+  const source = fs.readFileSync(path.join(root, "templates", "codex", "rules", "default.rules"), "utf8");
+  const retired = "prefix_rule(pattern = [\"git\", \"diff\"], decision = \"allow\")";
+  const forbidden = "prefix_rule(pattern = [\"git\", \"show\"], decision = \"forbidden\")";
+  const own = "prefix_rule(pattern = [\"mytool\"], decision = \"allow\")";
+  write(rulesPath, `${source}\n${retired}; ${own}\n${forbidden}\n`);
+
+  const result = runRepair(target, ["--apply"]);
+  report(result);
+  const next = fs.readFileSync(rulesPath, "utf8");
+  assert.equal(next.includes(retired), false, "git diff stays auto-allowed");
+  assert.ok(next.includes(forbidden), next.slice(source.length));
+  assert.ok(next.includes(own), next.slice(source.length));
+});

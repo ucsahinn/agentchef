@@ -10,8 +10,8 @@ import { scaledTimeout } from "../lib/test-timeouts.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const bash = process.platform === "win32" ? "C:\\Program Files\\Git\\bin\\bash.exe" : "bash";
 
-function runInstaller(env) {
-  return spawnSync(bash, ["scripts/install.sh", "--plain-output"], {
+function runInstaller(env, flags = []) {
+  return spawnSync(bash, ["scripts/install.sh", "--plain-output", ...flags], {
     cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: scaledTimeout(300000), windowsHide: true
   });
 }
@@ -61,9 +61,18 @@ test("Unix installer refuses a live operation lock in AGENTS_HOME before managed
 test("Unix installer journals applied file and tree mutations across both managed homes", (context) => {
   const state = fixture(context);
   if (!state) return;
+  // An older rules file with rules of the user's own: --force replaces it.
+  const rules = path.join(state.codexHome, "rules", "default.rules");
+  const localRule = 'prefix_rule(pattern = ["git", "push"], decision = "forbidden", justification = "mine")';
+  fs.mkdirSync(path.dirname(rules), { recursive: true });
+  fs.writeFileSync(rules, `${localRule}\nprefix_rule(pattern = ["my-tool"], decision = "allow")\n`);
   try {
-    const result = runInstaller(state.env);
+    const result = runInstaller(state.env, ["--force"]);
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    const updated = fs.readFileSync(rules, "utf8");
+    assert.equal(updated.split(localRule).length, 2, "the user's forbidden rule survives once");
+    assert.ok(!updated.includes('"my-tool"'), "a local allow rule is not carried over");
+    assert.match(`${result.stdout}\n${result.stderr}`, /1 local allow rule\(s\) were not carried over/);
     const backups = fs.readdirSync(path.join(state.codexHome, "backups"));
     const journalPath = path.join(state.codexHome, "backups", backups[0], ".agentchef-operation-journal.json");
     const journal = JSON.parse(fs.readFileSync(journalPath, "utf8"));

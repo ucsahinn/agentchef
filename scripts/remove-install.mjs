@@ -18,7 +18,7 @@ import { assertManagedTargetPath } from "./lib/managed-path-safety.mjs";
 import { acquireOperationLockSet } from "./lib/operation-lock.mjs";
 import { createOperationJournal, rollbackAfterFailure } from "./lib/operation-journal.mjs";
 import { managedMarkerNames } from "./lib/identity.mjs";
-import { pinnedSkillProvenanceFileName, pinnedSkillSchemaVersion } from "./lib/skill-provenance.mjs";
+import { inspectPinnedSkillOwnership, pinnedSkillProvenanceFileName, pinnedSkillSchemaVersion } from "./lib/skill-provenance.mjs";
 import { PLUGIN_ID } from "./refresh-installed-plugin.mjs";
 import { spawnHarnessCli } from "./lib/platform-command.mjs";
 
@@ -187,7 +187,9 @@ export function planCodexRemoval(options) {
           decision = "foreign";
           try {
             const record = JSON.parse(fs.readFileSync(provenance, "utf8"));
-            if (record?.schemaVersion === pinnedSkillSchemaVersion) decision = "remove";
+            // The record must still describe the folder; an edited skill stays.
+            if (record?.schemaVersion === pinnedSkillSchemaVersion
+              && inspectPinnedSkillOwnership(target, { package: record.package, skill: record.skill }).valid) decision = "remove";
           } catch {
             decision = "foreign";
           }

@@ -258,8 +258,24 @@ function checkoutPinnedSource() {
   return { cacheHit: false };
 }
 
+// A cache carrying our receipt is ours to replace once it no longer verifies.
+function sourceCacheIsOurs() {
+  try {
+    const receipt = JSON.parse(fs.readFileSync(path.join(sourceCachePath, PINNED_SOURCE_RECEIPT), "utf8"));
+    return receipt.schemaVersion === PINNED_SOURCE_RECEIPT_SCHEMA;
+  } catch {
+    return false;
+  }
+}
+
 function publishPinnedSourceCache() {
-  if (!temporaryCheckout || fs.existsSync(sourceCachePath)) return;
+  if (!temporaryCheckout) return;
+  // The temporary checkout exists only because an existing cache failed
+  // verification or there was none; an invalid cache of ours is replaced.
+  if (fs.existsSync(sourceCachePath)) {
+    if (!sourceCacheIsOurs()) return;
+    fs.rmSync(sourceCachePath, { recursive: true, force: true });
+  }
   fs.mkdirSync(sourceCacheRoot, { recursive: true });
   assertManagedTargetPath(sourceCacheRoot, [codexHome]);
   fs.writeFileSync(
@@ -277,7 +293,20 @@ function publishPinnedSourceCache() {
     checkout = sourceCachePath;
     temporaryCheckout = false;
   } catch (error) {
-    if (error.code !== "EEXIST" && error.code !== "ENOTEMPTY") throw error;
+    // The temporary directory can sit on another volume than CODEX_HOME.
+    if (error.code === "EXDEV") copyPinnedSourceCache();
+    else if (error.code !== "EEXIST" && error.code !== "ENOTEMPTY") throw error;
+  }
+}
+
+// Copy beside the destination first, so the cache appears complete or not at all.
+function copyPinnedSourceCache() {
+  const staging = `${sourceCachePath}.${process.pid}.staging`;
+  try {
+    fs.cpSync(checkout, staging, { recursive: true });
+    fs.renameSync(staging, sourceCachePath);
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
   }
 }
 

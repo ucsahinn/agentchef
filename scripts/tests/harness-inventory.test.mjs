@@ -122,3 +122,25 @@ test("the harness map's count table matches the counts computed from the catalog
     assert.deepEqual(counts, expectedRows, `${file} counts must follow the catalog`);
   }
 });
+
+test("a stray user copy does not stand in for a skill or agent the plugin lacks", () => {
+  const { home, homes } = completeHome();
+  try {
+    const skill = [...catalog.bundledSkills][0];
+    const source = path.join(homes.agentsHome, "plugins", "sources", "agentchef");
+    fs.rmSync(path.join(source, "skills", skill), { recursive: true });
+    fs.mkdirSync(path.join(homes.claudeHome, "skills", skill), { recursive: true });
+    const role = catalog.roles[0];
+    fs.rmSync(path.join(source, "agents", `${kebab(role.name)}.md`));
+    fs.mkdirSync(path.join(homes.claudeHome, "agents"), { recursive: true });
+    fs.writeFileSync(path.join(homes.claudeHome, "agents", `${kebab(role.name)}.md`), "");
+    const report = buildHarnessInventory({ repoRoot: root, homes, targets: ["claude"] });
+    assert.equal(report.complete, false);
+    assert.equal(report.found.claude.skills, report.expected.skills - 1);
+    assert.equal(report.found.claude.agents, report.expected.agents - 1);
+    assert.equal(report.rows.find((row) => row.kind === "skill" && row.name === skill).claude, "missing");
+    assert.equal(report.rows.find((row) => row.kind === "agent" && row.name === role.name).claude, "missing");
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});

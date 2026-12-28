@@ -484,3 +484,72 @@ test("a pinned skill the catalog replaced leaves the plugin source only when Age
   assert.ok(fs.existsSync(edited), "the edited one is kept");
   fs.rmSync(state.home, { recursive: true, force: true });
 });
+
+test("a CRLF config keeps the user's table that follows a dropped duplicate, commented or not", () => {
+  const userHeaders = ["[mcp_servers.mine] # keep", '[projects."d:\\\\work\\\\app[1]"]'];
+  for (const header of userHeaders) {
+    const config = [
+      `[hooks.state."${identity.pluginId}:hooks/process-hygiene.json:session_end:0:0"]`,
+      'trusted_hash = "sha256:new"',
+      "",
+      `[hooks.state."${identity.legacyPluginId}:hooks/process-hygiene.json:session_end:0:0"]`,
+      'trusted_hash = "sha256:old"',
+      "",
+      header,
+      'command = "mine"',
+      ""
+    ].join("\r\n");
+    const planned = planCodexConfigRewrite(config);
+    assert.equal(planned.dropped, 1);
+    assert.ok(planned.text.includes(`${header}\r\ncommand = "mine"`), header);
+    assert.doesNotMatch(planned.text, /sha256:old/);
+  }
+});
+
+test("an edited direct copy stays; an untouched copy from an older release is still retired", () => {
+  const state = legacyFixture({ withClaude: false });
+  const legacySkills = path.join(state.agentsHome, "plugins", "sources", identity.legacyPluginName, "skills");
+  // An older release wrote the same text into the plugin source and the direct copy.
+  for (const file of [path.join(legacySkills, "fetch", "SKILL.md"), path.join(state.fetchSkill, "SKILL.md")]) fs.appendFileSync(file, "older release\n");
+  // The user edited the operator copy, and the current folder name already exists.
+  fs.appendFileSync(path.join(state.operator, "SKILL.md"), "my own note\n");
+  const current = path.join(state.agentsHome, "skills", identity.operatorSkill);
+  fs.mkdirSync(current, { recursive: true });
+
+  const plan = run(state, ["--dry-run"]);
+  const decision = (id) => plan.steps.find((step) => step.id === id)?.decision;
+  assert.equal(decision("direct-skill-copy:fetch"), "retire");
+  assert.equal(decision(`direct-skill-copy:${identity.legacyOperatorSkill}`), "foreign");
+  assert.equal(decision("operator-skill-folder"), "foreign");
+  run(state, ["--apply"]);
+  assert.ok(!fs.existsSync(state.fetchSkill));
+  assert.match(fs.readFileSync(path.join(state.operator, "SKILL.md"), "utf8"), /my own note/);
+  fs.rmSync(state.home, { recursive: true, force: true });
+
+  const edited = legacyFixture({ withClaude: false });
+  fs.writeFileSync(path.join(edited.fetchSkill, "mine.txt"), "mine\n");
+  const second = run(edited, ["--apply"]);
+  assert.equal(second.steps.find((step) => step.id === "direct-skill-copy:fetch").decision, "foreign");
+  assert.ok(fs.existsSync(path.join(edited.fetchSkill, "mine.txt")));
+  fs.rmSync(edited.home, { recursive: true, force: true });
+});
+
+test("a failed plugin CLI swap is reported in the exit code", () => {
+  const state = previousFixture();
+  const bin = path.join(state.home, "fake-bin");
+  fs.mkdirSync(bin, { recursive: true });
+  if (process.platform === "win32") {
+    fs.writeFileSync(path.join(bin, "codex.cmd"), '@echo off\r\nif "%1"=="--version" exit /b 0\r\nexit /b 1\r\n');
+  } else {
+    fs.writeFileSync(path.join(bin, "codex"), '#!/bin/sh\n[ "$1" = "--version" ] && exit 0\nexit 1\n', { mode: 0o755 });
+  }
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== "PATH"));
+  const result = spawnSync(process.execPath, [
+    helper, "--codex-home", state.codexHome, "--agents-home", state.agentsHome, "--claude-home", state.claudeHome,
+    "--home", state.home, "--platform", platform, "--json", "--apply"
+  ], { cwd: root, encoding: "utf8", windowsHide: true, timeout: scaledTimeout(90_000), env: { ...env, PATH: bin } });
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.outcome.results.find((entry) => entry.id === "codex-plugin-cache").status, "attention");
+  assert.equal(result.status, 1);
+  fs.rmSync(state.home, { recursive: true, force: true });
+});

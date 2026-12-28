@@ -25,6 +25,8 @@ import { createOperationJournal, rollbackAfterFailure } from "./lib/operation-jo
 import {
   createReceipt,
   fileSha256,
+  getAtPointer,
+  pointerSegments,
   readJsonOrDefault,
   readReceipt,
   removeRecordedEntries,
@@ -139,8 +141,9 @@ export function planClaudeInstall(options) {
   const settingsFragment = readJson("templates/claude/settings.fragment.json");
   const settingsCurrent = readJsonOrDefault(settingsPath, {});
   const settingsReceipt = readReceipt(path.join(claudeHome, "agentchef", "receipts", "claude-settings-merge-receipt.json"));
-  const settingsPlan = planSettingsMerge(settingsCurrent, { permissions: settingsFragment.permissions }, {
+  const settingsPlan = planSettingsMerge(settingsCurrent, { permissions: settingsFragment.permissions, env: settingsFragment.env }, {
     previousEntries: settingsReceipt?.entries || [],
+    previousDeclined: settingsReceipt?.declined || [],
     retire: Boolean(options.refreshManaged)
   });
   actions.push({
@@ -277,10 +280,14 @@ function backupInto(backupRoot, roots, target) {
   return destination;
 }
 
-function writeFileAtomic(target, buffer) {
+export function writeFileAtomic(target, buffer) {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const temporary = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temporary, buffer);
+  // A rename keeps the temporary file's mode, so it takes the old file's
+  // first: .claude.json and settings.json can be private (0600).
+  const mode = fs.statSync(target, { throwIfNoEntry: false })?.mode & 0o777;
+  fs.writeFileSync(temporary, buffer, mode ? { mode } : undefined);
+  if (mode) fs.chmodSync(temporary, mode);
   fs.renameSync(temporary, target);
 }
 
@@ -311,6 +318,26 @@ function mergeReceiptEntries(previous, added, retired = []) {
     merged[at] = entry;
   }
   return merged;
+}
+
+// The plugin ships context7 and serena since 1.3.0. An older registered copy
+// does not, so it cannot replace a user-scope entry.
+function registeredPluginShipsServers(claudeHome) {
+  const [major, minor] = String(readRegisteredClaudePluginVersion(claudeHome) || "").split(".").map(Number);
+  return major > 1 || (major === 1 && minor >= 3);
+}
+
+// The same MCP merge without its retirements: only what it adds or refreshes
+// is applied to the current document.
+function withoutRetirement(action) {
+  const next = readJsonOrDefault(action.destination, {});
+  const written = action.plan.entries.filter((entry) => entry.kind === "object-key");
+  for (const entry of written) {
+    const [, name] = pointerSegments(entry.pointer);
+    next.mcpServers ??= {};
+    next.mcpServers[name] = getAtPointer(action.plan.next, entry.pointer);
+  }
+  return { ...action, plan: { ...action.plan, next, retired: [], changed: written.length > 0 } };
 }
 
 // A skill link is the one managed path that is allowed to be a link: its
@@ -361,6 +388,82 @@ export function applyClaudeInstall(options, plan) {
   const journal = createOperationJournal({ backupRoot, operation: "claude-install" });
   const installed = { files: [], links: [], receipts: [], commands: [] };
   const results = [];
+  // An MCP merge that retires user-scope entries waits for the registration:
+  // until the plugin is there, those entries are the only copy of the server.
+  let retirement = null;
+  const applyJsonMerge = (action, { keepRetired = false } = {}) => {
+    // Claude Code rewrites ~/.claude.json while it runs. A merge planned
+    // against an older copy would drop that write, so plan it again from
+    // the current file; a file that keeps changing fails the run.
+    if (process.env.AGENTCHEF_TEST_MODE === "1" && process.env.AGENTCHEF_TEST_CLAUDE_TOUCH_BEFORE_MERGE === action.id) {
+      // Stands in for Claude Code writing the file between plan and apply.
+      const touched = readJsonOrDefault(action.destination, {});
+      touched.agentchefTestTouched = true;
+      fs.writeFileSync(action.destination, `${JSON.stringify(touched, null, 2)}
+`);
+    }
+    const currentSha = () => (fs.existsSync(action.destination) ? fileSha256(action.destination) : null);
+    if (currentSha() !== action.plannedFromSha256) {
+      const fresh = planClaudeInstall(options).actions.find((candidate) => candidate.id === action.id);
+      if (!fresh || currentSha() !== fresh.plannedFromSha256) {
+        throw new Error(`${action.destination} changed while AgentChef was merging into it; rerun the install.`);
+      }
+      Object.assign(action, fresh);
+    }
+    let deferred = [];
+    let merge = action;
+    if (keepRetired) {
+      deferred = (action.plan.retired || []).map((entry) => pointerSegments(entry.pointer).at(-1));
+      merge = withoutRetirement(action);
+    }
+    const note = deferred.length > 0 ? { deferred, reason: `${deferred.join(", ")} kept in .claude.json until the plugin is registered` } : {};
+    const receiptPath = path.join(receiptsRoot, `${merge.id}-receipt.json`);
+    const previous = readReceipt(receiptPath);
+    const declined = merge.plan.declined || [];
+    const released = [...(merge.plan.released || []), ...declined];
+    // Allow rules the user removed stay listed, so no later update adds them.
+    const remembered = [...(previous?.declined || []), ...declined];
+    const rememberedField = remembered.length > 0 ? { declined: remembered } : {};
+    if (!merge.plan.changed) {
+      // The file is left alone; a rule the user removed, or one the fragment
+      // no longer wants, is only let go from the receipt, so it is neither
+      // added back later nor reported as missing.
+      if (previous && released.length > 0) {
+        const receiptBackup = backupInto(backupRoot, backupRoots, receiptPath);
+        journal.recordBackup(receiptBackup);
+        journal.prepareMutation({ target: receiptPath, backup: receiptBackup });
+        fs.rmSync(receiptPath);
+        writeReceipt(receiptPath, { ...previous, ...rememberedField, entries: mergeReceiptEntries(previous, [], released) });
+        journal.markApplied(receiptPath);
+        installed.receipts.push(receiptPath);
+        return { id: merge.id, status: "current", released: released.length, ...note };
+      }
+      if (previous) installed.receipts.push(receiptPath);
+      return { id: merge.id, status: "current", ...note };
+    }
+    const backup = options.noBackup ? null : backupInto(backupRoot, backupRoots, merge.destination);
+    if (backup) journal.recordBackup(backup);
+    const before = fileSha256(merge.destination);
+    journal.prepareMutation({ target: merge.destination, backup });
+    writeFileAtomic(merge.destination, Buffer.from(`${JSON.stringify(merge.plan.next, null, 2)}\n`, "utf8"));
+    journal.markApplied(merge.destination);
+    const receipt = createReceipt({
+      product,
+      target: merge.destination,
+      beforeSha256: before,
+      afterSha256: fileSha256(merge.destination),
+      entries: mergeReceiptEntries(previous, merge.plan.entries, [...(merge.plan.retired || []), ...released]),
+      backupPath: backup
+    });
+    const receiptBackup = fs.existsSync(receiptPath) ? backupInto(backupRoot, backupRoots, receiptPath) : null;
+    if (receiptBackup) journal.recordBackup(receiptBackup);
+    journal.prepareMutation({ target: receiptPath, backup: receiptBackup });
+    if (fs.existsSync(receiptPath)) fs.rmSync(receiptPath);
+    writeReceipt(receiptPath, { ...receipt, ...rememberedField });
+    journal.markApplied(receiptPath);
+    installed.receipts.push(receiptPath);
+    return { id: merge.id, status: "merged", added: merge.plan.entries.length, ...note };
+  };
   try {
     for (const action of plan.actions) {
       if (process.env.AGENTCHEF_TEST_MODE === "1" && process.env.AGENTCHEF_TEST_CLAUDE_FAIL_BEFORE_ACTION === action.id) {
@@ -385,68 +488,11 @@ export function applyClaudeInstall(options, plan) {
         continue;
       }
       if (action.kind === "json-merge") {
-        // Claude Code rewrites ~/.claude.json while it runs. A merge planned
-        // against an older copy would drop that write, so plan it again from
-        // the current file; a file that keeps changing fails the run.
-        if (process.env.AGENTCHEF_TEST_MODE === "1" && process.env.AGENTCHEF_TEST_CLAUDE_TOUCH_BEFORE_MERGE === action.id) {
-          // Stands in for Claude Code writing the file between plan and apply.
-          const touched = readJsonOrDefault(action.destination, {});
-          touched.agentchefTestTouched = true;
-          fs.writeFileSync(action.destination, `${JSON.stringify(touched, null, 2)}
-`);
-        }
-        const currentSha = () => (fs.existsSync(action.destination) ? fileSha256(action.destination) : null);
-        if (currentSha() !== action.plannedFromSha256) {
-          const fresh = planClaudeInstall(options).actions.find((candidate) => candidate.id === action.id);
-          if (!fresh || currentSha() !== fresh.plannedFromSha256) {
-            throw new Error(`${action.destination} changed while AgentChef was merging into it; rerun the install.`);
-          }
-          Object.assign(action, fresh);
-        }
-        const receiptPath = path.join(receiptsRoot, `${action.id}-receipt.json`);
-        const previous = readReceipt(receiptPath);
-        const released = action.plan.released || [];
-        if (!action.plan.changed) {
-          // The file is left alone; a rule the user removed and the fragment
-          // no longer wants is only let go from the receipt, so it is neither
-          // added back later nor reported as missing.
-          if (previous && released.length > 0) {
-            const receiptBackup = backupInto(backupRoot, backupRoots, receiptPath);
-            journal.recordBackup(receiptBackup);
-            journal.prepareMutation({ target: receiptPath, backup: receiptBackup });
-            fs.rmSync(receiptPath);
-            writeReceipt(receiptPath, { ...previous, entries: mergeReceiptEntries(previous, [], released) });
-            journal.markApplied(receiptPath);
-            installed.receipts.push(receiptPath);
-            results.push({ id: action.id, status: "current", released: released.length });
-            continue;
-          }
-          results.push({ id: action.id, status: "current" });
-          if (previous) installed.receipts.push(receiptPath);
+        if (action.id === "claude-mcp-merge" && !options.skipPluginRegister && action.plan.retired?.length > 0) {
+          retirement = { action, at: results.length };
           continue;
         }
-        const backup = options.noBackup ? null : backupInto(backupRoot, backupRoots, action.destination);
-        if (backup) journal.recordBackup(backup);
-        const before = fileSha256(action.destination);
-        journal.prepareMutation({ target: action.destination, backup });
-        writeFileAtomic(action.destination, Buffer.from(`${JSON.stringify(action.plan.next, null, 2)}\n`, "utf8"));
-        journal.markApplied(action.destination);
-        const receipt = createReceipt({
-          product,
-          target: action.destination,
-          beforeSha256: before,
-          afterSha256: fileSha256(action.destination),
-          entries: mergeReceiptEntries(previous, action.plan.entries, [...(action.plan.retired || []), ...released]),
-          backupPath: backup
-        });
-        const receiptBackup = fs.existsSync(receiptPath) ? backupInto(backupRoot, backupRoots, receiptPath) : null;
-        if (receiptBackup) journal.recordBackup(receiptBackup);
-        journal.prepareMutation({ target: receiptPath, backup: receiptBackup });
-        if (fs.existsSync(receiptPath)) fs.rmSync(receiptPath);
-        writeReceipt(receiptPath, receipt);
-        journal.markApplied(receiptPath);
-        installed.receipts.push(receiptPath);
-        results.push({ id: action.id, status: "merged", added: action.plan.entries.length });
+        results.push(applyJsonMerge(action));
         continue;
       }
       if (action.kind === "write-claude-marketplace") {
@@ -477,7 +523,16 @@ export function applyClaudeInstall(options, plan) {
           results.push({ id: action.id, status: "skipped" });
           continue;
         }
-        const probe = spawnHarnessCli("claude", ["--version"], { encoding: "utf8", windowsHide: true, timeout: 30000 }, options.platform);
+        const probeTimeout = process.env.AGENTCHEF_TEST_MODE === "1" && Number(process.env.AGENTCHEF_TEST_CLAUDE_PROBE_TIMEOUT_MS) || 30000;
+        const probe = spawnHarnessCli("claude", ["--version"], { encoding: "utf8", windowsHide: true, timeout: probeTimeout }, options.platform);
+        if (probe.error?.code === "ETIMEDOUT") {
+          // The CLI is there but did not answer: that is a failed
+          // registration, not a machine without Claude Code.
+          keepLinks();
+          const reason = `claude --version timed out after ${probeTimeout} ms; run the listed commands`;
+          results.push({ id: action.id, status: "attention", reason, outcomes: [{ argv: "--version", status: null, output: reason }] });
+          continue;
+        }
         if (probe.error || probe.status !== 0) {
           keepLinks();
           results.push({ id: action.id, status: "skipped", reason: "claude CLI not available; run the listed commands after installing Claude Code" });
@@ -539,6 +594,11 @@ export function applyClaudeInstall(options, plan) {
         }
         results.push({ id: action.id, status: registeredOk ? "registered" : "attention", outcomes });
       }
+    }
+
+    if (retirement) {
+      const registered = results.some((result) => result.id === "claude-plugin-register" && result.status === "registered");
+      results.splice(retirement.at, 0, applyJsonMerge(retirement.action, { keepRetired: !registered && !registeredPluginShipsServers(claudeHome) }));
     }
 
     const installReceipt = {

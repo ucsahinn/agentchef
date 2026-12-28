@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findProblemRules, significantRulesLines } from "./lib/approval-rules.mjs";
+import { dropRules, findProblemRules, significantRulesLines } from "./lib/approval-rules.mjs";
 import { resolveInstallContract } from "./lib/install-contract.mjs";
 import { checkRecordedModules, readModuleRecord, writeModuleRecord } from "./lib/install-modules.mjs";
 import { assertManagedTargetPath, isPathInside } from "./lib/managed-path-safety.mjs";
@@ -520,14 +520,10 @@ function repairRulesFile(sourceRel, targetPath, id) {
     ensureDir(path.dirname(targetPath));
     action.backup = backupTarget(targetPath);
     const sourceLineSet = new Set(sourceLines);
-    const problemLineSet = new Set(problemRules.map((rule) => rule.line));
     const extra = exists
-      ? targetText
-          .split(/\r?\n/)
-          .filter((line) => {
-            const trimmed = line.trim();
-            return !sourceLineSet.has(trimmed) && !problemLineSet.has(trimmed);
-          })
+      ? dropRules(targetText, problemRules)
+          .split("\n")
+          .filter((line) => !sourceLineSet.has(line.trim()))
           .join("\n")
           .trim()
       : "";

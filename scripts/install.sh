@@ -237,7 +237,9 @@ run_preflight_validators() {
   for check in "${checks[@]}"; do
     label="${check%%:*}"
     script_path="${check#*:}"
-    if ! node "$REPO_ROOT/$script_path"; then
+    # The validators read the catalog from the current directory; the subshell
+    # leaves the caller's directory alone.
+    if ! (cd "$REPO_ROOT" && node "$REPO_ROOT/$script_path"); then
       echo "Preflight validation failed for $label; refusing to install managed global files." >&2
       exit 1
     fi
@@ -396,7 +398,6 @@ SKILL_COMPENSATION_RECEIPT_LOG="$BACKUP_ROOT/.agentchef-skill-compensations"
 OPERATION_LOCK_ROOTS=()
 OPERATION_LOCK_DIRS=()
 OPERATION_LOCK_ID="install-$$-$(date -u +%Y%m%dT%H%M%SZ)"
-OPERATION_LOCK_HELD=0
 
 release_operation_locks() {
   local lock_dir owner_path
@@ -408,7 +409,6 @@ release_operation_locks() {
       rmdir "$lock_dir" 2>/dev/null || true
     fi
   done
-  OPERATION_LOCK_HELD=0
 }
 
 rollback_skill_compensations() {
@@ -426,26 +426,34 @@ rollback_skill_compensations() {
   done
 }
 
+restore_git_guards() {
+  if [ -n "$GIT_GUARD_RECEIPT" ] && [ -f "$GIT_GUARD_RECEIPT" ]; then
+    GIT_GUARD_ROLLBACK=("$REPO_ROOT/scripts/manage-global-git-guards.mjs" "restore" "--home" "$HOME" "--receipt" "$GIT_GUARD_RECEIPT" "--json")
+    if [ "${GIT_CONFIG_GLOBAL:-}" != "" ]; then GIT_GUARD_ROLLBACK+=("--git-config-global" "$GIT_CONFIG_GLOBAL"); fi
+    node "${GIT_GUARD_ROLLBACK[@]}" >&2 || true
+  fi
+}
+
 cleanup_operation_lock() {
   local operation_status="${1:-$?}"
-  trap - EXIT HUP INT TERM
+  trap - EXIT
+  # A second signal must not cut the rollback or the unlock short.
+  trap '' HUP INT TERM
   if [ "$operation_status" -ne 0 ]; then
     rollback_skill_compensations
   fi
+  # Without a backup there is no journal, but the guards still have a receipt.
+  if [ "$operation_status" -ne 0 ] && [ "$OPERATION_JOURNAL_ACTIVE" -ne 1 ]; then restore_git_guards; fi
   if [ "$OPERATION_JOURNAL_ACTIVE" -eq 1 ]; then
     if [ "$operation_status" -eq 0 ]; then
       node "$OPERATION_JOURNAL" finish "$BACKUP_ROOT" complete >/dev/null 2>&1 || true
     else
       node "$OPERATION_JOURNAL" rollback "$BACKUP_ROOT" - "$CODEX_HOME_DIR" "$AGENTS_HOME_DIR" >&2 || true
-      if [ -n "$GIT_GUARD_RECEIPT" ] && [ -f "$GIT_GUARD_RECEIPT" ]; then
-        GIT_GUARD_ROLLBACK=("$REPO_ROOT/scripts/manage-global-git-guards.mjs" "restore" "--home" "$HOME" "--receipt" "$GIT_GUARD_RECEIPT" "--json")
-        if [ "${GIT_CONFIG_GLOBAL:-}" != "" ]; then GIT_GUARD_ROLLBACK+=("--git-config-global" "$GIT_CONFIG_GLOBAL"); fi
-        node "${GIT_GUARD_ROLLBACK[@]}" >&2 || true
-      fi
+      restore_git_guards
       node "$OPERATION_JOURNAL" finish "$BACKUP_ROOT" failed >/dev/null 2>&1 || true
     fi
   fi
-  if [ "$OPERATION_LOCK_HELD" -eq 1 ]; then release_operation_locks; fi
+  if [ "${#OPERATION_LOCK_DIRS[@]}" -gt 0 ]; then release_operation_locks; fi
   return "$operation_status"
 }
 
@@ -469,6 +477,13 @@ acquire_operation_lock() {
     echo "Could not resolve managed roots for the AgentChef operation lock." >&2
     exit 1
   fi
+  # Set before the first lock is taken, so an early signal leaves none behind.
+  trap 'cleanup_operation_lock' EXIT HUP INT TERM
+  # Signals need their own status: $? there is the last command's (often 0),
+  # which would mark the journal complete and let the install continue.
+  trap 'cleanup_operation_lock 129 || exit 129' HUP
+  trap 'cleanup_operation_lock 130 || exit 130' INT
+  trap 'cleanup_operation_lock 143 || exit 143' TERM
   local root lock_dir owner_path
   for root in "${OPERATION_LOCK_ROOTS[@]}"; do
     if command -v cygpath >/dev/null 2>&1 && [[ "$root" =~ ^[A-Za-z]: ]]; then root="$(cygpath -u "$root")"; fi
@@ -492,8 +507,6 @@ acquire_operation_lock() {
       exit 1
     fi
   done
-  OPERATION_LOCK_HELD=1
-  trap 'cleanup_operation_lock' EXIT HUP INT TERM
 }
 
 run_change() {
@@ -688,6 +701,15 @@ install_file() {
   backup_target "$destination"
   prepare_install_write "$destination" "$LAST_BACKUP_PATH"
   if run_change "$destination" "install file from $source" managed_copy_file "$source" "$destination"; then
+    if [ "$(basename "$destination")" = "default.rules" ] && [ -f "$LAST_BACKUP_PATH" ]; then
+      # The user's own forbidden and prompt rules survive the update.
+      local left
+      if ! left="$(node "$REPO_ROOT/scripts/carry-local-rules.mjs" "$LAST_BACKUP_PATH" "$destination")"; then
+        echo "Your local approval rules were not carried over; they are in $LAST_BACKUP_PATH" >&2
+      elif [ "$left" -gt 0 ]; then
+        echo "$left local allow rule(s) were not carried over; they are in $LAST_BACKUP_PATH" >&2
+      fi
+    fi
     mark_install_write_applied "$destination"
     action "installed" "$destination"
   elif [ "$DRY_RUN" -ne 1 ]; then
