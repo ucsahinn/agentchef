@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dateChecked": "2026-12-13",
+  "dateChecked": "2026-12-28",
   "minimumSourceBackedItems": 100,
   "minimumDistinctSourceMarkers": 20,
   "requiredGuardrailBlocks": ["Source refresh protocol:", "Cross-repo transfer protocol:", "Research synthesis protocol:", "Adversarial validation protocol:", "Source currency protocol:", "Corpus expansion protocol:", "Expert calibration protocol:"],
@@ -260,7 +260,7 @@
   "supplementalResearchRefs": {
     "ecc_repo": {
       "url": "https://github.com/affaan-m/ecc",
-      "sourceLocation": "docs/research-notes.md:18",
+      "sourceLocation": "docs/research-notes.md:31",
       "sourceType": "primary project repositories",
       "confidence": "medium_high",
       "stalenessRisk": "high",
@@ -276,7 +276,7 @@
     },
     "gstack_repo": {
       "url": "https://github.com/garrytan/gstack",
-      "sourceLocation": "docs/research-notes.md:19",
+      "sourceLocation": "docs/research-notes.md:32",
       "sourceType": "primary project repositories",
       "confidence": "medium_high",
       "stalenessRisk": "high",
@@ -292,7 +292,7 @@
     },
     "agent_skills_spec": {
       "url": "https://agentskills.io/specification",
-      "sourceLocation": "docs/research-notes.md:21",
+      "sourceLocation": "docs/research-notes.md:34",
       "sourceType": "open specifications",
       "confidence": "high",
       "stalenessRisk": "medium",
@@ -308,7 +308,7 @@
     },
     "openai_skills_repo": {
       "url": "https://github.com/openai/skills",
-      "sourceLocation": "docs/research-notes.md:22",
+      "sourceLocation": "docs/research-notes.md:35",
       "sourceType": "primary project repositories",
       "confidence": "high",
       "stalenessRisk": "medium",
@@ -324,7 +324,7 @@
     },
     "openai_codex_plugins": {
       "url": "https://developers.openai.com/codex/plugins",
-      "sourceLocation": "docs/research-notes.md:23",
+      "sourceLocation": "docs/research-notes.md:36",
       "sourceType": "official docs",
       "confidence": "high",
       "stalenessRisk": "medium",
@@ -340,7 +340,7 @@
     },
     "mermaid_flowcharts": {
       "url": "https://mermaid.js.org/syntax/flowchart.html",
-      "sourceLocation": "docs/research-notes.md:24",
+      "sourceLocation": "docs/research-notes.md:37",
       "sourceType": "official project docs",
       "confidence": "high",
       "stalenessRisk": "medium",
@@ -356,7 +356,7 @@
     },
     "excalidraw_json_schema": {
       "url": "https://docs.excalidraw.com/docs/codebase/json-schema",
-      "sourceLocation": "docs/research-notes.md:25",
+      "sourceLocation": "docs/research-notes.md:38",
       "sourceType": "official project docs",
       "confidence": "high",
       "stalenessRisk": "medium",
@@ -372,7 +372,7 @@
     },
     "addyosmani_web_quality_skills": {
       "url": "https://github.com/addyosmani/web-quality-skills",
-      "sourceLocation": "docs/research-notes.md:29",
+      "sourceLocation": "docs/research-notes.md:42",
       "sourceType": "primary project repositories",
       "confidence": "medium_high",
       "stalenessRisk": "medium",
@@ -388,7 +388,7 @@
     },
     "anthropics_skills_repo": {
       "url": "https://github.com/anthropics/skills",
-      "sourceLocation": "docs/research-notes.md:30",
+      "sourceLocation": "docs/research-notes.md:43",
       "sourceType": "primary project repositories",
       "confidence": "medium_high",
       "stalenessRisk": "medium",
@@ -404,7 +404,7 @@
     },
     "obra_superpowers": {
       "url": "https://github.com/obra/superpowers",
-      "sourceLocation": "docs/research-notes.md:31",
+      "sourceLocation": "docs/research-notes.md:44",
       "sourceType": "primary project repositories",
       "confidence": "medium_high",
       "stalenessRisk": "medium",
@@ -420,7 +420,7 @@
     },
     "mattpocock_skills": {
       "url": "https://github.com/mattpocock/skills",
-      "sourceLocation": "docs/research-notes.md:32",
+      "sourceLocation": "docs/research-notes.md:45",
       "sourceType": "primary project repositories",
       "confidence": "medium_high",
       "stalenessRisk": "medium",
@@ -436,7 +436,7 @@
     },
     "addyosmani_agent_skills": {
       "url": "https://github.com/addyosmani/agent-skills",
-      "sourceLocation": "docs/research-notes.md:33",
+      "sourceLocation": "docs/research-notes.md:46",
       "sourceType": "primary project repositories",
       "confidence": "medium_high",
       "stalenessRisk": "medium",
@@ -452,7 +452,7 @@
     },
     "context_engineering_project_starter": {
       "url": "https://github.com/ucsahinn/ai-project-starter",
-      "sourceLocation": "docs/research-notes.md:34",
+      "sourceLocation": "docs/research-notes.md:47",
       "sourceType": "primary project repositories",
       "confidence": "high",
       "stalenessRisk": "medium",
@@ -468,7 +468,7 @@
     },
     "prompt_architect": {
       "url": "https://github.com/ucsahinn/prompt-architect",
-      "sourceLocation": "docs/research-notes.md:38",
+      "sourceLocation": "docs/research-notes.md:48",
       "sourceType": "primary project repositories",
       "confidence": "high",
       "stalenessRisk": "medium",
@@ -484,7 +484,7 @@
     },
     "codex_skill_forge": {
       "url": "https://github.com/ucsahinn/ai-skill-create",
-      "sourceLocation": "docs/research-notes.md:36",
+      "sourceLocation": "docs/research-notes.md:49",
       "sourceType": "primary project repositories",
       "confidence": "high",
       "stalenessRisk": "medium",
@@ -515,7 +515,7 @@
       "appliesToAgents": ["code_mapper", "docs_researcher", "context_architect", "prompt_architect", "mcp_integrator", "product_strategist", "engineering_planner", "design_reviewer", "devex_auditor", "root_cause_debugger", "qa_lead", "performance_auditor", "google_seo_auditor", "docs_author", "spec_author", "code_reviewer", "frontend_verifier", "security_auditor", "test_verifier", "release_verifier", "codex_doctor"]
     },
     "skills_cli_public_index_searches": {
-      "sourceLocation": "docs/research-notes.md:37",
+      "sourceLocation": "docs/research-notes.md:50",
       "sourceType": "local command evidence",
       "confidence": "medium",
       "stalenessRisk": "high",
@@ -531,7 +531,7 @@
     },
     "ajv_json_schema": {
       "url": "https://ajv.js.org/",
-      "sourceLocation": "docs/research-notes.md:38",
+      "sourceLocation": "docs/research-notes.md:51",
       "sourceType": "official project docs",
       "confidence": "medium_high",
       "stalenessRisk": "medium",
@@ -547,7 +547,7 @@
     },
     "powershell_shouldprocess": {
       "url": "https://learn.microsoft.com/en-us/powershell/scripting/learn/deep-dives/everything-about-shouldprocess",
-      "sourceLocation": "docs/research-notes.md:43",
+      "sourceLocation": "docs/research-notes.md:56",
       "sourceType": "official docs",
       "confidence": "high",
       "stalenessRisk": "low",
@@ -563,7 +563,7 @@
     },
     "openssf_scorecard": {
       "url": "https://github.com/ossf/scorecard",
-      "sourceLocation": "docs/research-notes.md:44",
+      "sourceLocation": "docs/research-notes.md:61",
       "sourceType": "primary project repositories",
       "confidence": "medium_high",
       "stalenessRisk": "medium",
@@ -579,7 +579,7 @@
     },
     "react_paper": {
       "url": "https://arxiv.org/abs/2210.03629",
-      "sourceLocation": "docs/research-notes.md:45",
+      "sourceLocation": "docs/research-notes.md:66",
       "sourceType": "research papers and evaluations",
       "confidence": "medium_high",
       "stalenessRisk": "low",
@@ -595,7 +595,7 @@
     },
     "reflexion_paper": {
       "url": "https://arxiv.org/abs/2303.11366",
-      "sourceLocation": "docs/research-notes.md:46",
+      "sourceLocation": "docs/research-notes.md:67",
       "sourceType": "research papers and evaluations",
       "confidence": "medium_high",
       "stalenessRisk": "medium",
@@ -611,7 +611,7 @@
     },
     "lost_in_middle_paper": {
       "url": "https://arxiv.org/abs/2307.03172",
-      "sourceLocation": "docs/research-notes.md:47",
+      "sourceLocation": "docs/research-notes.md:68",
       "sourceType": "research papers and evaluations",
       "confidence": "medium_high",
       "stalenessRisk": "medium",
@@ -627,7 +627,7 @@
     },
     "swe_agent_paper": {
       "url": "https://arxiv.org/abs/2405.15793",
-      "sourceLocation": "docs/research-notes.md:48",
+      "sourceLocation": "docs/research-notes.md:69",
       "sourceType": "research papers and evaluations",
       "confidence": "medium_high",
       "stalenessRisk": "medium",
@@ -643,7 +643,7 @@
     },
     "openai_codex_issues": {
       "url": "https://github.com/openai/codex/issues",
-      "sourceLocation": "docs/research-notes.md:49",
+      "sourceLocation": "docs/research-notes.md:70",
       "sourceType": "supporting community signals",
       "confidence": "medium",
       "stalenessRisk": "high",
