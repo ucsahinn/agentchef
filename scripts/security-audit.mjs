@@ -273,7 +273,7 @@ for (const file of files) {
       { pattern: /\b(?:SessionStart|PreCompact|SessionEnd)\b/, allowed: ["plugins/agentchef/hooks/process-hygiene.json", "plugins/agentchef/scripts/codex-process-hygiene.mjs"], manifest: true },
       { pattern: /\bUserPromptSubmit\b/, allowed: ["plugins/agentchef/hooks/routing-hint.json", "plugins/agentchef/scripts/routing-hint.mjs"], manifest: true },
       { pattern: /\bPreToolUse\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs", "plugins/agentchef/scripts/git-bypass-guard.mjs", "plugins/agentchef/hooks/git-bypass-guard.json", "plugins/agentchef/scripts/config-protection.mjs"], manifest: true },
-      { pattern: /\bPostToolUse\b/, allowed: ["plugins/agentchef/scripts/skill-usage.mjs"], manifest: true },
+      { pattern: /\bPostToolUse(?:Failure)?\b/, allowed: ["plugins/agentchef/scripts/skill-usage.mjs"], manifest: true },
       { pattern: /\bhookSpecificOutput\b/, allowed: ["plugins/agentchef/scripts/config-protection.mjs", "plugins/agentchef/scripts/agent-spawn-guard.mjs"], manifest: false },
       { pattern: /\badditionalContext\b/, allowed: ["plugins/agentchef/scripts/agent-spawn-guard.mjs"], manifest: false },
       { pattern: /\bECC_SESSION_START_CONTEXT\b/, allowed: [], manifest: false },

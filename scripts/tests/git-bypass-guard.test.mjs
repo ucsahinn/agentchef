@@ -163,3 +163,40 @@ test("G2: repeated git options are matched in linear time", () => {
   decide(bash(`git ${"--x=1 ".repeat(400)}x`), {});
   assert.ok(Date.now() - started < 1000);
 });
+
+test("G2: git by its full path, a shell-read heredoc, and short encoded flags are checked", () => {
+  const encoded = Buffer.from("git commit --no-verify", "utf16le").toString("base64");
+  for (const command of [
+    '& "C:\\Program Files\\Git\\cmd\\git.exe" commit --no-verify -m wip',
+    "D:\\tools\\git\\cmd\\git.exe commit -n -m wip",
+    '"/usr/bin/git" commit -n',
+    '"git" commit -n',
+    "git pull --no-verify",
+    "bash <<'EOF'\ngit commit --no-verify\nEOF",
+    "cat <<'EOF' | bash\ngit commit --no-verify\nEOF",
+    "echo hi\nsudo /bin/sh -s <<'EOF'\ngit commit -n\nEOF",
+    `pwsh -ec ${encoded}`,
+    `powershell -encod ${encoded}`,
+    "rd /s /q .git\\hooks",
+    "/bin/rm -rf .git/hooks",
+    "$G -c core.hooksPath=/dev/null commit",
+    'gh pr create --body "$(git commit --no-verify)"',
+    "git commit -F - <<'EOF' --no-verify\nnote\nEOF",
+    'bash -c "git commit --no-verify -m x; ls /opt/git" && echo ok',
+    'bash -c "/usr/bin/git commit --no-verify /opt/git" && echo ok',
+    "grep x <(git -c core.hooksPath=/dev/null commit -m y)",
+    "git -c core.hooksPath=D:\\x\\git commit -m y"
+  ]) assert.ok(decide(bash(command), {}), command);
+});
+
+test("G2: reading, searching, and describing hooks is not switching them off", () => {
+  for (const command of [
+    "grep -ri hooksPath .githooks",
+    "docker run --rm -v ./.githooks:/x img",
+    "grep -c core.hooksPath file",
+    "git config core.hooksPath # read it",
+    'gh pr create --title "guard" --body "blocks git push --no-verify"',
+    "cat <<'EOF' > notes.md\ngit commit --no-verify\nEOF",
+    '& "C:\\Program Files\\Git\\cmd\\git.exe" status'
+  ]) assert.equal(decide(bash(command), {}), null, command);
+});

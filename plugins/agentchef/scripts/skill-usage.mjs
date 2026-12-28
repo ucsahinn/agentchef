@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PostToolUse hook on the Skill tool (R5): appends one line per skill use to a
+// PostToolUse and PostToolUseFailure hook on the Skill tool (R5): appends one line per skill use to a
 // local file, with only the skill id, a timestamp, and whether the call
 // succeeded. No prompt, argument, path, or output is stored, and nothing leaves
 // the machine. The file lives in the plugin data directory (or the OS temp
@@ -19,7 +19,7 @@ export function usageRecord(input, now = new Date()) {
   const skill = String(input.tool_input?.skill ?? input.tool_input?.name ?? "").trim();
   if (!SKILL_ID.test(skill)) return null;
   const response = input.tool_response;
-  const ok = !(response && typeof response === "object" && (response.is_error === true || response.success === false));
+  const ok = input.hook_event_name !== "PostToolUseFailure" && !(response && typeof response === "object" && (response.is_error === true || response.success === false));
   return { t: now.toISOString(), skill, ok };
 }
 

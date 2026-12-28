@@ -68,13 +68,15 @@ function readTranscriptTail(file) {
 // Claude Code keeps each helper's transcript beside the session's, with a meta
 // file that names the Agent call that started it. Returns the id of each call
 // whose helper edited files, with the time of its last edit.
-function editingHelperCalls(transcriptPath) {
+function editingHelperCalls(transcriptPath, since) {
   const calls = new Map();
   const directory = path.join(transcriptPath.replace(/\.jsonl$/i, ""), "subagents");
   let names;
   try { names = fs.readdirSync(directory).filter((name) => name.endsWith(".meta.json")); } catch { return calls; }
   for (const name of names) {
     try {
+      // A helper last written before the latest prompt cannot have edited after it.
+      if (fs.statSync(path.join(directory, name.replace(/\.meta\.json$/, ".jsonl"))).mtimeMs < since) continue;
       const { toolUseId } = JSON.parse(fs.readFileSync(path.join(directory, name), "utf8"));
       const lines = toolUseId ? readTranscriptTail(path.join(directory, name.replace(/\.meta\.json$/, ".jsonl"))) : [];
       const last = lines.findLast(holdsEdit);
@@ -90,6 +92,23 @@ function holdsEdit(line) {
   try { record = JSON.parse(line); } catch { return false; }
   const content = record?.message?.content;
   return record?.type === "assistant" && Array.isArray(content) && content.some((part) => part?.type === "tool_use" && EDIT_TOOLS.has(part.name));
+}
+
+// When the latest prompt was written, if its route needs a verifier; else null.
+// Asked first, so a turn that cannot be stopped never reads helper transcripts.
+export function gatedSince(lines, profiles) {
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    if (!lines[index].includes('"user"')) continue;
+    let record;
+    try { record = JSON.parse(lines[index]); } catch { continue; }
+    if (record?.type !== "user" || record.isSidechain || record.isMeta || record.isCompactSummary) continue;
+    const text = promptText(record.message);
+    if (!isRealPrompt(text)) continue;
+    const top = recommendProfiles(profiles, text, 1)[0];
+    if (!(top && top.confidence === "high" && top.profile.autoVerify === true && top.profile.verifier)) return null;
+    return Date.parse(record.timestamp) || 0;
+  }
+  return null;
 }
 
 // Pure decision over transcript lines, the routing index, and the Agent calls
@@ -159,7 +178,7 @@ export function decide(lines, profiles, editingCalls = new Map()) {
   return `Files changed in this session and a routing profile with a required verifier matched, but no verifier ran after the last edit. Run the independent verifier before reporting done: ${list}. If it truly cannot run, say so in the final report.`;
 }
 
-// M23: phrases that often hide skipped verification. Warn only (stderr, exit 0).
+// M23: phrases that often hide skipped verification. Warn only (systemMessage, exit 0).
 const EVASIONS = [
   /\bskip(?:ped|ping)? (?:the )?tests?\b[^.]*\bfor now\b/i,
   /\bpre-?existing (?:failure|error|issue|bug)s?\b|\bfailure is pre-?existing\b/i,
@@ -202,10 +221,11 @@ function main() {
     const index = JSON.parse(fs.readFileSync(path.join(scriptDirectory, "routing-index.json"), "utf8"));
     if (!Array.isArray(index.profiles)) return;
     const lines = readTranscriptTail(input.transcript_path);
-    reason = decide(lines, index.profiles, editingHelperCalls(input.transcript_path));
+    const since = gatedSince(lines, index.profiles);
+    reason = since === null ? null : decide(lines, index.profiles, editingHelperCalls(input.transcript_path, since));
     if (!reason) {
       const warning = evasionWarning(lines);
-      if (warning) process.stderr.write(`${warning}\n`);
+      if (warning) process.stdout.write(`${JSON.stringify({ systemMessage: warning })}\n`);
     }
   } catch {
     return;

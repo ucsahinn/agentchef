@@ -117,6 +117,7 @@ function main() {
   const [pkg, ...serverArgs] = process.argv.slice(2);
   const cached = process.env.AGENTCHEF_MCP_LAUNCH_NO_INPROCESS === "1" ? null : cachedEntryPoint(pkg);
   if (cached) {
+    process.env.NoDefaultCurrentDirectoryInExePath = "1"; // same as the npx path below
     runInProcess(cached, serverArgs);
     return;
   }
