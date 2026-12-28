@@ -6,9 +6,13 @@ const args = process.argv.slice(2);
 if (args[0] === "login" && args[1] === "status") process.exit(process.env.FAKE_CODEX_LOGIN === "fail" ? 1 : 0);
 if (args[0] === "debug" && args[1] === "models") { console.log(JSON.stringify({ models: (process.env.FAKE_CODEX_MODELS || "gpt-6-luna").split(",").map((slug) => ({ slug })) })); process.exit(0); }
 if (args[0] === "exec" && args[1] === "--help") { console.log("--json --output-schema -o resume"); process.exit(0); }
-const resumed = args[1] === "resume";
+// `exec -p <profile> resume <thread>`: the profile goes before the word resume, as Codex 0.179 requires.
+if (args.some((arg) => arg.startsWith("profile="))) process.exit(36);
+const resumeAt = args[1] === "-p" ? 3 : 1;
+const resumed = args[resumeAt] === "resume";
+const threadId = args[resumeAt + 1];
 // `exec resume <thread>` takes no -C/-s: the worktree is the spawn cwd and the sandbox a config override.
-if (resumed && process.env.FAKE_CODEX_RESUME_LOG) fs.appendFileSync(process.env.FAKE_CODEX_RESUME_LOG, `${process.env.AGENTCHEF_TEAM_TASK} ${args[2]}\n`);
+if (resumed && process.env.FAKE_CODEX_RESUME_LOG) fs.appendFileSync(process.env.FAKE_CODEX_RESUME_LOG, `${process.env.AGENTCHEF_TEAM_TASK} ${threadId}\n`);
 const worktree = resumed ? process.cwd() : args[args.indexOf("-C") + 1];
 const output = args[args.indexOf("-o") + 1];
 const schemaPath = args[args.indexOf("--output-schema") + 1];
@@ -30,7 +34,7 @@ if (["fixup-still-secret", "fixup-limit", "fixup-slow", "noop-pass"].includes(sc
   const counter = process.env.FAKE_CODEX_STATE_DIR ? path.join(process.env.FAKE_CODEX_STATE_DIR, "turns") : null;
   const turn = counter ? Number(fs.existsSync(counter) ? fs.readFileSync(counter, "utf8") : 0) + 1 : 1;
   if (counter) fs.writeFileSync(counter, String(turn));
-  console.log(JSON.stringify({ type: "thread.started", thread_id: resumed ? args[2] : "fake-thread-edge" }));
+  console.log(JSON.stringify({ type: "thread.started", thread_id: resumed ? threadId : "fake-thread-edge" }));
   if (scenario === "fixup-limit" && resumed && turn === 2) { console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 5, cached_input_tokens: 0, output_tokens: 1 } })); console.log(JSON.stringify({ type: "error", message: "weekly limit reached" })); process.exit(1); }
   if (scenario === "fixup-slow" && resumed) { setTimeout(() => process.exit(0), 30000); return; }
   if (scenario === "fixup-still-secret") { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${["pass", "word"].join("")}: ${"q".repeat(16)}\n`); }
@@ -48,7 +52,7 @@ if (scenario === "fixup-secret" || scenario === "fixup-empty" || scenario === "a
   if (scenario !== "always-empty" && (resumed || scenario === "fixup-secret")) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, resumed ? "worker output after fix-up\n" : `${["pass", "word"].join("")}: ${"x".repeat(16)}\n`); }
   const value = { outcome: resumed ? "fixed" : "first turn", evidence: ["fixture evidence"], changedScope: ["src/change.txt"], risks: [], openQuestions: [], needs: [], nextVerification: "none", verdict: "pass", mutationCheck: { claimedPaths: ["src/change.txt"], outsideScope: [] } };
   fs.writeFileSync(output, JSON.stringify(value));
-  console.log(JSON.stringify({ type: "thread.started", thread_id: resumed ? args[2] : "fake-thread-fixup" }));
+  console.log(JSON.stringify({ type: "thread.started", thread_id: resumed ? threadId : "fake-thread-fixup" }));
   console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 11, cached_input_tokens: 3, output_tokens: 7 } }));
   process.exit(0);
 }
