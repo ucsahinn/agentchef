@@ -462,3 +462,48 @@ test("an ask rule the user removed and the fragment no longer wants is released 
   assert.equal(readJson(receiptPath).entries.length, installed.entries.length, "every other entry stays");
   fs.rmSync(state.home, { recursive: true, force: true });
 });
+
+test("a failed plugin registration keeps the files and exits with the attention code", () => {
+  const state = fixture();
+  const cli = fakeClaude(state.home);
+  const applied = runWithCli(state, ["--apply"], { bin: cli.bin, mode: "fail", log: cli.log });
+  assert.equal(applied.status, 3, applied.stderr);
+  assert.equal(applied.report.outcome.results.find((result) => result.id === "claude-plugin-register").status, "attention");
+  assert.ok(fs.existsSync(path.join(state.claudeHome, "rules", "agentchef-working-agreement.md")), "nothing is rolled back");
+  fs.rmSync(state.home, { recursive: true, force: true });
+});
+
+test("the installer reports a failed plugin registration in its summary instead of success", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-installer-attention-"));
+  const cli = fakeClaude(home);
+  // Windows PowerShell writes its module cache into the current directory when
+  // the profile has no AppData folder.
+  fs.mkdirSync(path.join(home, "AppData", "Local"), { recursive: true });
+  const windows = process.platform === "win32";
+  const env = {
+    ...process.env,
+    HOME: home,
+    USERPROFILE: home,
+    HOMEDRIVE: path.parse(home).root.replace(/\\$/, ""),
+    HOMEPATH: home.slice(path.parse(home).root.length - 1),
+    CODEX_HOME: path.join(home, ".codex"),
+    AGENTS_HOME: path.join(home, ".agents"),
+    CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
+    FAKE_CLAUDE_MODE: "fail",
+    FAKE_CLAUDE_LOG: cli.log,
+    NO_COLOR: "1"
+  };
+  const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") || "PATH";
+  env[pathKey] = `${cli.bin}${path.delimiter}${env[pathKey]}`;
+  const [command, args] = windows
+    ? ["powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/install.ps1", "-PlainOutput", "-Target", "claude"]]
+    : ["bash", ["scripts/install.sh", "--plain-output", "--target=claude"]];
+  const result = spawnSync(command, args, { cwd: root, env, encoding: "utf8", windowsHide: true, timeout: scaledTimeout(300_000) });
+  const text = `${result.stdout || ""}\n${result.stderr || ""}`;
+  assert.equal(result.status, 3, text);
+  assert.match(text, /attention: AgentChef files are installed, but Claude Code plugin registration failed/);
+  assert.match(text, /Failed: claude plugin marketplace add/);
+  assert.doesNotMatch(text, /completed: AgentChef install/);
+  assert.ok(fs.existsSync(path.join(home, ".claude", "rules", "agentchef-working-agreement.md")), "nothing is rolled back");
+  fs.rmSync(home, { recursive: true, force: true });
+});

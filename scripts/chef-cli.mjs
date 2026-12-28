@@ -2439,6 +2439,16 @@ function printOperationReceipt(result) {
   ]) {
     if (value) printSurfaceNote(label, value);
   }
+  if (operation.pluginRefresh) {
+    printSurfaceNote(localText("Codex plugin not refreshed", "Codex plugin yenilenemedi"), operation.pluginRefresh.cause);
+    printSurfaceNote(localText("Run in the AgentChef folder", "AgentChef klasöründe çalıştırın"), operation.pluginRefresh.command);
+  }
+  if (operation.claudePluginRegistration) {
+    printSurfaceNote(localText("Claude Code plugin", "Claude Code plugin"), localText(
+      "registration failed; installed files were kept. The failed command is in the apply log; fix its cause and run this operation again.",
+      "kayıt başarısız; kurulan dosyalar korundu. Başarısız komut uygulama logunda; nedeni giderip bu işlemi yeniden çalıştırın."
+    ));
+  }
   printSurfaceNote(localText("Duration", "Süre"), `${operation.elapsedMs} ms`);
   if (operation.applyLogPath) printSurfaceNote(localText("Apply log", "Uygulama logu"), toPosix(path.relative(root, operation.applyLogPath)));
   if (operation.verificationLogPath) printSurfaceNote(localText("Verification log", "Doğrulama logu"), toPosix(path.relative(root, operation.verificationLogPath)));
@@ -2484,15 +2494,43 @@ function runRemovalVerification(removeClaude, removeCodex) {
   return { ok, output, elapsedMs: Date.now() - started, logPath: null };
 }
 
+// The installers' exit 3: everything is installed and kept, but the Claude
+// Code plugin could not be registered.
+const INSTALLER_ATTENTION_EXIT = 3;
+
+// The installer only warns when `codex plugin list` does not answer in time,
+// which left the old plugin to fail verification. Refresh once more (a no-op
+// when the plugin is current) and report why when that cannot be done either.
+function retryPluginRefresh(quiet) {
+  const run = runNode("post-apply-plugin-refresh", "scripts/refresh-installed-plugin.mjs", ["--apply", "--json"], { quiet, timeout: 300000 });
+  const failure = (cause) => ({ cause, command: "node scripts/refresh-installed-plugin.mjs --apply" });
+  if (!run.ok) return failure(run.error || String(run.output || "").trim().split(/\r?\n/).pop() || `exit code ${run.status}`);
+  let report;
+  try {
+    report = JSON.parse(run.stdout);
+  } catch {
+    return failure("the plugin refresh report could not be read");
+  }
+  if (["current", "refreshed", "not-installed"].includes(report.status) || report.reason === "cli-missing") return null;
+  return failure(report.warning || `plugin refresh status: ${report.status}`);
+}
+
 function completeAppliedAction(applied, expectSkills = false, context = {}) {
   const quiet = context.quiet ?? !options.details;
-  const verification = applied.ok
+  const installerRan = ["install", "update", "reset", "repair"].includes(context.kind);
+  const claudeAttention = installerRan && applied.status === INSTALLER_ATTENTION_EXIT;
+  const installed = Boolean(applied.ok) || claudeAttention;
+  const pluginRefresh = installed && installerRan && context.target !== "claude" ? retryPluginRefresh(quiet) : null;
+  const verification = installed
     ? (typeof context.verify === "function" ? context.verify() : runPostApplyVerification(expectSkills, { quiet, target: context.target }))
     : null;
   const operation = buildOperationResult(applied, verification, context);
+  if (pluginRefresh) operation.pluginRefresh = pluginRefresh;
+  if (claudeAttention) operation.claudePluginRegistration = "attention";
   const result = {
     ...(verification || applied),
-    applied: Boolean(applied.ok),
+    ...(claudeAttention || pluginRefresh ? { ok: false } : {}),
+    applied: installed,
     applyLogPath: applied.logPath,
     verificationLogPath: verification?.logPath || null,
     operation
