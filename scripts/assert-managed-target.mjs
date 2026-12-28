@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertManagedTargetPath } from "./lib/managed-path-safety.mjs";
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 function readTargetList(listPath) {
   return fs.readFileSync(listPath, "utf8")
@@ -36,6 +37,6 @@ function main() {
 }
 
 const scriptPath = fileURLToPath(import.meta.url);
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
+if (invokedDirectly(import.meta.url)) {
   main();
 }

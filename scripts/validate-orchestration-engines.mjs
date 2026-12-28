@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 export function validateEngines(catalog, root = process.cwd()) {
   const errors = [];
@@ -17,7 +18,7 @@ export function validateEngines(catalog, root = process.cwd()) {
   for (const file of [catalog.runtime, catalog.contract, engines.find(e => e.id === 'codex')?.mcpDelivery?.workerDiet].filter(Boolean)) if (!fs.existsSync(path.join(root, file))) errors.push(`Missing registry surface: ${file}`);
   return errors;
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (invokedDirectly(import.meta.url)) {
   const errors = validateEngines(JSON.parse(fs.readFileSync('catalog/orchestration-engines.json', 'utf8')));
   if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
   else console.log('Orchestration engine registry passed.');

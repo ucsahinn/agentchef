@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { assertTeamTextSafe } from './lib/team-runtime.mjs';
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 export function scoreEvaluation(task, observations) {
   if (!task.id || !Array.isArray(task.criteria) || !task.criteria.length) throw new Error('Evaluation requires an id and criteria.');
@@ -114,7 +115,7 @@ export function runSmokeEvaluations(tasks, root = path.resolve(path.dirname(file
   return runEvaluations(tasks, records);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (invokedDirectly(import.meta.url)) {
   try {
     const [command, ...args] = process.argv.slice(2);
     const model = args[0] === '--model';

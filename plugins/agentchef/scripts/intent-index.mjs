@@ -56,7 +56,7 @@ function main() {
   if (text) process.stdout.write(text);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && (() => { try { return fs.realpathSync(process.argv[1]).toLowerCase() === fs.realpathSync(fileURLToPath(import.meta.url)).toLowerCase(); } catch { return false; } })()) {
   try { main(); } catch { /* fail open */ }
   process.exitCode = 0;
 }

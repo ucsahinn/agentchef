@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { usageFile } from "../plugins/agentchef/scripts/skill-usage.mjs";
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -25,7 +26,7 @@ export function summarize(lines, skillNames) {
   return skillNames.map((name) => ({ name, ...(counts.get(name) || { uses: 0, failures: 0 }), measured: counts.has(name) }));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (invokedDirectly(import.meta.url)) {
   const file = process.argv.includes("--file") ? process.argv[process.argv.indexOf("--file") + 1] : usageFile();
   const names = fs.readdirSync(path.join(root, "plugins", "agentchef", "skills")).sort();
   let lines = [];

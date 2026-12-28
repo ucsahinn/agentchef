@@ -23,15 +23,22 @@ if (!fs.existsSync(profilePath)) {
 }
 
 const overrides = [];
+let states = 0;
+// Codex does not start on an override for a server its config no longer has.
+const configPath = path.join(codexHome, "config.toml");
+const config = fs.existsSync(configPath) ? fs.readFileSync(configPath, "utf8") : "";
+const isConfigured = (server) => new RegExp(`^\\s*\\[?\\s*mcp_servers\\s*\\.\\s*["']?${server}["']?\\s*[.\\]]`, "m").test(config);
 const text = fs.readFileSync(profilePath, "utf8");
 for (const table of text.split(/(?=^\[)/m)) {
   const match = /^\[mcp_servers\.([A-Za-z0-9_-]+)\]\s*\r?\n([\s\S]*)$/.exec(table);
   if (!match) continue;
   if (!allowedMcpServers.has(match[1])) continue;
   const enabled = /^\s*enabled\s*=\s*(true|false)\s*$/m.exec(match[2]);
-  if (enabled) overrides.push("-c", `mcp_servers.${match[1]}.enabled=${enabled[1]}`);
+  if (!enabled) continue;
+  states += 1;
+  if (isConfigured(match[1])) overrides.push("-c", `mcp_servers.${match[1]}.enabled=${enabled[1]}`);
 }
-if (overrides.length === 0) {
+if (states === 0) {
   console.error(`No MCP enablement states found in: ${profilePath}`);
   process.exit(2);
 }

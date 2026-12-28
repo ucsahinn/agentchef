@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { assertManagedTargetPath } from "./lib/managed-path-safety.mjs";
 import { normalizeTargets, resolveInstallContract } from "./lib/install-contract.mjs";
 import { resolveClaudeHomes } from "./lib/targets/claude.mjs";
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 function insideRoot(target, root) {
   return path.relative(root, path.resolve(target)).split(path.sep)[0] !== "..";
@@ -70,6 +71,6 @@ function main() {
 }
 
 const scriptPath = fileURLToPath(import.meta.url);
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
+if (invokedDirectly(import.meta.url)) {
   main();
 }

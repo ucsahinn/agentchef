@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 export const CHARS_PER_TOKEN = 4;
 const SKIP_DIRS = new Set(["node_modules", "dist", "build", "coverage", "out", "tmp", "temp", "__pycache__"]);
@@ -111,6 +112,6 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (invokedDirectly(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

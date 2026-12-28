@@ -7,6 +7,7 @@ import { normalizeTargets, resolveInstallContract } from "./install-contract.mjs
 import { assertManagedTargetPath, isPathInside } from "./managed-path-safety.mjs";
 import { resolveClaudeHomes } from "./targets/claude.mjs";
 import { refreshInstalledPlugin } from "../refresh-installed-plugin.mjs";
+import { invokedDirectly } from "./invoked-directly.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(scriptPath), "..", "..");
@@ -249,6 +250,6 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
+if (invokedDirectly(import.meta.url)) {
   main(process.argv.slice(2));
 }

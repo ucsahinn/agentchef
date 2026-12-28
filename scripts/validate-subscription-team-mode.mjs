@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 
 function exactKeys(value, keys, label, errors) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -108,7 +109,7 @@ export function validateTeamWording(root = process.cwd()) {
   return errors;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (invokedDirectly(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args.length) {
     console.error(`Unknown argument: ${args.join(", ")}`);
