@@ -367,6 +367,13 @@ test("beyin-memory needs a second signal and never takes team-run, board, capaci
   assert.equal(decide(prompt("run beyin doktor on the vault"), index, null).profileId, "beyin-memory");
 });
 
+test("token savings and memory leaks are not a security review; a leaked secret is", () => {
+  for (const text of ["token optimizasyonuna bakın, hiçbir yerde sızıntı veya gereksiz bir şey olmasın", "token israfını bul, sızıntı olmasın", "bellek sızıntısı var, bak"]) {
+    assert.notEqual(decide(prompt(text), index, null).profileId, "security-sensitive", text);
+  }
+  assert.equal(decide(prompt("sızıntı var mı, parola ve token kullanımına bak"), index, null).profileId, "security-sensitive");
+});
+
 test("a companion is named only where it is installed", () => {
   const home = tempDir("agentchef-companion-");
   const cwd = path.join(home, "project");

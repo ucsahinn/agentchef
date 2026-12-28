@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pluginVersion": "1.14.7",
+  "pluginVersion": "1.14.8",
   "cap": 4,
   "profiles": [
     {
@@ -2835,7 +2835,15 @@
             8
           ]
         ],
-        "excludeTerms": []
+        "excludeTerms": [
+          "token optimizasyonu",
+          "token tuketimi",
+          "token israfi",
+          "token tasarrufu",
+          "bellek sizintisi",
+          "hafiza sizintisi",
+          "memory leak"
+        ]
       },
       "autoSkill": "security-best-practices",
       "autoSkillMode": "load",

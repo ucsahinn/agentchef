@@ -3107,7 +3107,15 @@
             8
           ]
         ],
-        "excludeTerms": []
+        "excludeTerms": [
+          "token optimizasyonu",
+          "token tuketimi",
+          "token israfi",
+          "token tasarrufu",
+          "bellek sizintisi",
+          "hafiza sizintisi",
+          "memory leak"
+        ]
       },
       "agents": [
         "security_auditor",
