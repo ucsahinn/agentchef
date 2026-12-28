@@ -61,10 +61,21 @@ Execute that plan only after review:
 npm run chef -- --processes --cleanup-stale --apply --no-log
 ```
 
-Only old local MCP trees with no live owner (a Codex or Claude Code session, or the Serena pool manager) are candidates. Active
-Codex trees and unrelated runtimes are excluded. Right before the stop, each
+A process counts as a local MCP only by what it was launched with: its
+executable plus its script, module, or package argument (`npx`, `cmd /c`,
+`sh -c`, `node` on the package or on `mcp-launch.mjs`, `uvx`, `python -m`, or
+the server's own binary). A server name elsewhere on a command line, such as an
+open file or a build flag, does not count, and an unrecognized launch form is
+left alone.
+
+Only old local MCP trees are candidates, and only when the process that started
+the tree is gone: it is missing from the process table, or its PID now belongs
+to a newer process. A live parent of any kind (a Codex or Claude Code session,
+the Serena pool manager, another editor, a shell) means in use. A server that
+listens on a port or an HTTP transport is never a candidate, because its clients
+are not its children. Unrelated runtimes are excluded. Right before the stop, each
 candidate is checked again against a fresh process table: the same PID and
-creation time, still without a live owner, still past the grace period. A tree
+creation time, still without a live parent, still past the grace period. A tree
 that fails the recheck is skipped, so PID reuse fails closed. When candidates
 existed and none was stopped, the command exits non-zero.
 
@@ -79,7 +90,11 @@ process above the hook, by PID and creation time. It then starts a detached
 table and stops only MCP trees the owner started: a direct child of the
 owner's PID with an MCP signature, created after the owner started, and older
 than any process that later reused the owner's PID. On Windows the stop is
-`taskkill /T /F`; a hidden Node process refuses a stop without `/F`.
+`taskkill /T /F`; a hidden Node process refuses a stop without `/F`. When the
+tree holds anything that is not part of the MCP launch chain (a browser, a
+development server), `/T` is not used: only the MCP processes are stopped, one
+by one, and the rest keeps running. The manual cleanup stops trees the same
+way.
 It does not run for subagent lifecycle events, inject context, read prompt text,
 delete files, or scan unrelated Node/Python processes.
 Codex documents a three-second `SessionEnd` maximum. Reading every process with

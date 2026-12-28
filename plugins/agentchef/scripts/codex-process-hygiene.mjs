@@ -15,14 +15,19 @@ const SESSION_STATE_ROOT = path.join(os.tmpdir(), "agentchef-session-end");
 const SESSION_OUTCOME_ROOT = path.join(SESSION_STATE_ROOT, "outcomes");
 const SESSION_OUTCOME_LIMIT = 50;
 
-const MCP_SIGNATURES = [
-  ["chrome-devtools", /chrome-devtools-mcp/i],
-  ["codebase-memory", /codebase-memory-mcp/i],
-  ["context7", /@upstash[\\/]+context7-mcp/i],
-  ["sequential-thinking", /server-sequential-thinking/i],
-  ["playwright", /@playwright[\\/]+mcp/i],
-  ["serena", /serena(?:.+)(?:start-mcp-server|mcp_server|serena-mcp-server)/i]
+// Server name, pinned-package name, and the bin names npx starts it under.
+const MCP_PACKAGES = [
+  ["chrome-devtools", "chrome-devtools-mcp", ["chrome-devtools-mcp"]],
+  ["codebase-memory", "codebase-memory-mcp", ["codebase-memory-mcp"]],
+  ["context7", "@upstash/context7-mcp", ["context7-mcp"]],
+  ["sequential-thinking", "@modelcontextprotocol/server-sequential-thinking", ["mcp-server-sequential-thinking"]],
+  ["playwright", "@playwright/mcp", ["playwright-mcp", "mcp-server-playwright"]]
 ];
+// Options that may sit between npx and the package. Any other option means the
+// package position is not known, so the process is not recognized.
+const NPX_FLAGS = new Set(["-y", "--yes", "-q", "--quiet", "--prefer-offline", "--prefer-online", "--"]);
+const UV_VALUE_FLAGS = new Set(["--from", "--with", "--python", "-p", "--directory", "--project", "--index-url", "--cache-dir"]);
+const INIT_NAMES = new Set(["init", "systemd", "launchd"]);
 
 const CODEX_LAUNCHER_PATTERN = /@openai[\\/]+codex[\\/]+bin[\\/]+codex\.js/i;
 // A Claude Code session parents MCP servers exactly like a Codex session does.
@@ -51,7 +56,7 @@ const RUNTIME_NAMES = new Map([
 ]);
 
 function normalizeName(value) {
-  return path.basename(String(value || "")).replace(/\.(?:exe|cmd|bat)$/i, "").toLowerCase();
+  return String(value || "").split(/[\\/]/).pop().replace(/\.(?:exe|cmd|bat)$/i, "").toLowerCase();
 }
 
 function safeCollectionError(error) {
@@ -79,12 +84,139 @@ function sameProcessIdentity(left, right) {
     && left.createdAt === right?.createdAt;
 }
 
-function mcpServerFor(processEntry) {
-  const commandLine = String(processEntry?.commandLine || "");
-  for (const [server, pattern] of MCP_SIGNATURES) {
-    if (pattern.test(commandLine)) return server;
+function tokenize(text) {
+  const tokens = [];
+  for (const match of String(text || "").matchAll(/(?:\\"|"(?:\\"|[^"])*"?|[^\s"])+/g)) {
+    tokens.push(match[0].replace(/\\"|"/g, (quote) => (quote === "\"" ? "" : "\"")));
   }
-  return null;
+  return tokens;
+}
+
+function packageServer(spec) {
+  const value = String(spec || "").toLowerCase();
+  const found = MCP_PACKAGES.find(([, name]) => value === name
+    || (value.startsWith(`${name}@`) && /^[\w.^~*+-]+$/.test(value.slice(name.length + 1))));
+  return found ? found[0] : null;
+}
+
+// A script that lives inside the installed package, or its node_modules/.bin link.
+function scriptServer(script) {
+  const file = path.posix.normalize(String(script || "").replace(/\\/g, "/")).toLowerCase();
+  const found = MCP_PACKAGES.find(([, name, bins]) => `/${file}`.includes(`/node_modules/${name}/`)
+    || bins.some((bin) => `/${file}`.replace(/\.(?:cmd|js)$/, "").endsWith(`/node_modules/.bin/${bin}`)));
+  return found ? found[0] : null;
+}
+
+function npxServer(args) {
+  const spec = args.find((arg) => !NPX_FLAGS.has(arg));
+  return packageServer(spec);
+}
+
+function serenaServer(command, args) {
+  const name = normalizeName(command);
+  if (name === "serena-mcp-server") return "serena";
+  return /^serena(?:-script\.py|\.py)?$/.test(name) && args[0] === "start-mcp-server" ? "serena" : null;
+}
+
+// What a shell was asked to run, or what npx runs: a command and its arguments.
+function commandServer([command, ...args]) {
+  if (!command) return null;
+  const name = normalizeName(command);
+  if (name === "npx") return npxServer(args);
+  if (name === "npm") return args[0] === "exec" ? npxServer(args.slice(1)) : null;
+  if (/[\\/]/.test(command)) return scriptServer(command) || serenaServer(command, args);
+  const found = MCP_PACKAGES.find(([, , bins]) => bins.includes(name));
+  return found ? found[0] : serenaServer(command, args);
+}
+
+// A shell command counts only when it is that one command. The single prefix
+// allowed is the cache variable the bundled codebase-memory launcher sets.
+function shellServer(script) {
+  const command = String(script || "").trim()
+    .replace(/^set\s+npm_config_cache=[^&|<>]*&&\s*/i, "")
+    .replace(/^npm_config_cache=(?:"[^"]*"|\S+)\s+/, "")
+    .replace(/^exec\s+/, "");
+  if (/[&|<>;\n]/.test(command.replace(/"[^"]*"/g, "\"\""))) return null;
+  return commandServer(tokenize(command));
+}
+
+function nodeServer(args) {
+  let index = 0;
+  for (; index < args.length && args[index].startsWith("-"); index += 1) {
+    if (/^(?:-e|-p|-c|--eval|--print|--check|--test)$/.test(args[index])) return null;
+    if (/^(?:-r|--require|--import|--loader)$/.test(args[index])) index += 1;
+  }
+  const [script, ...rest] = args.slice(index);
+  if (!script) return null;
+  const file = script.replace(/\\/g, "/").toLowerCase();
+  if (file.endsWith("/scripts/mcp-launch.mjs")) return packageServer(rest[0]);
+  if (file.endsWith("/npm/bin/npx-cli.js")) return npxServer(rest);
+  if (file.endsWith("/npm/bin/npm-cli.js")) return rest[0] === "exec" ? npxServer(rest.slice(1)) : null;
+  return scriptServer(script);
+}
+
+function pythonServer(args) {
+  let index = 0;
+  for (; index < args.length && args[index].startsWith("-"); index += 1) {
+    if (args[index] === "-c") return null;
+    if (args[index] === "-m") {
+      const module = args[index + 1];
+      if (module === "serena.mcp_server") return "serena";
+      return /^serena(?:\.cli)?$/.test(module || "") && args[index + 2] === "start-mcp-server" ? "serena" : null;
+    }
+    if (args[index] === "-X" || args[index] === "-W") index += 1;
+  }
+  return args[index] ? serenaServer(args[index], args.slice(index + 1)) : null;
+}
+
+function uvServer(executable, args) {
+  let index = 0;
+  if (executable === "uv") {
+    if (args[0] === "run") index = 1;
+    else if (args[0] === "tool" && (args[1] === "run" || args[1] === "uvx")) index = 2;
+    else return null;
+  }
+  for (; index < args.length && args[index].startsWith("-"); index += 1) {
+    if (UV_VALUE_FLAGS.has(args[index])) index += 1;
+  }
+  return args[index] ? serenaServer(args[index], args.slice(index + 1)) : null;
+}
+
+// The server a process runs, judged only by its executable and the script,
+// module, or package argument it was launched with. A server name anywhere else
+// on the command line (an open file, a build flag) means nothing.
+function mcpServerFor(processEntry) {
+  let commandLine = String(processEntry?.commandLine || "").trim();
+  const image = String(processEntry?.name || "");
+  // npm renames its process to "npm exec <package>"; ps then repeats the title.
+  if (normalizeName(image) === "npm" && commandLine.includes("npm exec ")) {
+    commandLine = commandLine.slice(commandLine.lastIndexOf("npm exec "));
+  }
+  // Windows reports the real image name. Its path may be unquoted and contain spaces.
+  const isWindowsImage = /\.exe$/i.test(image);
+  const stem = isWindowsImage ? image.slice(0, -4).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : null;
+  const head = (stem && commandLine.match(new RegExp(`^(?:[A-Za-z]:[^"]*?[\\\\/])?${stem}(?:\\.exe)?(?=\\s|$)`, "i")))
+    || commandLine.match(/^(?:"[^"]*"|\S+)/);
+  if (!head) return null;
+  const executable = normalizeName(isWindowsImage ? image : head[0].replace(/"/g, ""));
+  const tail = commandLine.slice(head[0].length).trim();
+  const args = tokenize(tail);
+  if (executable === "node") return nodeServer(args);
+  if (executable === "npx" || executable === "npm") return commandServer([executable, ...args]);
+  if (executable === "cmd") {
+    const match = /^(?:\/[dsqa]\s+|\/[evf]:(?:on|off)\s+)*\/c\s*(.*)$/is.exec(tail);
+    if (!match) return null;
+    return shellServer(match[1].startsWith("\"") && match[1].endsWith("\"") ? match[1].slice(1, -1) : match[1]);
+  }
+  if (executable === "sh" || executable === "bash") {
+    if (!/^-l?c$/.test(args[0] || "")) return null;
+    // ps drops the quotes around the script; a quoted script is one token.
+    return shellServer(args.length === 2 ? args[1] : tail.slice(args[0].length));
+  }
+  if (/^python(?:\d+(?:\.\d+)?)?$/.test(executable)) return pythonServer(args);
+  if (executable === "uv" || executable === "uvx") return uvServer(executable, args);
+  if (executable === "codebase-memory-mcp") return "codebase-memory";
+  return serenaServer(executable, args);
 }
 
 function isCodexProcess(processEntry) {
@@ -165,13 +297,64 @@ function nearestSessionOwner(processEntry, byPid) {
   return walkAncestors(processEntry?.parentPid, byPid).find(isSessionOwnerProcess) || null;
 }
 
-function highestTaggedAncestor(processEntry, server, byPid) {
+// Both start times known and in the right order. A "parent" that started after
+// its child is another process that reused the parent's pid.
+function startedBefore(parent, child) {
+  return Boolean(parent?.createdAt && child?.createdAt)
+    && Date.parse(parent.createdAt) <= Date.parse(child.createdAt);
+}
+
+// The top of one server's own launch chain: an unbroken run of processes that
+// each really run that server. Anything else above ends the chain.
+function serverRoot(processEntry, server, byPid) {
   let root = processEntry;
-  for (const ancestor of walkAncestors(processEntry?.parentPid, byPid)) {
-    if (isSessionOwnerProcess(ancestor) || isControlProcess(ancestor)) break;
-    if (mcpServerFor(ancestor) === server) root = ancestor;
+  const visited = new Set();
+  while (root && !visited.has(root.pid)) {
+    visited.add(root.pid);
+    const parent = byPid.get(root.parentPid);
+    if (!parent || isSessionOwnerProcess(parent) || isControlProcess(parent)
+      || mcpServerFor(parent) !== server || !startedBefore(parent, root)) break;
+    root = parent;
   }
   return root;
+}
+
+// True only when the process that started this one is provably gone. A live
+// parent of any kind, or missing evidence, means the process is still in use.
+function parentEnded(processEntry, byPid) {
+  if (!(processEntry?.parentPid > 0)) return false;
+  const parent = byPid.get(processEntry.parentPid);
+  if (!parent) return true;
+  // Unix hands an orphan to the init process.
+  if (parent.pid === 1 && INIT_NAMES.has(normalizeName(parent.name))) return true;
+  return Boolean(parent.createdAt && processEntry.createdAt)
+    && Date.parse(parent.createdAt) > Date.parse(processEntry.createdAt);
+}
+
+// A server that listens on a port serves clients that are not its children, so a
+// closed terminal does not make it unused. AgentChef's own pool backends are the
+// exception: their manager is their only client.
+function servesNetwork(processEntry) {
+  const commandLine = String(processEntry?.commandLine || "");
+  if (commandLine.includes("agentchef-read-only-mode.yml")) return false;
+  return /(?:^|\s)"?--(?:port|sse-port|http-port)(?:[\s="]|$)/i.test(commandLine)
+    || /(?:^|\s)"?--transport"?[\s=]+"?(?!stdio\b)\w/i.test(commandLine);
+}
+
+// The processes under a root that run the same server, reached only through
+// such processes.
+function serverMembers(root, server, children) {
+  const members = [root];
+  const visited = new Set([root.pid]);
+  for (let index = 0; index < members.length; index += 1) {
+    for (const child of children.get(members[index].pid) || []) {
+      if (visited.has(child.pid) || isSessionOwnerProcess(child) || isControlProcess(child)
+        || mcpServerFor(child) !== server || !startedBefore(members[index], child)) continue;
+      visited.add(child.pid);
+      members.push(child);
+    }
+  }
+  return members;
 }
 
 function descendantsOf(rootPid, children) {
@@ -241,7 +424,7 @@ export function analyzeProcessSnapshot(processes, options = {}) {
     const server = tagByPid.get(entry.pid);
     if (!server) continue;
     const owner = nearestSessionOwner(entry, byPid);
-    const root = highestTaggedAncestor(entry, server, byPid);
+    const root = serverRoot(entry, server, byPid);
     const key = owner
       ? `active:${owner.pid}:${root.pid}:${server}`
       : `unowned:${root.pid}:${server}`;
@@ -275,7 +458,8 @@ export function analyzeProcessSnapshot(processes, options = {}) {
 
   const instanceRecords = [...groups.values()].map((group) => {
     const root = byPid.get(group.rootPid);
-    const active = Boolean(group.ownerPid);
+    const active = Boolean(group.ownerPid) || !parentEnded(root, byPid)
+      || [...group.processIds].some((pid) => servesNetwork(byPid.get(pid)));
     const processIds = [...group.processIds];
     const workingSetBytes = processIds.reduce(
       (sum, pid) => sum + Number(byPid.get(pid)?.workingSetBytes || 0),
@@ -385,7 +569,7 @@ export function analyzeProcessSnapshot(processes, options = {}) {
     instances,
     cleanupCandidates,
     safety: [
-      "Active MCP trees with a live Codex or Claude Code ancestor, or started by the AgentChef Serena pool manager, are never cleanup candidates.",
+      "Active MCP trees with a live Codex or Claude Code ancestor, started by the AgentChef Serena pool manager, or still attached to any live parent, are never cleanup candidates.",
       "Unowned MCP trees stay in a grace period before they can be selected.",
       "Unrelated Node, Python, browser, product, and development-server processes are excluded.",
       "Cleanup requires explicit --apply, except for a separately trusted SessionEnd ownership snapshot."
@@ -406,7 +590,7 @@ export function verifyCleanupPlan(processes, plan) {
     if (!sameProcessIdentity(current, expected)) return false;
     if (mcpServerFor(current) !== item.server) return false;
     if (nearestSessionOwner(current, byPid)) return false;
-    return highestTaggedAncestor(current, item.server, byPid)?.pid === rootPid;
+    return parentEnded(current, byPid) && serverRoot(current, item.server, byPid).pid === rootPid;
   });
 }
 
@@ -543,8 +727,7 @@ export function buildOwnerExitPlan(processes, owner) {
     const created = Date.parse(root.createdAt);
     if (!(created >= ownerTime)) continue;
     if (reusedTime !== null && !(created < reusedTime)) continue;
-    const members = [root, ...descendantsOf(root.pid, children)
-      .filter((entry) => mcpServerFor(entry) === server && entry.createdAt)];
+    const members = serverMembers(root, server, children);
     plan.push({
       rootPid: root.pid,
       rootCreatedAt: root.createdAt,
@@ -618,7 +801,8 @@ function receiptMatchesPlan(item, byPid) {
     || normalizeCreatedAt(receipt.rootCreatedAt) !== normalizeCreatedAt(item?.rootCreatedAt)
     || receipt.server !== item?.server
     || mcpServerFor(root) !== item?.server
-    || highestTaggedAncestor(root, item.server, byPid)?.pid !== rootPid
+    || serverRoot(root, item.server, byPid).pid !== rootPid
+    || !parentEnded(root, byPid)
     || nearestSessionOwner(root, byPid)) return null;
   if (!Array.isArray(receipt.ownerChain) || receipt.ownerChain.length === 0
     || Number(receipt.ownerPid) !== Number(receipt.ownerChain[0]?.pid)
@@ -632,6 +816,32 @@ function receiptMatchesPlan(item, byPid) {
   ))) return null;
   if (!members.some((member) => member.pid === rootPid)) return null;
   return members;
+}
+
+// Stops one verified server tree. taskkill /T takes whatever hangs below a pid,
+// so it is used only when all of that is verified too; otherwise the verified
+// processes are stopped one by one and everything else is left running.
+function stopServerTree(rootPid, members, children, { platform, run, timeoutMs }) {
+  const verified = new Set(members.map((member) => member.pid));
+  const ordered = [...descendantsFirst(members, rootPid), rootPid];
+  const windows = platform === "win32";
+  const wholeTree = windows && descendantsOf(rootPid, children).every((entry) => verified.has(entry.pid));
+  const targets = wholeTree ? [rootPid] : ordered;
+  const results = targets.map((targetPid) => run(
+    windows ? "taskkill.exe" : "kill",
+    windows ? ["/PID", String(targetPid), ...(wholeTree ? ["/T"] : []), "/F"] : ["-TERM", String(targetPid)],
+    { encoding: "utf8", windowsHide: true, timeout: Number(timeoutMs || 15_000) }
+  ));
+  // One by one, a parent may exit as soon as its child stops: taskkill's 128
+  // ("not found") then means it is already gone.
+  const failed = results.find((entry) => entry.error
+    || (entry.status !== 0 && !(windows && !wholeTree && entry.status === 128)));
+  return {
+    ok: !failed,
+    stopped: !failed,
+    exitCode: (failed || results.at(-1)).status,
+    error: failed ? (failed.error?.message || String(failed.stderr || failed.stdout || "").trim()) : null
+  };
 }
 
 function descendantsFirst(members, rootPid) {
@@ -814,7 +1024,7 @@ export function terminateCleanupPlan(plan, options = {}) {
       error: `Process identity recheck unavailable: ${collected.error}`
     }));
   }
-  const { byPid } = processMaps(collected.processes);
+  const { byPid, children } = processMaps(collected.processes);
   const platform = options.platform || process.platform;
   const run = options.spawnSync || spawnSync;
   const results = [];
@@ -834,25 +1044,10 @@ export function terminateCleanupPlan(plan, options = {}) {
       });
       continue;
     }
-    const targets = platform === "win32" ? [pid] : [...descendantsFirst(members, pid), pid];
-    const command = platform === "win32" ? "taskkill.exe" : "kill";
-    const commandResults = targets.map((targetPid) => run(
-      command,
-      platform === "win32" ? ["/PID", String(targetPid), "/T", "/F"] : ["-TERM", String(targetPid)],
-      {
-        encoding: "utf8",
-        windowsHide: true,
-        timeout: Number(options.timeoutMs || 15_000)
-      }
-    ));
-    const result = commandResults.find((entry) => entry.error || entry.status !== 0) || commandResults.at(-1);
     results.push({
       rootPid: pid,
       server: item.server,
-      ok: commandResults.every((entry) => !entry.error && entry.status === 0),
-      stopped: commandResults.every((entry) => !entry.error && entry.status === 0),
-      exitCode: result.status,
-      error: result.error?.message || (result.status === 0 ? null : String(result.stderr || result.stdout || "").trim())
+      ...stopServerTree(pid, members, children, { platform, run, timeoutMs: options.timeoutMs })
     });
   }
   return results;
@@ -873,7 +1068,7 @@ export function terminateStaleCandidates(candidates, options = {}) {
   }
   const again = analyzeProcessSnapshot(fresh.processes, { now: options.now, orphanGraceMs: options.orphanGraceMs ?? DEFAULT_ORPHAN_GRACE_MS });
   const confirmed = new Set(again.cleanupCandidates.map((item) => `${item.rootPid}|${item.rootCreatedAt}`));
-  const { children } = processMaps(fresh.processes);
+  const { byPid, children } = processMaps(fresh.processes);
   const platform = options.platform || process.platform;
   const run = options.spawnSync || spawnSync;
   const results = [];
@@ -884,22 +1079,11 @@ export function terminateStaleCandidates(candidates, options = {}) {
       results.push({ rootPid: pid, server: item?.server, ok: true, stopped: false, exitCode: null, error: null, skippedReason: "No longer a stale candidate on recheck: it exited, changed identity, or gained a live owner." });
       continue;
     }
-    const targets = platform === "win32"
-      ? [pid]
-      : [...descendantsOf(pid, children).map((entry) => entry.pid).reverse(), pid];
-    const commandResults = targets.map((targetPid) => run(
-      platform === "win32" ? "taskkill.exe" : "kill",
-      platform === "win32" ? ["/PID", String(targetPid), "/T", "/F"] : ["-TERM", String(targetPid)],
-      { encoding: "utf8", windowsHide: true, timeout: Number(options.timeoutMs || 15_000) }
-    ));
-    const failed = commandResults.find((entry) => entry.error || entry.status !== 0);
+    const members = serverMembers(byPid.get(pid), item.server, children);
     results.push({
       rootPid: pid,
       server: item.server,
-      ok: !failed,
-      stopped: !failed,
-      exitCode: (failed || commandResults.at(-1)).status,
-      error: failed ? (failed.error?.message || String(failed.stderr || failed.stdout || "").trim()) : null
+      ...stopServerTree(pid, members, children, { platform, run, timeoutMs: options.timeoutMs })
     });
   }
   return results;

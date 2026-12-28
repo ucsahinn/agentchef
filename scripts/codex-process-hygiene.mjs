@@ -1,17 +1,13 @@
 #!/usr/bin/env node
 import process from "node:process";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { invokedDirectly } from "./lib/invoked-directly.mjs";
 import {
   runProcessHygieneCli
 } from "../plugins/agentchef/scripts/codex-process-hygiene.mjs";
 
 export * from "../plugins/agentchef/scripts/codex-process-hygiene.mjs";
 
-const scriptPath = fileURLToPath(import.meta.url);
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(scriptPath);
-
-if (isMain) {
+if (invokedDirectly(import.meta.url)) {
   try {
     process.exitCode = await runProcessHygieneCli(process.argv.slice(2));
   } catch (error) {
