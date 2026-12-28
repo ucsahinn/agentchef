@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.14.9 - 2026-12-28
+
+- Team runs: a worker that moves a file out of its write scope is caught; the old
+  copy was deleted and the run reported success. Patches no longer depend on your
+  `diff.noprefix` setting, which put files in the wrong folder. Set-aside work is
+  checked before the worktree is reset, a failed integration can be run again, and
+  `npm` checks work on Windows. `writeScope` accepts `folder/**`.
+- Reviewer agents end with `PASS`, `WARN`, or `BLOCKED`, the words the board
+  accepts; `Approve` and `Block` were rejected.
+- Git guard: `git` called by its full path, a heredoc read by a shell, `git pull
+  --no-verify`, `rd`, and short `-EncodedCommand` forms are checked. Searching for
+  or describing the flags is no longer blocked. Its time limit is 30 s, because a
+  busy machine ran out of 10 s and the command passed unchecked.
+- Serena: a slow start no longer costs the session its Serena server, errors name
+  their cause, and a session opened in the home folder is refused instead of
+  indexing all of it.
+- Permission rules: `Get-Content` and `Select-String` lose their allow rule on
+  Claude Code, and `rg`, `Where-Object`, `git diff`, `git log`, and `git show` on both CLIs, because it
+  skipped the CLI's own path and `--output` checks. `git push --prune` asks. An
+  allow rule you removed stays removed on update. Your own `forbidden` and `prompt`
+  rules in Codex's `default.rules` survive an update; it dropped them before. Allow
+  rules are not carried over, and the installer says how many stayed in the backup.
+- Session end: the settings fragment gives Claude Code's session-end hooks 15 s;
+  a plugin hook had 1.5 s, too little for the process sweep.
+- Update: the installer may take 15 minutes instead of 5, and the Codex plugin is
+  refreshed once instead of twice.
+- Installer: a warning on stderr no longer aborts or rolls back a good install, a
+  failed install releases its locks and restores files, and Ctrl+C or a hangup stops
+  `install.sh` instead of letting it continue.
+- Migration, repair, and removal: a `config.toml` with Windows line endings keeps
+  your tables, and skills you edited are no longer removed. Multi-line approval rules
+  are checked. A doctor that cannot read `settings.json` says so.
+- Codex workers: MCP servers written inline are switched off too, and database
+  connection variables are no longer passed on. Of the `CODEX_*` and `AGENTCHEF_*`
+  variables with a secret-like name, only Codex's own login variables remain.
+- Secret scan of team work: files Git treats as binary, such as UTF-16 text, are
+  scanned too, and one over 16 MiB is rejected. A match while an interrupted fix is
+  recovered stops the run instead of resetting the worktree. Long runs of text no
+  longer stall the scan.
+- `install.sh`: a signal that arrives while the lock is taken leaves none behind, and
+  a failed install without backup restores the global Git settings.
+- Routing: "projeyi zip yap", "sitenin guvenligini kontrol et", "godot projesini
+  commit et", and sequence diagrams reach the right tool or none.
+
 ## 1.14.8 - 2026-12-28
 
 - Codex settings: an update keeps your values in `features`, `memories`, `agents`,

@@ -355,9 +355,9 @@ Which value wins when several are set:
   main conversation's exact model (including a `[1m]` suffix), not to the
   version the alias normally points to.
 
-Security and review verdicts come from the worker tier too: `security-auditor`,
-`code-reviewer`, and `release-verifier` run on the worker model like every
-other role. For a high-stakes review, run it in the session you opened, or in
+In Claude Code, `security-auditor` and `engineering-planner` run on Opus; every
+other role, `code-reviewer` and `release-verifier` included, runs on the worker
+model. For a high-stakes review by one of those, run it in the session you opened, or in
 Claude Code pass a stronger `model` on that one `Agent` call.
 
 The worker model has to be available to your account. If spawning a role

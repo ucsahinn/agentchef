@@ -1,5 +1,28 @@
 # Sürüm Notları
 
+## v1.14.9 - 2026-12-28
+
+AgentChef 1.14.9, kodun baştan sona okunmasında bulunan hataları düzeltir. Çoğu takım
+koşularında, kurulumda ve korumalardaydı.
+
+### Neler Değişti
+
+- Takım koşuları artık bir dosyayı kaybedip ya da yanlış yere koyup başarılı demez.
+- Denetçi ajanlar, panonun kabul ettiği karar kelimelerini kullanır.
+- Git koruması, hook'larınızı atlamanın daha çok yolunu yakalar, daha az zararsız
+  komutu engeller ve yoğun bilgisayarda daha uzun süre bekler.
+- Serena, yavaş bir açılıştan sonra bütün oturum boyunca kaybolmaz.
+- Bazı geniş izin kuralları kaldırıldı; Codex ve Claude Code yolları ve çıktı
+  dosyalarını yine kendisi denetler. Projenizi okumak için yine soru sorulmaz.
+- Claude Code ayarlarından sildiğiniz bir izin kuralı silinmiş kalır; Codex'in
+  `default.rules` dosyasına eklediğiniz daha sıkı kurallar da güncellemede korunur.
+- Güncellemeler süre sınırına daha zor takılır. Başarısız kurulum dosyalarınızı geri
+  koyar ve arkasında kilit bırakmaz.
+- Onarım, geçiş ve kaldırma, düzenlediğiniz becerileri ve ayarları korur.
+
+Güncellemeden sonra Codex'i açın; sorarsa değişen AgentChef hook'larını `/hooks`
+ile onaylayın.
+
 ## v1.14.8 - 2026-12-28
 
 AgentChef 1.14.8, güncelleme akışını ve takım koşularını düzeltir, boşa giden bağlamı azaltır.

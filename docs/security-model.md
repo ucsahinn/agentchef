@@ -309,7 +309,7 @@ conflict that needs explicit adoption.
 
 Every manifest operation names its target (`codex`, `claude`, or `shared`).
 The Codex target is the default; the Claude target is selected only by an
-explicit `--target` or an interactive confirmation. Claude-side files that
+explicit `--target` or an interactive confirmation.
 Since 1.3.0 the installer writes no MCP entry into `.claude.json`; it only
 retires the entries an earlier release wrote, and only while the value still
 hashes to what the receipt records. An entry that was edited, or that
@@ -352,7 +352,7 @@ themselves, and the installer also drops inherited Git location variables
 a rollback never deletes a replaced file that has no backup.
 
 Since 1.3.0 every AgentChef skill reaches both CLIs only through the plugin.
-The eleven bundled skills ship inside the plugin source
+The 31 bundled skills ship inside the plugin source
 `AGENTS_HOME/plugins/sources/agentchef/skills/<name>`, and pinned skills are
 written into the same folder with their `.agentchef-source.json` provenance
 record. The installer writes nothing into `AGENTS_HOME/skills` and creates no
@@ -476,7 +476,8 @@ applied only after it completes. On Unix, a missing managed home is created
 before its atomic lock is acquired. A lock collision fails closed; cleanup
 releases only locks whose recorded owner identity matches the current
 installer. Successful, failed, and interrupted paths share that ownership
-check, so foreign concurrent locks are never removed. A failed install also
+check, so foreign concurrent locks are never removed. On Unix, HUP, INT, and TERM roll
+back, release the locks, and exit 129, 130, or 143. A failed install also
 uses compensation receipts to roll back completed commit-pinned skill installs
 before journal recovery.
 
@@ -564,11 +565,15 @@ branch and tag deletion, repository and release deletion, `gh auth` and token
 commands, publishing, `Stop-Process`, the repository scripts that deploy,
 destroy, migrate, seed, prune, release, reset, or repair, and the options that
 turn an allowed command into code execution or a file write, such as
-`rg --pre` and `git diff --output`. Every other Codex
+`npm pack --no-ignore-scripts`. `Get-Content` and `Select-String` get no allow
+rule on Claude Code, and `rg`, `git diff`, `git log`, and `git show` get none on
+either CLI: an allow rule would skip the CLI's own check of the path or of `--output`.
+Reads inside the project still run without a question. Every other Codex
 prompt above (a commit, a plain push, a dependency install, a file removal) is neither allowed nor asked on Claude
-Code; the permission mode the user chose decides. An ask rule the user removed
-from `settings.json` is released from the receipt on the next update instead
-of being added back or counted as missing.
+Code; the permission mode the user chose decides. An allow rule you
+removed from `settings.json` stays removed on update. A removed ask or deny rule
+that AgentChef still ships is added back, because leaving it out would loosen
+your protection; one it no longer ships is released from the receipt.
 
 Official reference: https://developers.openai.com/codex/rules
 
@@ -633,18 +638,20 @@ made through a shell command. A `PostToolUse` hook on the `Skill` tool
 file in the plugin data directory (last 2000 lines); no prompt, argument, or
 output is stored and nothing is sent. `node scripts/skill-usage-report.mjs`
 reads it and reports a skill with no data as "not measured". One switch covers
-every plugin hook: `AGENTCHEF_HOOK_PROFILE=minimal|standard|strict` (minimal
+every plugin hook except the session-end process sweep: `AGENTCHEF_HOOK_PROFILE=minimal|standard|strict` (minimal
 keeps only the spawn and git guards; strict turns the config prompt into a
 block) and `AGENTCHEF_HOOKS_DISABLED=<id,...>`.
 
 **Session-end process sweep.** Codex reads it from `hooks/process-hygiene.json`
 through its own manifest. Claude Code gets it inline (exec form,
 `node ${CLAUDE_PLUGIN_ROOT}/scripts/codex-process-hygiene.mjs --session-end --runtime claude`,
-timeout 15 s, no matcher), not from `hooks/hooks.json`, which Claude would load
+timeout 15 s, no matcher; the settings fragment sets
+`CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS=15000`, because Claude Code otherwise
+gives every session-end hook 1.5 s), not from `hooks/hooks.json`, which Claude would load
 on its own. The hook reads no prompt or transcript text and injects no context.
-On normal session end it captures only local MCP descendants of the exact Codex
-or Claude Code owner, waits 45 seconds in a detached sweep, and stops only
-captured processes whose PID and creation time still match after the owner chain
+On normal session end it records only the exact Codex or Claude Code owner,
+waits 45 seconds in a detached sweep, and stops only local MCP processes that
+owner started, whose PID and creation time still match after the owner chain
 is gone. Subagent lifecycle events do not invoke `SessionEnd`. Missing process
 metadata, live owners, recent trees, or PID reuse all fail closed.
 
@@ -693,14 +700,15 @@ The starter rejects ad-hoc, unreviewed context injection. A reviewed companion
 that the user installed, such as Beyin's vault-context hooks, may provide
 additional context. Inside AgentChef, `hookSpecificOutput.additionalContext` is
 allowed in one reviewed file only: `agent-spawn-guard.mjs`, which names fitting
-specialists and never echoes the prompt. This does not authorize automatic
-`SessionStart` injection in AgentChef, the same field in any other file, another
+specialists and never echoes the prompt. This does not authorize
+`SessionStart` injection other than `intent-index.mjs` (a fixed list of catalog
+names, printed once) in AgentChef, the same field in any other file, another
 AgentChef prompt hook, unrelated hook runtimes, plugin-bundled MCP/apps, or `Write` capabilities.
 `scripts/security-audit.mjs` allowlists each hook event name per
 reviewed file, compares the Codex hook file and the Claude manifest to the
 renderer's constants exactly, fails on any `hooks/hooks.json`, and requires
-`plugins/agentchef/hooks` to hold exactly the two reviewed files
-(`process-hygiene.json`, `routing-hint.json`). It also fails if hook runtimes
+`plugins/agentchef/hooks` to hold exactly the three reviewed files
+(`git-bypass-guard.json`, `process-hygiene.json`, `routing-hint.json`). It also fails if hook runtimes
 appear through root hook folders, other nested `hooks/` paths, `scripts/hooks`,
 `.cursor/hooks`, `.kiro/hooks`, `.opencode` hook plugins, templates, or plugin
 bundles without an explicit reviewed change. The hooks never delete files other
