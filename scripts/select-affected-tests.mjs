@@ -35,12 +35,12 @@ if (invokedDirectly(import.meta.url)) {
   const root = process.cwd();
   const threshold = Number(process.env.AGENTCHEF_SHARED_IMPORTER_THRESHOLD ?? 8);
   const run = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
-  const changedResult = run(["diff", "--name-only", "HEAD"]);
+  const changedResult = run(["diff", "--name-only", "-z", "HEAD"]);
   if (changedResult.status !== 0) throw new Error(changedResult.stderr || "git diff failed");
-  const untrackedResult = run(["ls-files", "--others", "--exclude-standard"]);
+  const untrackedResult = run(["ls-files", "--others", "--exclude-standard", "-z"]);
   if (untrackedResult.status !== 0) throw new Error(untrackedResult.stderr || "git ls-files failed");
   const changedOverride = process.argv.includes("--changed") ? process.argv[process.argv.indexOf("--changed") + 1] : null;
-  const changed = changedOverride ? [changedOverride.replaceAll("\\", "/")] : [...new Set(`${changedResult.stdout}\n${untrackedResult.stdout}`.split(/\r?\n/).filter(Boolean).map((file) => file.replaceAll("\\", "/")))];
+  const changed = changedOverride ? [changedOverride.replaceAll("\\", "/")] : [...new Set(`${changedResult.stdout}${untrackedResult.stdout}`.split("\0").filter(Boolean).map((file) => file.replaceAll("\\", "/")))];
   const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const fullTests = [...packageJson.scripts.check.matchAll(/(?:scripts\/tests\/|plugins\/[^\s]+\/scripts\/)([^\s]+\.mjs)/g)].map((match) => match[0]);
   const tests = [...new Set(fullTests)].filter((file) => fs.existsSync(path.join(root, file)));

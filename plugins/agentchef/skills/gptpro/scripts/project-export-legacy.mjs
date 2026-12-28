@@ -69,7 +69,7 @@ invokes an external model.`);
 
 function isInside(parent, candidate) {
   const relative = path.relative(path.resolve(parent), path.resolve(candidate));
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 }
 
 function safeRelative(value) {
@@ -202,6 +202,13 @@ function defaultSpecs(files) {
   specs.push({ name: "db", description: "database architecture: schema and forward migrations only", include: ["prisma/**", "supabase/migrations/**", "migrations/**", "db/migrations/**", "supabase/config.toml"] });
   specs.push({ name: "docs", description: "architecture, ADRs, conventions, and root context", include: ["docs/**", "adrs/**", "doc/**", "prds/**", "README.md", "AGENTS.md", "CLAUDE.md", "pnpm-workspace.yaml"] });
   specs.push({ name: "root-context", description: "verified root configuration and unmatched repository context", include: ["**"] });
+  // Folder names that differ only in characters dropped above must still give distinct bundle files.
+  const taken = new Set();
+  for (const spec of specs) {
+    let name = spec.name;
+    for (let index = 2; taken.has(name); index += 1) name = `${spec.name}-${index}`;
+    taken.add(spec.name = name);
+  }
   return specs;
 }
 
@@ -302,7 +309,8 @@ function buildPlan(options) {
     }
   }
   if (bundles.length > options.maxBundles) fail(`Export would create ${bundles.length} text bundles; the Project-safe maximum is ${options.maxBundles}. Use gptpro-bundles.json to merge the architecture.`);
-  const prefix = options.prefix || path.basename(target);
+  // A folder name such as "My Project" is not a usable prefix; only the default is rewritten, an explicit --prefix is checked as given.
+  const prefix = options.prefix || path.basename(target).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[^A-Za-z0-9]+|-+$/g, "") || "project";
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(prefix)) fail("Prefix contains unsupported characters.");
   return { target, output, review, bundles, prefix };
 }

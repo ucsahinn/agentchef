@@ -85,7 +85,7 @@ function runGit(target, args) {
 
 function isInside(parent, candidate) {
   const relative = path.relative(parent, candidate);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 }
 
 function lstatOrNull(targetPath) {
@@ -553,7 +553,7 @@ export function validateManifest(manifest) {
   if (!Array.isArray(manifest.excluded)) {
     failures.push("excluded must be an array");
   } else {
-    const reasons = new Set(["sensitive-path", "not-a-file", "file-too-large", "binary"]);
+    const reasons = new Set(["sensitive-path", "deleted", "not-a-file", "file-too-large", "binary"]);
     for (const [index, excluded] of manifest.excluded.entries()) {
       if (!validateObjectKeys(excluded, new Set(["path", "reason"]), `excluded[${index}]`, failures)) continue;
       if (typeof excluded.path !== "string" || excluded.path.length === 0) failures.push(`excluded[${index}].path is required`);
