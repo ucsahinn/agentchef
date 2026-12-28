@@ -155,7 +155,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -R
 
 Repair modu, zaten Codex setup'i olan makineler icindir. AgentChef'in
 yonettigi global guidance, rule, agent/profile dosyalari, bundled plugin,
-plugin'in on bir bundled skill'i, `serena-pool.mjs`, eksik config bloklari ve local plugin
+plugin'in 31 bundled skill'i, `serena-pool.mjs`, eksik config bloklari ve local plugin
 marketplace kaydi icin once no-write plan verir, sonra istenirse backup alarak
 onarir. Launcher, Serena köprüsü, üretilen/kopyalanan profiller, sahiplik
 işaretleri, marketplace ve seçilen diğer tüm kaynaklarla hedefler ilk yönetilen
@@ -552,7 +552,8 @@ Installer şu managed target'ları replace etmeden önce yedekler:
 
 - `AGENTS.md`
 - `config.toml`
-- `rules/default.rules`
+- `rules/default.rules`; kendi `forbidden` ve `prompt` kurallarin yeni dosyaya geri
+  eklenir, kendi `allow` kurallarin yedekte kalir ve sayisi yazilir
 - `agents/*.toml`
 - `CODEX_HOME` içindeki managed profile dosyaları
 - kişisel plugin marketplace dosyası

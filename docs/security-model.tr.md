@@ -471,7 +471,8 @@ isaretlenir. Unix'te eksik managed home atomik kilit oncesinde olusturulur.
 Kilit cakismasi fail-closed olur; cleanup yalniz kayitli sahip kimligi mevcut
 installer ile eslesen kilitleri serbest birakir. Basarili, basarisiz ve
 kesintili yollar ayni sahiplik kontrolunu kullanir; yabanci eszamanli kilitler
-asla kaldirilmaz. Basarisiz install, journal recovery'den once tamamlanmis
+asla kaldirilmaz. Unix'te HUP, INT ve TERM geri alir, kilitleri birakir ve 129,
+130 ya da 143 ile cikar. Basarisiz install, journal recovery'den once tamamlanmis
 commit-pinned skill kurulumlarini compensation receipt'leriyle geri alir.
 
 Restore backup archive'larini untrusted input kabul eder. `npm run chef --
@@ -556,12 +557,18 @@ Claude fragment'ı bu yüzden yalnızca geri alınamayan ya da makineden dışar
 `git push <remote> :<ref>` biçimini hiçbir kural kapsamaz), dal ve etiket
 silme, depo ve sürüm silme, `gh auth` ve token komutları, yayınlama,
 `Stop-Process`, deploy, destroy, migrate, seed, prune, release, reset ya da
-repair yapan depo betikleri ve `rg --pre` ya da `git diff --output` gibi izinli
-bir komutu kod çalıştıran ya da dosya yazan bir komuta çeviren seçenekler. Yukarıdaki diğer Codex sorguları (commit, düz
+repair yapan depo betikleri ve `npm pack --no-ignore-scripts` gibi izinli
+bir komutu kod çalıştıran ya da dosya yazan bir komuta çeviren seçenekler.
+`Get-Content` ve `Select-String` Claude Code'da, `rg`, `git diff`, `git log` ve
+`git show` ise iki CLI'da da izin kuralı almaz: bir izin
+kuralı CLI'ın yol ya da `--output` denetimini atlatırdı. Proje içi okumalar yine
+sorulmadan çalışır. Yukarıdaki diğer Codex sorguları (commit, düz
 push, bağımlılık kurulumu, dosya silme)
 Claude Code'da ne izinli ne de sorulur; kullanıcının seçtiği izin modu karar
-verir. Kullanıcının `settings.json`'dan sildiği bir ask kuralı sonraki
-güncellemede geri eklenmek ya da eksik sayılmak yerine receipt'ten bırakılır.
+verir. `settings.json`'dan sildiğin bir allow kuralı güncellemede silinmiş
+kalır. Sildiğin bir ask ya da deny kuralını AgentChef hâlâ gönderiyorsa geri
+eklenir, çünkü eksik kalması korumanı gevşetirdi; artık göndermiyorsa receipt'ten
+bırakılır.
 
 Resmi kaynak: https://developers.openai.com/codex/rules
 
@@ -628,7 +635,8 @@ okur, hiçbir şey saklamaz. Kabuk komutuyla yapılan değişikliği görmez. `S
 dosyaya skill kimliğini, zamanı ve başarı bilgisini ekler (son 2000 satır);
 prompt, argüman ya da çıktı saklanmaz, hiçbir şey gönderilmez.
 `node scripts/skill-usage-report.mjs` bu dosyayı okur ve verisi olmayan skill'i
-"ölçülmedi" diye raporlar. Tek anahtar bütün plugin hook'larını kapsar:
+"ölçülmedi" diye raporlar. Tek anahtar, oturum sonu süreç
+taraması dışındaki bütün plugin hook'larını kapsar:
 `AGENTCHEF_HOOK_PROFILE=minimal|standard|strict` (minimal yalnız spawn ve git
 korumalarını tutar; strict config sorusunu engellemeye çevirir) ve
 `AGENTCHEF_HOOKS_DISABLED=<id,...>`.
@@ -637,12 +645,14 @@ korumalarını tutar; strict config sorusunu engellemeye çevirir) ve
 `hooks/process-hygiene.json` dosyasından okur. Claude Code onu satır içi alır
 (exec biçimi,
 `node ${CLAUDE_PLUGIN_ROOT}/scripts/codex-process-hygiene.mjs --session-end --runtime claude`,
-15 sn timeout, matcher yok); Claude'un kendiliğinden yükleyeceği
+15 sn timeout, matcher yok; ayar parçası
+`CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS=15000` yazar, çünkü Claude Code yoksa
+her oturum sonu hook'una 1,5 sn verir); Claude'un kendiliğinden yükleyeceği
 `hooks/hooks.json` kullanılmaz. Hook prompt veya transcript metni okumaz ve
 context eklemez. Normal oturum sonunda yalnız tam Codex ya da Claude Code
-sahibinin lokal MCP alt süreçlerini yakalar, detached taramada 45 saniye bekler
-ve sahip zinciri gittikten sonra yalnız PID ile oluşturulma zamanı hâlâ eşleşen
-yakalanmış süreçleri durdurur. Subagent lifecycle olayları `SessionEnd`
+sahibini kaydeder, detached taramada 45 saniye bekler ve sahip zinciri gittikten
+sonra yalnız o sahibin başlattığı, PID ile oluşturulma zamanı hâlâ eşleşen lokal
+MCP süreçlerini durdurur. Subagent lifecycle olayları `SessionEnd`
 hook'unu çağırmaz. Eksik süreç metadata bilgisi, canlı sahip, yeni süreç ağacı
 veya PID yeniden kullanımı güvenli biçimde işlemi durdurur.
 
@@ -692,14 +702,14 @@ kurduğu Beyin'in vault context hook'ları gibi incelenmiş bir companion ek
 context sağlayabilir. AgentChef içinde `hookSpecificOutput.additionalContext`
 yalnız incelenmiş tek dosyada serbesttir: uygun uzmanların adını veren ve prompt
 metnini geri yazmayan `agent-spawn-guard.mjs`. Bu izin, AgentChef içinde
-otomatik `SessionStart` injection'ını, aynı alanın başka dosyada kullanımını,
+`intent-index.mjs` dışında bir `SessionStart` injection'ını, aynı alanın başka dosyada kullanımını,
 başka bir AgentChef prompt hook'unu, ilgisiz hook runtime'larını, plugin-bundled MCP/app
 yüzeylerini veya `Write` capability'sini kapsamaz. `scripts/security-audit.mjs`
 her hook olay adını yalnız ilgili incelenmiş dosya için allowlist'e alır, Codex hook dosyasını
 ve Claude manifestini renderer sabitleriyle birebir karşılaştırır, her
 `hooks/hooks.json` dosyasında fail eder ve `plugins/agentchef/hooks`
-klasörünün tam olarak iki incelenmiş dosyayı (`process-hygiene.json`,
-`routing-hint.json`) içermesini ister. Root hook klasörleri, başka nested
+klasörünün tam olarak üç incelenmiş dosyayı (`git-bypass-guard.json`,
+`process-hygiene.json`, `routing-hint.json`) içermesini ister. Root hook klasörleri, başka nested
 `hooks/` path'leri, `scripts/hooks`, `.cursor/hooks`, `.kiro/hooks`, `.opencode`
 hook plugin'leri, template veya plugin bundle'ları açık review olmadan yeni hook
 eklerse de fail eder. Hook'lar routing hint'in kendi durum dosyaları dışında

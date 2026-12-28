@@ -1,5 +1,28 @@
 # Release Notes
 
+## v1.14.9 - 2026-12-28
+
+AgentChef 1.14.9 fixes what a full read of the code found, most of it in team runs,
+the installer, and the guards.
+
+### What Changed
+
+- Team runs no longer lose or misplace a file while reporting success.
+- Reviewer agents use the verdict words the board accepts.
+- The Git guard catches more ways to skip your hooks, blocks fewer harmless
+  commands, and has more time on a busy computer.
+- Serena no longer disappears for a whole session after a slow start.
+- Some broad permission rules are gone, so Codex and Claude Code check paths and
+  output files themselves again. Reading your project still needs no question.
+- An allow rule you deleted from the Claude Code settings stays deleted, and the
+  stricter rules you added to Codex's `default.rules` survive an update.
+- Updates are less likely to hit the time limit. An install that fails puts your
+  files back and does not leave a lock behind.
+- Repair, migration, and removal keep skills and settings you edited.
+
+After the update, open Codex and approve the changed AgentChef hooks with `/hooks`
+if it asks.
+
 ## v1.14.8 - 2026-12-28
 
 AgentChef 1.14.8 fixes the update flow and team runs, and cuts wasted context.

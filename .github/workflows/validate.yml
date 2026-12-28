@@ -103,6 +103,7 @@ jobs:
           $env:AGENTS_HOME = Join-Path $env:TEMP "agentchef-ci-agents-home"
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -All -WhatIf -PlainOutput
       - run: npm.cmd run validate:installer-smoke
+      - run: node --test scripts/tests/git-bypass-guard.test.mjs scripts/tests/config-protection.test.mjs scripts/tests/verifier-gate.test.mjs scripts/tests/mcp-launch.test.mjs scripts/tests/process-hygiene.test.mjs scripts/tests/serena-pool.test.mjs
 
   claude-target:
     runs-on: ubuntu-latest

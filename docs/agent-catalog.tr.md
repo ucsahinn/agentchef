@@ -360,9 +360,9 @@ Birden fazla değer varsa hangisi kazanır:
 - Claude Code'da ana oturum Sonnet ise: `sonnet` takma adı, normalde işaret
   ettiği sürüme değil, ana konuşmanın tam modeline (`[1m]` eki dahil) çözülür.
 
-Güvenlik ve inceleme kararları da worker katmanından gelir: `security-auditor`,
-`code-reviewer` ve `release-verifier` diğer roller gibi worker modelinde
-çalışır. Yüksek riskli bir inceleme için onu açtığın oturumda çalıştır ya da
+Claude Code'da `security-auditor` ve `engineering-planner` Opus ile çalışır;
+`code-reviewer` ve `release-verifier` dahil diğer bütün roller worker modelini
+kullanır. Bunlardan birinin yüksek riskli incelemesi için onu açtığın oturumda çalıştır ya da
 Claude Code'da o tek `Agent` çağrısına daha güçlü bir `model` ver.
 
 Worker modelinin hesabında kullanılabilir olması gerekir. Bir rolü başlatmak
