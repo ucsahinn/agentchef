@@ -9,6 +9,7 @@ import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { invokedDirectly } from "./invoked-directly.mjs";
 
 function bindState(port) {
   return new Promise((resolve) => {
@@ -56,7 +57,11 @@ export async function probeSerenaPool({ codexHome, timeoutMs = 500 }) {
   let manager = { port: null, state: "none" };
   let preferredPortState = null;
   for (const port of new Set([recordedPort, preferredPort].filter(Boolean))) {
-    const reply = await health(port, token, timeoutMs);
+    // The token goes only to a listener that proved it already knows it; a
+    // recorded port can belong to somebody else by now.
+    const proven = Boolean(token) && typeof pool.proveManager === "function"
+      && await pool.proveManager(port, token, timeoutMs).then(() => true, () => false);
+    const reply = await health(port, proven ? token : null, timeoutMs);
     if (reply === "foreign") {
       if (port === preferredPort) preferredPortState = "foreign_manager";
       continue;
@@ -80,7 +85,7 @@ export async function probeSerenaPool({ codexHome, timeoutMs = 500 }) {
   };
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (invokedDirectly(import.meta.url)) {
   const index = process.argv.indexOf("--codex-home");
   const codexHome = path.resolve(index >= 0 && process.argv[index + 1] ? process.argv[index + 1] : process.env.CODEX_HOME || path.join(process.env.HOME || process.env.USERPROFILE || ".", ".codex"));
   probeSerenaPool({ codexHome })
