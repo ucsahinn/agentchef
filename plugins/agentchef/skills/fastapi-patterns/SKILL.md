@@ -5,7 +5,8 @@ description: "FastAPI patterns: Pydantic v2, Annotated dependencies, auth status
 
 # FastAPI Patterns
 
-Invoke as `$fastapi-patterns` or `$agentchef:fastapi-patterns`. Confirm the
+Invoke as `/agentchef:fastapi-patterns` (Claude Code) or
+`$agentchef:fastapi-patterns` (Codex). Confirm the
 installed FastAPI and Pydantic versions first (`pip show fastapi pydantic`);
 rules below target current FastAPI with Pydantic v2.
 

@@ -6,8 +6,8 @@ description: "Check an automated agent loop for a testable goal, independent jud
 # Loop Design Check
 
 Use before automating any repeat-until-done agent behavior, and when reviewing
-one that already exists. Invoke as `$loop-design-check` or
-`$agentchef:loop-design-check`. Output is a design or a verdict, not a running
+one that already exists. Invoke as `/agentchef:loop-design-check` (Claude Code) or
+`$agentchef:loop-design-check` (Codex). Output is a design or a verdict, not a running
 loop.
 
 ## Gate: should this loop exist?

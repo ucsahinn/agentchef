@@ -5,7 +5,8 @@ description: "Motion tokens, springs, stagger, reduced motion, and hydration gua
 
 # Motion Foundations
 
-Invoke as `$motion-foundations` or `$agentchef:motion-foundations`.
+Invoke as `/agentchef:motion-foundations` (Claude Code) or
+`$agentchef:motion-foundations` (Codex).
 
 ## Rules
 

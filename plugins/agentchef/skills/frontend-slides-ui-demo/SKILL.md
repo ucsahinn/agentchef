@@ -5,8 +5,8 @@ description: "HTML slide decks that fit every screen and rehearsed Playwright pr
 
 # Frontend Slides and UI Demo
 
-Invoke as `$frontend-slides-ui-demo` or
-`$agentchef:frontend-slides-ui-demo`. Local files and local servers only;
+Invoke as `/agentchef:frontend-slides-ui-demo` (Claude Code) or
+`$agentchef:frontend-slides-ui-demo` (Codex). Local files and local servers only;
 publishing is the user's step.
 
 ## Slides

@@ -6,8 +6,8 @@ disable-model-invocation: true
 
 # Council
 
-A structured second opinion for one decision at a time. Invoke as `$council`
-or `$agentchef:council`. It never runs on its own and never writes a decision
+A structured second opinion for one decision at a time. Invoke as `/agentchef:council` (Claude Code) or
+`$agentchef:council` (Codex). It never runs on its own and never writes a decision
 record unless asked.
 
 ## When it fits

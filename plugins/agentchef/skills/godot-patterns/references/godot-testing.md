@@ -40,8 +40,7 @@ Good for pure rules (inventory, damage math) that need no addon.
 gdUnit4 headless (from its CI docs):
 
 ```bash
-godot --headless --path . -s -d --remote-debug tcp://127.0.0.1:0 \
-  res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://test
+godot --headless --path . -s -d --remote-debug tcp://127.0.0.1:0 res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://test
 ```
 
 GUT headless (from its command line docs):

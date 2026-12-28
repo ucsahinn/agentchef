@@ -21,10 +21,10 @@ in docs. Keep everything local and offline.
    `flowchart LR`.
 2. Keep labels short and inspectable. Prefer 4-12 nodes.
 3. Save the Mermaid source to a `.mmd` file.
-4. Run the bundled renderer:
+4. Run the bundled renderer (`<skill-dir>` is the folder of this SKILL.md):
 
 ```bash
-node plugins/agentchef/skills/offline-diagram-triplet/scripts/render-diagram-triplet.mjs --mermaid path/to/diagram.mmd --out-dir artifacts/diagrams --name diagram-name
+node <skill-dir>/scripts/render-diagram-triplet.mjs --mermaid path/to/diagram.mmd --out-dir artifacts/diagrams --name diagram-name
 ```
 
 5. Return the created file paths and include the Mermaid block in the response
@@ -62,7 +62,7 @@ Supported node forms:
 
 Avoid unsupported Mermaid features such as subgraphs, HTML labels, icons,
 classDefs, click handlers, remote images, and sequence diagrams unless you
-also implement or verify a renderer for them.
+also implement or verify a renderer for them. Cyclic graphs are rejected too.
 
 ## Markdown Embedding
 

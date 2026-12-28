@@ -10,6 +10,8 @@ without handing an external service live filesystem access.
 
 ## Workflow
 
+`<agentchef>` is the path of the AgentChef checkout.
+
 1. Preview a package with `node <agentchef>/scripts/external-review-cli.mjs review pack --target <repo>`.
 2. Write it outside the target only after approval with
    `node <agentchef>/scripts/external-review-cli.mjs review pack --target <repo> --out <outside-dir> --apply`.

@@ -25,7 +25,7 @@
 ## Routing And Delegation
 
 - Classify non-trivial work against installed agents, skills, MCPs, and profile/config flags, then use the narrowest useful route; use {{ROUTING_SKILL}} when routing details, aliases, specialist ownership, or surface placement materially affect the task.
-- Role selection is automatic when delegation is useful; keep the session's own model and profile, let roles run on the catalog worker model with inherited reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
+- Role selection is automatic when delegation is useful; keep the session's own model and profile, let each role file set its own model and reasoning effort, and do not pass a model override when spawning them, except a stronger model for one security or release review the user asks for.
 <!-- target:codex -->
 - Role ids are snake_case (`code_mapper`).
 - Start every helper with `fork_turns="none"` and a self-contained brief. The default (`all`) copies the whole parent history into the helper, often more than 100K uncached tokens before it does any work. Use `all` only when the brief cannot carry the context the helper needs, and say why.
@@ -33,7 +33,12 @@
 <!-- target:claude -->
 - Role ids are hyphenated (`code-mapper`).
 <!-- /target:claude -->
+<!-- target:codex -->
+- Prefer the matching specialist over the built-in `default` or `worker` agent whenever one fits (search work: `explorer` or `code_mapper`); use a generic agent only when none fits.
+<!-- /target:codex -->
+<!-- target:claude -->
 - Prefer the matching specialist over `general-purpose` whenever one fits (search work: Explore or `code-mapper`); spawn `general-purpose` only when none fits.
+<!-- /target:claude -->
 <!-- target:claude -->
 - Route Godot work (`project.godot`, GDScript, scenes) to the user's `oyun-gelistirici` agent when it is installed.
 <!-- /target:claude -->
@@ -103,7 +108,7 @@
 ## Token Budget Discipline
 
 - Start with catalogs, manifests, package scripts, summaries, `rg --files`, and focused searches; open full files only when selected.
-- Use `context-budget-planner` for repo-wide, research-heavy, documentation-heavy, multi-agent, or long-running work; it names the repository's token audit command (`npm run token:audit`).
+- Use `context-budget-planner` for repo-wide, research-heavy, documentation-heavy, multi-agent, or long-running work.
 - Keep large logs, docs, and agent transcripts out of the main thread; return summaries, evidence paths, commands, and blockers.
 - Never re-read an unchanged file; read ranges with offset/limit. Waiting and `/clear` rules: `agent-brief` skill `references/orchestration-hygiene.md`.
 - Do not disable agents, skills, MCPs, memory, hooks, or apps merely to reduce tokens.
@@ -113,7 +118,7 @@
 <!-- /target:codex -->
 <!-- target:claude -->
 - Prefer session knobs such as effort level, `/compact`, and subagent isolation over disabling capabilities.
-- Specialist and coordinator subagents run on the catalog worker model (`{{WORKER_MODEL_CLAUDE}}`); the session the user opens keeps its own model and does the orchestration.
+- Specialist and coordinator subagents run on the catalog worker model (`{{WORKER_MODEL_CLAUDE}}`), except `security-auditor` and `engineering-planner` (opus); the session the user opens keeps its own model and does the orchestration.
 <!-- /target:claude -->
 
 ## Implementation Standards

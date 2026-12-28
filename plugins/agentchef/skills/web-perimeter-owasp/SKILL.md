@@ -5,8 +5,8 @@ description: "Read-mostly audit of a site the user owns: exposed files, CORS, ca
 
 # Web Perimeter Audit
 
-A bounded, low-impact audit procedure. Invoke as `$web-perimeter-owasp` or
-`$agentchef:web-perimeter-owasp`. It prescribes steps; it ships no scanner.
+A bounded, low-impact audit procedure. Invoke as `/agentchef:web-perimeter-owasp` (Claude Code) or
+`$agentchef:web-perimeter-owasp` (Codex). It prescribes steps; it ships no scanner.
 
 ## Gates
 

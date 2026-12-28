@@ -5,8 +5,8 @@ description: "Optimize speed, cost, or quality against a frozen benchmark, one h
 
 # Benchmark Optimization Loop
 
-Invoke as `$benchmark-optimization-loop` or
-`$agentchef:benchmark-optimization-loop`. Pair with `loop-design-check` if the
+Invoke as `/agentchef:benchmark-optimization-loop` (Claude Code) or
+`$agentchef:benchmark-optimization-loop` (Codex). Pair with `loop-design-check` if the
 loop will run unattended.
 
 ## Before the first variant

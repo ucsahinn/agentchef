@@ -7,8 +7,8 @@ disable-model-invocation: true
 # Cross-Model Review Loop
 
 A procedure, not a runner: you drive the steps with the repo's existing
-tools. Invoke as `$cross-model-review-loop` or
-`$agentchef:cross-model-review-loop`. For a fully manual, upload-free handoff
+tools. Invoke as `/agentchef:cross-model-review-loop` (Claude Code) or
+`$agentchef:cross-model-review-loop` (Codex). For a fully manual, upload-free handoff
 use `external-review-workflow` instead.
 
 ## Hard gates
