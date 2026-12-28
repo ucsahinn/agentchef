@@ -1530,7 +1530,7 @@ function doctorCommand(options) {
     const execOk = execHelp.status === 0 && ["--json", "--output-schema", "-o"].every((item) => execFlags.includes(item));
     const resumeOk = resumeHelp.status === 0 && ["--json", "-c", "-m", "--output-schema", "-o", "--ignore-rules"].every((item) => resumeFlags.includes(item));
     check("codex.exec-flags", execOk, "first execution requires --json, --output-schema, and -o");
-    check("codex.resume-flags", resumeOk, "resume supports --json, -c, -m, --output-schema, -o, and --ignore-rules; cwd comes from the process working directory; -s, -p, and -C are unavailable");
+    check("codex.resume-flags", resumeOk, "resume supports --json, -c, -m, --output-schema, -o, and --ignore-rules; cwd comes from the process working directory; -p goes before the word resume; -s and -C are unavailable");
     // Roles and team workers run on the catalog worker model; a client whose catalog lacks it fails every one of them.
     const runCodex = (command, args, timeout = 10_000) => { const invocation = process.platform === "win32" && command.toLowerCase().endsWith(".cmd") ? cmdShimInvocation(command, args) : { command, args }; return spawnSync(invocation.command, invocation.args, { encoding: "utf8", timeout, windowsHide: true, windowsVerbatimArguments: invocation.options?.windowsVerbatimArguments }); };
     const probe = (command) => { const result = runCodex(command, ["debug", "models"], 30_000); if (result.status !== 0) throw new Error(result.error?.message || `exit=${result.status}`); return result.stdout; };

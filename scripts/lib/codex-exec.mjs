@@ -249,9 +249,10 @@ export function buildExecArgs({ worktree, sandbox, model = "gpt-6-luna", profile
     args.push('-c', 'model_reasoning_summary=none', '-c', 'model_verbosity=low', '-c', `model_reasoning_effort=${["low", "medium", "high"].includes(effort) ? effort : workerEffort(role, sandbox)}`);
   };
   if (resumeThreadId) {
-    // `resume` does not accept -C, -s, -p, or --full-auto. The worktree is
-    // supplied as spawn cwd; the sandbox is a config override.
-    args.push("resume", resumeThreadId, "--json", "-m", model, "--output-schema", schema, "-o", output, "-c", "features.multi_agent=false", "-c", "approval_policy=never", "-c", `sandbox_mode=${sandbox}`, "-c", `profile=${profile}`);
+    // `resume` does not accept -C, -s, or --full-auto, and takes -p only before
+    // its own name (Codex 0.179 rejects the old `-c profile=` form). The worktree
+    // is supplied as spawn cwd; the sandbox is a config override.
+    args.push("-p", profile, "resume", resumeThreadId, "--json", "-m", model, "--output-schema", schema, "-o", output, "-c", "features.multi_agent=false", "-c", "approval_policy=never", "-c", `sandbox_mode=${sandbox}`);
     if (platform === "win32") args.push("-c", "windows.sandbox=unelevated", "--ignore-rules");
     diet(); args.push("-");
     return args;
