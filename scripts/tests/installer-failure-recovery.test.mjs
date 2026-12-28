@@ -72,6 +72,8 @@ function fixture(context) {
     CLAUDE_CONFIG_DIR: path.join(fixtureRoot, "claude"),
     HOME: path.join(fixtureRoot, "home"),
     USERPROFILE: path.join(fixtureRoot, "home"),
+    // Without a profile folder, PowerShell writes this cache into the repository.
+    PSModuleAnalysisCachePath: path.join(fixtureRoot, "ModuleAnalysisCache"),
     AGENTCHEF_CODEX_COMMAND: "agentchef-test-missing-command",
     AGENTCHEF_TEST_MODE: "1",
     AGENTCHEF_TEST_SKILLS_CATALOG: catalogPath,
