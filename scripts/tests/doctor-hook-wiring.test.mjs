@@ -40,3 +40,15 @@ test("empty settings give an empty audit", () => {
   assert.equal(result.hookCount, 0);
   assert.equal(result.fingerprint, hookFingerprint({}));
 });
+
+test("an exec-form hook has its arguments checked and fingerprinted", () => {
+  const exec = (args, command = "node") => ({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command, args }] }] } });
+  const audit = (input) => auditHookWiring(input, { configDir: "/cfg", home: "/opt/agent", exists: () => false });
+  assert.deepEqual(audit(exec(["${CLAUDE_CONFIG_DIR}/hooks/gone.mjs", "--mode", "strict"])).missing, ["/cfg/hooks/gone.mjs"]);
+  assert.deepEqual(audit(exec(["/opt/my tools/gone.mjs"])).missing, ["/opt/my tools/gone.mjs"], "one argument is one path, spaces included");
+  assert.deepEqual(audit(exec(["-c", 'node "/opt/gone.mjs" && true'], "sh")).missing, ["/opt/gone.mjs"]);
+  const relative = audit(exec(["--config=x/y.js", "src/index.js", "https://example.invalid/x.js"], "eslint"));
+  assert.deepEqual(relative.missing, [], "a path relative to the project cannot be judged from here");
+  assert.equal(relative.unchecked, 1);
+  assert.notEqual(hookFingerprint(exec(["/a.mjs"])), hookFingerprint(exec(["/b.mjs"])));
+});

@@ -14,7 +14,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CliUsageError, emitCliError, requireCliValue } from "./lib/cli-error-contract.mjs";
-import { acceptsSchema, identity, isLegacySchema, legacyProductName, modernSchema, retiredPluginIds, retiredPluginNames } from "./lib/identity.mjs";
+import { acceptsSchema, identity, isLegacySchema, legacyProductName, managedMarkerNames, modernSchema, retiredPluginIds, retiredPluginNames } from "./lib/identity.mjs";
 import { assertManagedTargetPath } from "./lib/managed-path-safety.mjs";
 import { acquireOperationLockSet } from "./lib/operation-lock.mjs";
 import { createOperationJournal, rollbackAfterFailure } from "./lib/operation-journal.mjs";
@@ -84,7 +84,8 @@ const codexConfigBanners = Object.freeze([
 
 // A TOML table header on its own line, e.g. `[hooks.state."<plugin id>:…"]`.
 // Deliberately strict so an array value spanning lines is never mistaken for one.
-const tomlTableHeader = /^\s*\[\[?[^\]]+\]\]?\s*(?:#.*)?$/;
+// Lines keep their CR, and a quoted key may hold brackets.
+const tomlTableHeader = /^\s*\[\[?(?:[^[\]"'#]|"(?:[^"\\]|\\.)*"|'[^']*')+\]\]?\s*(?:#[^\r\n]*)?\r?$/;
 
 // Rewrites only what AgentChef itself wrote. Banner comments are plain
 // replacements. Table headers carrying the legacy plugin id are renamed, unless
@@ -140,6 +141,30 @@ export function countCodexConfigRewrites(text) {
 
 export function rewriteCodexConfigText(text) {
   return planCodexConfigRewrite(text).text;
+}
+
+// Relative paths of the regular files in a skill folder, ownership markers aside;
+// null when the folder is missing or holds anything else.
+function skillFiles(directory, prefix = "") {
+  if (!isRealDirectory(directory)) return null;
+  const files = [];
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const relative = `${prefix}${entry.name}`;
+    if (entry.isDirectory()) {
+      const nested = skillFiles(path.join(directory, entry.name), `${relative}/`);
+      if (!nested) return null;
+      files.push(...nested);
+    } else if (!entry.isFile()) return null;
+    else if (prefix || !managedMarkerNames.includes(entry.name)) files.push(relative);
+  }
+  return files.sort();
+}
+
+function sameSkillTree(left, right) {
+  const leftFiles = skillFiles(left);
+  const rightFiles = skillFiles(right);
+  if (!leftFiles?.length || !rightFiles || leftFiles.join("\n") !== rightFiles.join("\n")) return false;
+  return leftFiles.every((file) => fs.readFileSync(path.join(left, file)).equals(fs.readFileSync(path.join(right, file))));
 }
 
 function listFilesRecursive(directory) {
@@ -295,6 +320,10 @@ export function planIdentityMigration(options) {
   // the plugin source already holds that skill; otherwise it stays.
   const pluginSkillRoots = [identity.pluginName, ...retiredPluginNames].map((name) => path.join(agentsHome, "plugins", "sources", name, "skills"));
   const pluginHasSkill = (name) => pluginSkillRoots.some((rootDir) => fs.existsSync(path.join(rootDir, name, "SKILL.md")));
+  // A marker proves AgentChef wrote a copy, not that nobody edited it since. A
+  // copy that differs from this release is untouched only when it still equals
+  // what the same older install put in the plugin source.
+  const matchesPluginSource = (target, names) => pluginSkillRoots.some((rootDir) => names.some((name) => sameSkillTree(target, path.join(rootDir, name))));
   const catalogSkills = readJson(path.join(repoRoot, "catalog", "skills.json"), { skills: [] }).skills;
   for (const skill of catalogSkills.filter((entry) => entry.directInstall === true || entry.install === true)) {
     const names = skill.name === identity.operatorSkill ? [identity.operatorSkill, identity.legacyOperatorSkill] : [skill.name];
@@ -307,14 +336,15 @@ export function planIdentityMigration(options) {
         if (hasMarker) {
           try {
             const status = inspectDirectSkillTarget(path.join(repoRoot, "plugins", identity.pluginName, "skills", skill.name), target).status;
-            owned = status.startsWith("managed") || status === "legacy-match";
+            owned = status === "managed" || status === "legacy-match"
+              || (status.startsWith("managed") && matchesPluginSource(target, [skill.name, name]));
           } catch {
             owned = false;
           }
           // The operator folder under its pre-1.0 name is proven by its marker.
           if (!owned && name === identity.legacyOperatorSkill) {
             const marker = readJson(path.join(target, identity.legacyManagedMarker));
-            owned = acceptsSchema(marker?.schemaVersion, "managed-direct-skill", 1);
+            owned = acceptsSchema(marker?.schemaVersion, "managed-direct-skill", 1) && matchesPluginSource(target, [skill.name, name]);
           }
         }
       } else {
@@ -439,6 +469,11 @@ export function planIdentityMigration(options) {
   }
   for (const step of steps) {
     if (step.kind === "relink" && step.decision === "relink" && retiredLinks.has(step.target)) step.decision = "superseded-by-retire";
+  }
+  // A copy that is kept is not removed as a leftover folder either.
+  const keptCopies = new Set(steps.filter((step) => step.kind === "retire-direct-copy" && step.decision === "foreign").map((step) => step.target));
+  for (const step of steps) {
+    if (step.kind === "rename-directory" && step.decision === "remove-legacy" && keptCopies.has(step.target)) step.decision = "foreign";
   }
   for (const step of steps) {
     if (step.kind === "retire-direct-copy" || step.kind === "retire-claude-link") continue;
@@ -782,6 +817,8 @@ function main() {
   const options = resolveMigrationOptions(parseArgs(process.argv.slice(2)));
   const plan = planIdentityMigration(options);
   const outcome = options.apply ? applyIdentityMigration(options, plan) : null;
+  // A plugin CLI command that failed leaves the migration unfinished.
+  if (outcome?.results.some((result) => result.status === "attention")) process.exitCode = 1;
   if (options.json) {
     console.log(JSON.stringify({
       schemaVersion: migrationSchemaVersion,

@@ -3,8 +3,8 @@
 # credential, and destructive operations must remain interactive.
 
 # Fast, read-only discovery.
-prefix_rule(pattern = ["rg"], decision = "allow")
-prefix_rule(pattern = ["rg", "--files"], decision = "allow")
+# rg has no allow rule: it would also match "rg x --pre <program>". Codex itself
+# still trusts the read-only forms.
 prefix_rule(pattern = ["rg", "--pre"], decision = "prompt", justification = "rg --pre runs a command for every searched file.")
 prefix_rule(pattern = ["rg", "--pre-glob"], decision = "prompt", justification = "rg --pre-glob selects files for a --pre command.")
 prefix_rule(pattern = ["Get-ChildItem"], decision = "allow")
@@ -14,7 +14,6 @@ prefix_rule(pattern = ["Select-Object"], decision = "allow")
 prefix_rule(pattern = ["Get-Command"], decision = "allow")
 prefix_rule(pattern = ["Get-Process"], decision = "allow")
 prefix_rule(pattern = ["Test-Path"], decision = "allow")
-prefix_rule(pattern = ["Where-Object"], decision = "allow")
 prefix_rule(pattern = ["ForEach-Object"], decision = "prompt", justification = "ForEach-Object runs an arbitrary script block.")
 prefix_rule(pattern = ["Get-FileHash"], decision = "allow")
 prefix_rule(pattern = ["Get-AuthenticodeSignature"], decision = "allow")
@@ -99,15 +98,10 @@ prefix_rule(pattern = ["killall"], decision = "prompt", justification = "Stoppin
 prefix_rule(pattern = ["wmic", "process"], decision = "prompt", justification = "Stopping processes can disrupt user work and requires approval.")
 prefix_rule(pattern = ["wmic.exe", "process"], decision = "prompt", justification = "Stopping processes can disrupt user work and requires approval.")
 
-# Read-only git inspection.
+# Read-only git inspection. diff, log, and show have no rule: --output=<file>
+# writes any path, and an allow rule runs outside the sandbox.
 prefix_rule(pattern = ["git", "status"], decision = "allow")
 prefix_rule(pattern = ["git", "status", "--short"], decision = "allow")
-prefix_rule(pattern = ["git", "diff"], decision = "allow")
-prefix_rule(pattern = ["git", "diff", "--"], decision = "allow")
-prefix_rule(pattern = ["git", "diff", "--stat"], decision = "allow")
-prefix_rule(pattern = ["git", "diff", "--cached"], decision = "allow")
-prefix_rule(pattern = ["git", "log"], decision = "allow")
-prefix_rule(pattern = ["git", "show"], decision = "allow")
 prefix_rule(pattern = ["git", "branch", "--show-current"], decision = "allow")
 prefix_rule(pattern = ["git", "branch", "--list"], decision = "allow")
 prefix_rule(pattern = ["git", "remote", "get-url"], decision = "allow")
@@ -185,6 +179,9 @@ prefix_rule(pattern = ["codex", "execpolicy", "check"], decision = "allow")
 # GitHub CLI read-only inspection. Broad gh and auth-changing commands stay interactive.
 prefix_rule(pattern = ["gh", "--version"], decision = "allow")
 prefix_rule(pattern = ["gh", "config", "get"], decision = "allow")
+prefix_rule(pattern = ["gh", "config", "get", "oauth_token"], decision = "prompt", justification = "gh config get can print a stored token.")
+prefix_rule(pattern = ["gh", "config", "get", "-h"], decision = "prompt", justification = "gh config get can print a stored token.")
+prefix_rule(pattern = ["gh", "config", "get", "--host"], decision = "prompt", justification = "gh config get can print a stored token.")
 prefix_rule(pattern = ["gh", "config", "list"], decision = "allow")
 prefix_rule(pattern = ["gh", "pr", "list"], decision = "allow")
 prefix_rule(pattern = ["gh", "pr", "view"], decision = "allow")

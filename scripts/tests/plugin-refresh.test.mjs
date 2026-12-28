@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { windowsShell } from "../lib/platform-command.mjs";
 import {
   PLUGIN_ID,
@@ -8,6 +13,7 @@ import {
 } from "../refresh-installed-plugin.mjs";
 
 const expectedVersion = "0.5.61";
+const script = fileURLToPath(new URL("../refresh-installed-plugin.mjs", import.meta.url));
 
 function listResult(installed = []) {
   return {
@@ -248,4 +254,28 @@ test("logs the elapsed time of every plugin list and marks a missing CLI apart f
     runCodex: () => ({ error: Object.assign(new Error("spawn codex ENOENT"), { code: "ENOENT" }) })
   });
   assert.equal(missing.reason, "cli-missing");
+});
+
+test("the refresh is skipped only when chef asks for it; a direct installer run still lists the plugins", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "agentchef-refresh-deferred-"));
+  const calls = path.join(home, "calls.log");
+  const windows = process.platform === "win32";
+  const codex = path.join(home, windows ? "codex.cmd" : "codex");
+  fs.writeFileSync(codex, windows
+    ? `@echo %*>>"${calls}"\r\n@echo {"installed":[]}\r\n`
+    : `#!/bin/sh\necho "$@" >>"${calls}"\necho '{"installed":[]}'\n`, { mode: 0o755 });
+  const run = (deferred) => {
+    const env = { ...process.env, AGENTCHEF_CODEX_COMMAND: codex, AGENTS_HOME: path.join(home, ".agents") };
+    delete env.AGENTCHEF_PLUGIN_REFRESH_DEFERRED;
+    if (deferred !== undefined) env.AGENTCHEF_PLUGIN_REFRESH_DEFERRED = deferred;
+    const result = spawnSync(process.execPath, [script, "--apply", "--json", "--codex-home", path.join(home, ".codex")], { env, encoding: "utf8", windowsHide: true, timeout: 60000 });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout).status;
+  };
+  assert.equal(run("1"), "deferred");
+  assert.ok(!fs.existsSync(calls), "no codex call while chef owns the refresh");
+  assert.equal(run(undefined), "not-installed");
+  assert.equal(run("0"), "not-installed");
+  assert.equal(fs.readFileSync(calls, "utf8").trim().split("\n").length, 2);
+  fs.rmSync(home, { recursive: true, force: true });
 });

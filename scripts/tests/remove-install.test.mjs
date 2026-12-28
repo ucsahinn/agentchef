@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { scaledTimeout } from "../lib/test-timeouts.mjs";
+import { hashSkillTree, writePinnedSkillProvenance } from "../lib/skill-provenance.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const helper = path.join(root, "scripts", "remove-install.mjs");
@@ -15,6 +16,13 @@ const platform = process.platform === "win32" ? "windows" : "unix";
 function copyTemplate(relative, destination) {
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.copyFileSync(path.join(root, relative), destination);
+}
+
+// A pinned skill as the installer writes it: the record holds the tree hash.
+function installPinnedSkill(target, name) {
+  fs.mkdirSync(target, { recursive: true });
+  fs.writeFileSync(path.join(target, "SKILL.md"), `---\nname: ${name}\ndescription: pinned\n---\n`);
+  writePinnedSkillProvenance(target, { package: "owner/repo", commit: "a".repeat(40), skill: name, cliVersion: "1.5.20", sourceTreeSha256: hashSkillTree(target) });
 }
 
 function fixture() {
@@ -36,9 +44,7 @@ function fixture() {
   fs.mkdirSync(foreignDirect, { recursive: true });
   fs.writeFileSync(path.join(foreignDirect, "SKILL.md"), "hand-written fetch skill\n");
   const curated = path.join(agentsHome, "skills", "systematic-debugging");
-  fs.mkdirSync(curated, { recursive: true });
-  fs.writeFileSync(path.join(curated, "SKILL.md"), "pinned\n");
-  fs.writeFileSync(path.join(curated, ".agentchef-source.json"), `${JSON.stringify({ schemaVersion: "agentchef.pinned-skill.v1" })}\n`);
+  installPinnedSkill(curated, "systematic-debugging");
   const userSkill = path.join(agentsHome, "skills", "webapp-testing");
   fs.mkdirSync(userSkill, { recursive: true });
   fs.writeFileSync(path.join(userSkill, "SKILL.md"), "mine\n");
@@ -242,9 +248,10 @@ test("Codex removal keeps the bridge and role files a kept config.toml still poi
 test("Codex removal takes a pinned skill out of the plugin source when its provenance proves it is AgentChef's", () => {
   const state = fixture();
   const pinned = path.join(state.agentsHome, "plugins", "sources", "agentchef", "skills", "gh-fix-ci");
-  fs.mkdirSync(pinned, { recursive: true });
-  fs.writeFileSync(path.join(pinned, "SKILL.md"), "pinned\n");
-  fs.writeFileSync(path.join(pinned, ".agentchef-source.json"), `${JSON.stringify({ schemaVersion: "agentchef.pinned-skill.v1" })}\n`);
+  installPinnedSkill(pinned, "gh-fix-ci");
+  const edited = path.join(state.agentsHome, "plugins", "sources", "agentchef", "skills", "webapp-testing");
+  installPinnedSkill(edited, "webapp-testing");
+  fs.appendFileSync(path.join(edited, "SKILL.md"), "my own note\n");
   const userCopy = path.join(state.agentsHome, "plugins", "sources", "agentchef", "skills", "mcp-builder");
   fs.mkdirSync(userCopy, { recursive: true });
   fs.writeFileSync(path.join(userCopy, "SKILL.md"), "no provenance\n");
@@ -252,8 +259,10 @@ test("Codex removal takes a pinned skill out of the plugin source when its prove
   const decision = (id) => plan.items.find((item) => item.id === id)?.decision;
   assert.equal(decision("curated-skills:gh-fix-ci"), "remove");
   assert.equal(decision("curated-skills:mcp-builder"), "foreign", "without provenance it is not AgentChef's");
+  assert.equal(decision("curated-skills:webapp-testing"), "foreign", "an edited pinned skill is the user's now");
   run(state, ["--apply"]);
   assert.ok(!fs.existsSync(pinned), "the provenance-marked pinned skill is removed");
+  assert.match(fs.readFileSync(path.join(edited, "SKILL.md"), "utf8"), /my own note/);
   assert.equal(fs.readFileSync(path.join(userCopy, "SKILL.md"), "utf8"), "no provenance\n", "a copy without provenance stays");
   fs.rmSync(state.home, { recursive: true, force: true });
 });

@@ -95,7 +95,7 @@ test("the ask list keeps only the questions for what cannot be taken back or lea
     ...["login", "logout", "refresh", "setup-git", "switch", "token"].map((verb) => `Bash(gh auth ${verb} *)`),
     "Bash(gh config get *token*)", "Bash(gh release delete *)", "Bash(gh repo delete *)",
     "Bash(git branch --delete *)", "Bash(git branch -D *)",
-    ...["git push", "git -C * push"].flatMap((push) => ["*--force*", "*--delete*", "*--mirror*", "* +*", ...["-f", "-uf", "-fu", "-d"].flatMap((flag) => [flag, `${flag} *`, `* ${flag}`, `* ${flag} *`])].map((form) => `Bash(${push} ${form})`)),
+    ...["git push", "git -C * push"].flatMap((push) => ["*--force*", "*--delete*", "*--mirror*", "*--prune*", "* +*", ...["-f", "-uf", "-fu", "-qf", "-fq", "-d"].flatMap((flag) => [flag, `${flag} *`, `* ${flag}`, `* ${flag} *`])].map((form) => `Bash(${push} ${form})`)),
     "Bash(git tag --delete *)", "Bash(git tag -d *)",
     "Bash(kill *)", "Bash(killall *)",
     "Bash(npm publish *)", ...scripts.map((script) => `Bash(npm run ${script} *)`),
@@ -106,17 +106,16 @@ test("the ask list keeps only the questions for what cannot be taken back or lea
   ];
   // Narrow options that turn an allowed command into code execution or a file write.
   const guards = [
-    "Bash(rg *--pre *)", "Bash(rg *--pre=*)", "Bash(rg *--hostname-bin*)", "Bash(gitleaks *--redact=*)",
-    ...["diff", "log", "show"].flatMap((verb) => [`Bash(git ${verb} *--output*)`, `Bash(git ${verb} *--ext-diff*)`]),
+    "Bash(gitleaks *--redact=*)",
     "Bash(gitleaks *--report-path*)", "Bash(gitleaks * -r *)", "Bash(gitleaks * -r=*)", "Bash(gitleaks * -r/*)", "Bash(gitleaks *--log-opts*)",
-    ...["npm", "npm.cmd"].flatMap((npm) => ["--no-ignore-scripts", "ignore-scripts=", "--no-dry-run", "dry-run=", "--pack-destination"].map((option) => `Bash(${npm} pack *${option}*)`))
+    ...["npm", "npm.cmd"].flatMap((npm) => ["--no-ignore-scripts", "ignore-scripts=", "ignore-scripts false", "--no-dry-run", "dry-run=", "dry-run false", "--pack-destination"].map((option) => `Bash(${npm} pack *${option}*)`))
   ];
   // With another wildcard in front, a trailing ":*" is a literal prefix that matches nothing.
   assert.deepEqual([...permissions.ask, ...permissions.allow].filter((rule) => /\*.*:\*/.test(rule)), []);
   // The PowerShell tool has its own rules: every critical command asks there too.
   const powershell = expected.filter((rule) => rule.startsWith("Bash(") && !rule.includes("config get")).map((rule) => rule.replace("Bash(", "PowerShell("));
   assert.deepEqual(permissions.ask, [...new Set([...expected, ...powershell, ...guards])].sort());
-  assert.equal(permissions.ask.length, 223);
+  assert.equal(permissions.ask.length, 254);
   for (const dropped of ["Bash(git push *)", "Bash(git commit *)", "Bash(npm install *)", "Bash(rm *)", "Bash(node --check *)", "Bash(npx.cmd skills list *)", "Bash(gh auth status *)", "Bash(npm run *)"]) {
     assert.equal(permissions.ask.includes(dropped), false, `${dropped} no longer asks`);
     assert.equal(permissions.allow.includes(dropped), false, `${dropped} is not auto-allowed either`);
@@ -143,10 +142,6 @@ test("an allow rule that can run code or write files is guarded by an ask rule o
   // Each was measured to run code or write a file through its allow rule. The
   // allow rule matches the guarded form as well, so only an ask rule stops it.
   for (const [allowed, guard] of [
-    ["Bash(rg *)", "Bash(rg *--pre=*)"],
-    ["Bash(git diff *)", "Bash(git diff *--output*)"],
-    ["Bash(git log *)", "Bash(git log *--output*)"],
-    ["Bash(git show *)", "Bash(git show *--output*)"],
     ["Bash(gitleaks detect --redact --no-banner --no-git --verbose *)", "Bash(gitleaks * -r=*)"],
     ["Bash(gitleaks detect --redact --no-banner --no-git --verbose *)", "Bash(gitleaks *--log-opts*)"],
     ["Bash(npm pack --dry-run --json --ignore-scripts *)", "Bash(npm pack *--no-ignore-scripts*)"],
@@ -156,6 +151,9 @@ test("an allow rule that can run code or write files is guarded by an ask rule o
     assert.equal(permissions.allow.includes(guard), false, `${guard} is never allowed`);
     assert.ok(permissions.ask.includes(guard), `${guard} asks`);
   }
+  // Without an allow rule Claude Code checks the path and the flags itself: a
+  // content reader could open a credential file, --output writes any path.
+  assert.deepEqual(permissions.allow.filter((rule) => /^(?:Bash\((?:rg|git (?:diff|log|show)) |PowerShell\((?:Get-Content|Select-String) )/.test(rule)), []);
   // The token guard is the one option guard that leaves the machine's secrets.
   assert.ok(permissions.allow.includes("Bash(gh config get *)"));
   assert.ok(permissions.ask.includes("Bash(gh config get *token*)"));
@@ -181,7 +179,7 @@ test("the Claude plugin manifest mirrors the Codex manifest version and lists ev
   assert.equal(manifest.skills, "./skills/");
   // Three inline hooks in exec form, each running the plugin's own script: the
   // Agent spawn guard, the SessionEnd hygiene sweep, and the routing hint.
-  assert.deepEqual(Object.keys(manifest.hooks), ["PreToolUse", "PostToolUse", "SessionEnd", "UserPromptSubmit", "SessionStart", "Stop"]);
+  assert.deepEqual(Object.keys(manifest.hooks), ["PreToolUse", "PostToolUse", "PostToolUseFailure", "SessionEnd", "UserPromptSubmit", "SessionStart", "Stop"]);
   const [hint] = manifest.hooks.UserPromptSubmit;
   assert.equal(hint.matcher, undefined, "the prompt-submit event has no matcher");
   assert.deepEqual(hint.hooks.map((entry) => [entry.command, entry.args, entry.timeout]), [["node", ["${CLAUDE_PLUGIN_ROOT}/scripts/routing-hint.mjs", "--target", "claude"], 10]]);

@@ -35,7 +35,8 @@ export function inspectClaudeNative({ binarySize = null, npmVersion = null, allo
   const major = npmMajor(npmVersion);
   let allow;
   if (major === null) allow = { status: "unknown" };
-  else if (major < 12) allow = { status: "not-required" };
+  // Without a binary under the npm root there is no npm install to break.
+  else if (major < 12 || binary.status === "missing") allow = { status: "not-required" };
   else if (allowScriptsCovers(allowScripts)) allow = { status: "ok" };
   else {
     allow = { status: "fail" };

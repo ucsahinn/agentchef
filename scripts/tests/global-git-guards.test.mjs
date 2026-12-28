@@ -575,3 +575,25 @@ test("a hook shipped by an earlier AgentChef release is replaced without adoptio
   const foreign = inspectGlobalGitGuards(options(fx)).files.find((entry) => entry.id === "pre-commit-hook");
   assert.equal(foreign.action, "conflict");
 });
+
+test("a stale global config lock rolls the transaction back instead of failing the rollback", () => {
+  const fx = fixture();
+  const targets = targetPaths(fx);
+  const receiptPath = path.join(fx.root, "receipt.json");
+  const lockPath = `${fx.gitConfigGlobal}.lock`;
+  const gitError = (error) => !(error instanceof AggregateError) && !/rollback also failed/.test(error.message);
+
+  fs.writeFileSync(lockPath, "");
+  assert.throws(() => applyGlobalGitGuards(options(fx, { receiptPath })), gitError);
+  assert.equal(JSON.parse(fs.readFileSync(receiptPath, "utf8")).state, "rolled-back");
+  assert.ok(!fs.existsSync(targets.ignore));
+  assert.ok(!fs.existsSync(targets.hook));
+
+  fs.rmSync(lockPath);
+  const applied = applyGlobalGitGuards(options(fx));
+  const ignoreBytes = fs.readFileSync(targets.ignore);
+  fs.writeFileSync(lockPath, "");
+  assert.throws(() => restoreGlobalGitGuards(options(fx, { receipt: applied.receipt })), gitError);
+  assert.deepEqual(fs.readFileSync(targets.ignore), ignoreBytes, "a restore that cannot finish leaves the applied state");
+  assert.ok(fs.existsSync(targets.hook));
+});

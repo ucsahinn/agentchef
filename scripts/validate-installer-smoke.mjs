@@ -644,8 +644,12 @@ function runInstallerSafetyScenarios() {
   const extraMarketplacePlugin = path.join(creationAgentsHome, "plugins", "sources", "agentchef", "user-extra.txt");
   const extraDirectSkill = path.join(creationAgentsHome, "skills", "fetch", "user-extra.txt");
   for (const target of [extraPlugin, extraMarketplacePlugin, extraDirectSkill]) {
+    ensureDir(path.dirname(target));
     fs.writeFileSync(target, "must survive force and update\n", "utf8");
   }
+  const localRules = path.join(creationCodexHome, "rules", "default.rules");
+  const localRule = 'prefix_rule(pattern = ["git", "push"], decision = "forbidden", justification = "mine")';
+  fs.appendFileSync(localRules, `${localRule}\nprefix_rule(pattern = ["my-tool"], decision = "allow")\n`, "utf8");
   assertRunOk(
     runSafetyInstaller(creationCodexHome, creationAgentsHome, [forceArg]),
     "Installer force extra-file preservation smoke"
@@ -660,6 +664,9 @@ function runInstallerSafetyScenarios() {
   for (const target of [extraPlugin, extraMarketplacePlugin, extraDirectSkill]) {
     if (!fs.existsSync(target)) fail(`Installer update mode removed an unrelated directory file: ${target}`);
   }
+  const updatedRules = read(localRules);
+  if (updatedRules.split(localRule).length !== 2) fail("Installer update must keep the user's own forbidden rule exactly once.");
+  if (updatedRules.includes('"my-tool"')) fail("Installer update must not carry a local allow rule over.");
 
   for (const leaf of ["codex-profile.mjs", "serena-pool.mjs", "full.config.toml"]) {
     progress(`preflight unsafe leaf ${leaf}`);
@@ -754,7 +761,7 @@ if (process.argv.includes("--safety-contract")) {
   if (!shellInstaller.includes("cleanup_operation_lock\n")) {
     fail("Shell installer must explicitly release its operation lock on the normal completion path.");
   }
-  if (!safetyHelper.includes('import { resolveInstallContract } from "./install-contract.mjs"')) {
+  if (!/import \{[^}]*\bresolveInstallContract\b[^}]*\} from "\.\/install-contract\.mjs"/.test(safetyHelper)) {
     fail("Installer safety preflight must derive its selected targets from the authoritative install contract.");
   }
   if (/function\s+collectInstallTargets\s*\(/.test(safetyHelper)) {

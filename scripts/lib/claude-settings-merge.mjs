@@ -6,7 +6,12 @@
 // With `retire`, and only then, a permission rule this install added may also be
 // taken back, once the fragment stops asking for it and the value still hashes
 // to what the receipt records. One occurrence is removed per recorded rule, so a
-// duplicate the user added survives, and `deny` is never changed. Containers
+// duplicate the user added survives, and `deny` is never changed.
+//
+// An `allow` rule this install added and the user has since removed stays
+// removed: it is reported in `declined`, which the caller keeps in the receipt.
+// A removed `ask` or `deny` rule is added back, because leaving it out would
+// loosen the user's protection. Containers
 // (permissions, permissions.<list>, env, hooks, hooks.<event>) are created
 // lazily, only when something is appended into them, and are recorded as
 // "container" entries so --remove can prune them again when they end up empty.
@@ -42,7 +47,7 @@ function hookHandlerKey(handler) {
   return valueSha256({ type: handler.type, command: handler.command ?? null, url: handler.url ?? null });
 }
 
-export function planSettingsMerge(current, fragment, { previousEntries = [], retire = false } = {}) {
+export function planSettingsMerge(current, fragment, { previousEntries = [], previousDeclined = [], retire = false } = {}) {
   const next = structuredClone(current);
   const entries = [];
   const skipped = [];
@@ -51,6 +56,12 @@ export function planSettingsMerge(current, fragment, { previousEntries = [], ret
   // from the file (the user removed them): their receipt entries are released
   // so they are neither re-added nor reported as missing.
   const released = [];
+  const declined = [];
+  const allowPointer = pointerFor(["permissions", "allow"]);
+  const recordedAllow = new Set(previousEntries
+    .filter((entry) => entry.kind === "array-item" && entry.pointer === allowPointer)
+    .map((entry) => entry.valueSha256));
+  const declinedAllow = new Set(previousDeclined.filter((entry) => entry.pointer === allowPointer).map((entry) => entry.valueSha256));
 
   // Rules AgentChef added last time, by list, so a superseded one can be taken
   // back. `deny` is deliberately absent: it is never widened or narrowed here.
@@ -96,6 +107,12 @@ export function planSettingsMerge(current, fragment, { previousEntries = [], ret
       for (const rule of wanted) {
         if (known.has(rule)) {
           skipped.push({ pointer: pointerFor(["permissions", list]), value: rule, reason: "already-present" });
+          continue;
+        }
+        const hash = valueSha256(rule);
+        if (list === "allow" && (recordedAllow.has(hash) || declinedAllow.has(hash))) {
+          skipped.push({ pointer: allowPointer, value: rule, reason: "removed-by-user" });
+          if (recordedAllow.has(hash)) declined.push({ pointer: allowPointer, valueSha256: hash, preview: rule });
           continue;
         }
         if (stricterRules.has(rule)) {
@@ -175,5 +192,5 @@ export function planSettingsMerge(current, fragment, { previousEntries = [], ret
       }
     }
   }
-  return { next, entries, skipped, retired, released, changed: entries.length > 0 || retired.length > 0 };
+  return { next, entries, skipped, retired, released, declined, changed: entries.length > 0 || retired.length > 0 };
 }

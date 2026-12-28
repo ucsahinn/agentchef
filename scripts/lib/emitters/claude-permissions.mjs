@@ -52,21 +52,20 @@ export function parseCodexRules(text) {
 // common read-only form still runs); a prefix whose code-loading options are
 // too many to list is demoted to ask as a whole.
 const claudeOptionGuards = [
-  { when: "Bash(rg *)", ask: ["Bash(rg *--pre *)", "Bash(rg *--pre=*)", "Bash(rg *--hostname-bin*)"] }, // both start a program; not --pretty
-  { when: "Bash(git diff *)", ask: ["Bash(git diff *--output*)", "Bash(git diff *--ext-diff*)"] },
-  { when: "Bash(git log *)", ask: ["Bash(git log *--output*)", "Bash(git log *--ext-diff*)"] },
-  { when: "Bash(git show *)", ask: ["Bash(git show *--output*)", "Bash(git show *--ext-diff*)"] },
   // -r also takes its value attached (-r=/path, -r/path); --log-opts passes
   // --output through to the inner git log.
   { when: "Bash(gitleaks detect --redact --no-banner --verbose *)", ask: ["Bash(gitleaks *--report-path*)", "Bash(gitleaks * -r *)", "Bash(gitleaks * -r=*)", "Bash(gitleaks * -r/*)", "Bash(gitleaks *--log-opts*)", "Bash(gitleaks *--redact=*)"] },
   { when: "Bash(gitleaks detect --redact --no-banner --no-git --verbose *)", ask: ["Bash(gitleaks *--report-path*)", "Bash(gitleaks * -r *)", "Bash(gitleaks * -r=*)", "Bash(gitleaks * -r/*)", "Bash(gitleaks *--log-opts*)", "Bash(gitleaks *--redact=*)"] },
   // A later flag wins: --no-ignore-scripts runs the package's prepack and
   // prepare scripts, --no-dry-run with --pack-destination writes anywhere.
-  { when: "Bash(npm pack --dry-run --json --ignore-scripts *)", ask: ["Bash(npm pack *--no-ignore-scripts*)", "Bash(npm pack *ignore-scripts=*)", "Bash(npm pack *--no-dry-run*)", "Bash(npm pack *dry-run=*)", "Bash(npm pack *--pack-destination*)"] },
-  { when: "Bash(npm.cmd pack --dry-run --json --ignore-scripts *)", ask: ["Bash(npm.cmd pack *--no-ignore-scripts*)", "Bash(npm.cmd pack *ignore-scripts=*)", "Bash(npm.cmd pack *--no-dry-run*)", "Bash(npm.cmd pack *dry-run=*)", "Bash(npm.cmd pack *--pack-destination*)"] },
+  { when: "Bash(npm pack --dry-run --json --ignore-scripts *)", ask: ["Bash(npm pack *--no-ignore-scripts*)", "Bash(npm pack *ignore-scripts=*)", "Bash(npm pack *--no-dry-run*)", "Bash(npm pack *dry-run=*)", "Bash(npm pack *ignore-scripts false*)", "Bash(npm pack *dry-run false*)", "Bash(npm pack *--pack-destination*)"] },
+  { when: "Bash(npm.cmd pack --dry-run --json --ignore-scripts *)", ask: ["Bash(npm.cmd pack *--no-ignore-scripts*)", "Bash(npm.cmd pack *ignore-scripts=*)", "Bash(npm.cmd pack *--no-dry-run*)", "Bash(npm.cmd pack *dry-run=*)", "Bash(npm.cmd pack *ignore-scripts false*)", "Bash(npm.cmd pack *dry-run false*)", "Bash(npm.cmd pack *--pack-destination*)"] },
   // gh config get prints a token stored in plain text (insecure storage).
   { when: "Bash(gh config get *)", ask: ["Bash(gh config get *token*)"] }
 ];
+// These print file contents. An allow rule would skip Claude Code's own check of
+// the path; without one, reads inside the project still run on their own.
+const claudeContentReaders = /^PowerShell\((?:Get-Content|Select-String) /;
 const claudeDemotedToAsk = [
   "Bash(node --check *)", // --require/-r/--import/--loader/--env-file load and run code
   "Bash(git ls-remote *)" // --upload-pack/-u run a local command
@@ -108,7 +107,7 @@ const criticalAskRules = [
 // " *" no longer matches a command that ends there. The ":ref" form
 // has no rule: Claude Code reads a trailing ":*" as a literal prefix and warns
 // about ":*" anywhere else.
-const rewritingPushForms = ["*--force*", "*--delete*", "*--mirror*", "* +*", ...["-f", "-uf", "-fu", "-d"].flatMap((flag) => [flag, `${flag} *`, `* ${flag}`, `* ${flag} *`])];
+const rewritingPushForms = ["*--force*", "*--delete*", "*--mirror*", "*--prune*", "* +*", ...["-f", "-uf", "-fu", "-qf", "-fq", "-d"].flatMap((flag) => [flag, `${flag} *`, `* ${flag}`, `* ${flag} *`])];
 const criticalAskNarrowing = {
   "Bash(git push *)": ["git push", "git -C * push"].flatMap((push) => rewritingPushForms.map((form) => `Bash(${push} ${form})`))
 };
@@ -136,6 +135,7 @@ export function emitClaudePermissions(rulesText) {
   }
   // A rule that appears in both sets keeps the stricter decision.
   for (const rule of ask) allow.delete(rule);
+  for (const rule of allow) if (claudeContentReaders.test(rule)) allow.delete(rule);
   // Claude Code asks on every ask rule in every permission mode, so only the
   // prompts for what cannot be taken back or leaves the machine, and the option
   // guards, become questions; the other prompts are neither allowed nor asked

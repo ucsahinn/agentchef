@@ -99,13 +99,13 @@ export const claudePluginHooks = Object.freeze({
     // Shell commands that would switch off Git hooks (--no-verify, commit -n,
     // core.hooksPath) are blocked (plugins/agentchef/scripts/git-bypass-guard.mjs).
     {
-      matcher: "Bash|PowerShell",
+      matcher: "Bash|PowerShell|Monitor",
       hooks: [
         {
           type: "command",
           command: "node",
           args: ["${CLAUDE_PLUGIN_ROOT}/scripts/git-bypass-guard.mjs"],
-          timeout: 10
+          timeout: 30
         }
       ]
     },
@@ -126,6 +126,20 @@ export const claudePluginHooks = Object.freeze({
   // Local skill-use counts: skill id, time, and outcome only
   // (plugins/agentchef/scripts/skill-usage.mjs).
   PostToolUse: [
+    {
+      matcher: "Skill",
+      hooks: [
+        {
+          type: "command",
+          command: "node",
+          args: ["${CLAUDE_PLUGIN_ROOT}/scripts/skill-usage.mjs"],
+          timeout: 10
+        }
+      ]
+    }
+  ],
+  // A failed Skill call does not reach PostToolUse.
+  PostToolUseFailure: [
     {
       matcher: "Skill",
       hooks: [
@@ -233,7 +247,7 @@ export const codexGitBypassGuardHook = Object.freeze({
             type: "command",
             command: "node \"$PLUGIN_ROOT/scripts/git-bypass-guard.mjs\"",
             commandWindows: "powershell.exe -NoProfile -NonInteractive -Command \"& node (Join-Path $env:PLUGIN_ROOT 'scripts/git-bypass-guard.mjs'); exit $LASTEXITCODE\"",
-            timeout: 10
+            timeout: 30
           }
         ]
       }
@@ -365,7 +379,10 @@ export function renderAllTargetArtifacts(repoRoot = root) {
       allow: [...permissions.permissions.allow, ...mcpPermissions.allow],
       ask: [...permissions.permissions.ask, ...mcpPermissions.ask],
       deny: [...mcpPermissions.deny, ...sensitivePathDenyRules()]
-    }
+    },
+    // SessionEnd hooks get 1.5 s unless this says otherwise; a plugin's own
+    // timeout does not raise it (https://code.claude.com/docs/en/hooks).
+    env: { CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS: "15000" }
   }, null, 2)}\n`);
   for (const kind of ['brief', 'handoff']) outputs.set(`schemas/agent-${kind}.schema.json`, `${JSON.stringify(contractSchema(kind), null, 2)}\n`);
   return outputs;

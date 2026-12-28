@@ -33,3 +33,9 @@ test("allowScriptsCovers accepts lists and json arrays, rejects lookalikes", () 
   assert.equal(allowScriptsCovers("@anthropic-ai/claude-code-x", "@anthropic-ai/claude-code"), false);
   assert.equal(allowScriptsCovers(undefined, "@anthropic-ai/claude-code"), false);
 });
+
+test("npm 12 without allow-scripts is not a failure when npm holds no Claude Code binary", () => {
+  const result = inspectClaudeNative({ binarySize: null, npmVersion: "12.0.0", allowScripts: "" });
+  assert.deepEqual(result.failures, []);
+  assert.equal(result.allowScripts.status, "not-required");
+});

@@ -12,6 +12,7 @@ import {
 import { inspectClaudeNative, CLAUDE_PACKAGE } from "./lib/doctor-claude-native.mjs";
 import { auditMcpPins, parseCodexMcpLaunchers } from "./lib/doctor-mcp-pins.mjs";
 import { auditHookWiring } from "./lib/doctor-hook-wiring.mjs";
+import { resolveClaudeHomes } from "./lib/targets/claude.mjs";
 import { liveStatus } from "./lib/doctor-live-status.mjs";
 import { inspectObservability } from "./lib/doctor-observability.mjs";
 import { spawnHarnessCli } from "./lib/platform-command.mjs";
@@ -73,11 +74,12 @@ function exists(rel) {
 function redact(value) {
   if (!redactPaths || typeof value !== "string") return value;
   const home = os.homedir();
+  // The repository first: it can sit inside the home folder.
   return value
-    .replaceAll(home, "${HOME}")
-    .replaceAll(home.replaceAll("\\", "/"), "${HOME}")
     .replaceAll(root, "${REPO}")
-    .replaceAll(root.replaceAll("\\", "/"), "${REPO}");
+    .replaceAll(root.replaceAll("\\", "/"), "${REPO}")
+    .replaceAll(home, "${HOME}")
+    .replaceAll(home.replaceAll("\\", "/"), "${HOME}");
 }
 
 function parseAgentBlocks(text) {
@@ -335,7 +337,7 @@ function inspectMcpPinAudit(failures, warnings) {
   }
   const result = { shipped: { checked: shippedAudit.checked, findings: shippedAudit.findings }, user: { inspected: false, checked: 0, findings: [] } };
   if (includeGlobal) {
-    const configPath = path.join(os.homedir(), ".claude.json");
+    const configPath = resolveClaudeHomes({ env: process.env, home: os.homedir() }).claudeJson;
     try {
       const userServers = Object.entries(JSON.parse(fs.readFileSync(configPath, "utf8")).mcpServers || {})
         .map(([name, server]) => ({ name, command: server.command, args: server.args }));
@@ -379,13 +381,23 @@ function inspectInstalledHealth(failures, warnings) {
 
   const configDir = path.resolve(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"));
   let hooks = { inspected: false };
+  const settingsPath = path.join(configDir, "settings.json");
+  let settings = null;
   try {
-    const settings = JSON.parse(fs.readFileSync(path.join(configDir, "settings.json"), "utf8"));
+    settings = JSON.parse(fs.readFileSync(settingsPath, "utf8").replace(/^\uFEFF/, ""));
+  } catch (error) {
+    // No file is fine. A file that cannot be read hides every hook in it; the
+    // parser's message is left out because it quotes the file.
+    if (error?.code !== "ENOENT") {
+      failures.push(redact(`${settingsPath} ${error instanceof SyntaxError ? "is not valid JSON" : `could not be read (${error?.code})`}; its hooks were not checked.`));
+    }
+  }
+  if (settings) {
     const audit = auditHookWiring(settings, { configDir, home: os.homedir(), exists: (p) => fs.existsSync(p), expectedFingerprint: process.env.AGENTCHEF_HOOK_FINGERPRINT });
     failures.push(...audit.failures.map((line) => redact(line)));
     warnings.push(...audit.warnings);
     hooks = { inspected: true, hookCount: audit.hookCount, missing: audit.missing.length, unchecked: audit.unchecked, fingerprint: audit.fingerprint };
-  } catch { /* no readable settings.json */ }
+  }
 
   const codexConfig = path.join(path.resolve(process.env.CODEX_HOME || path.join(os.homedir(), ".codex")), "config.toml");
   const installed = fs.existsSync(codexConfig) ? parseMcpBlocks(fs.readFileSync(codexConfig, "utf8")) : new Set();
