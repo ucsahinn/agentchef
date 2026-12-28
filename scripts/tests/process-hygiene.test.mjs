@@ -635,14 +635,14 @@ for (const [label, snapshot] of Object.entries(misfires)) {
 test("truly orphaned AgentChef launches are still found, in every launch form", async () => {
   const { analyzeProcessSnapshot } = await import(hygieneModuleUrl);
   const launches = [
-    ["node.exe", "node C:/Users/user/agentchef/scripts/mcp-launch.mjs @upstash/context7-mcp@4.1.1", "context7"],
+    ["node.exe", "node D:/tools/agentchef/scripts/mcp-launch.mjs @upstash/context7-mcp@4.1.1", "context7"],
     ["node.exe", "\"C:\\Program Files\\nodejs\\node.exe\" \"C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npx-cli.js\" -y chrome-devtools-mcp@1.10.1 --isolated", "chrome-devtools"],
     ["cmd.exe", "C:\\WINDOWS\\system32\\cmd.exe /d /s /c npx.cmd -y @modelcontextprotocol/server-sequential-thinking@2026.8.31", "sequential-thinking"],
     ["cmd.exe", "\"cmd\" /d /s /c \"set npm_config_cache=%LOCALAPPDATA%\\agentchef\\npm-cache\\codebase-memory && npx.cmd -y codebase-memory-mcp@0.8.1\"", "codebase-memory"],
     ["cmd.exe", "C:\\WINDOWS\\system32\\cmd.exe /d /s /c mcp-server-sequential-thinking", "sequential-thinking"],
     ["node.exe", "node C:\\c\\_npx\\a\\node_modules\\.bin\\..\\@playwright\\mcp\\cli.js --isolated", "playwright"],
     ["codebase-memory-mcp.exe", "C:\\c\\codebase-memory-mcp.exe", "codebase-memory"],
-    ["MainThread", "node /home/user/.npm/_npx/a/node_modules/.bin/context7-mcp", "context7"],
+    ["MainThread", "node /srv/tools/.npm/_npx/a/node_modules/.bin/context7-mcp", "context7"],
     ["npm", "exec @playw npm exec @playwright/mcp@0.0.83 --isolated", "playwright"],
     ["sh", "sh -c chrome-devtools-mcp \"--isolated\"", "chrome-devtools"],
     ["uv.exe", "uv.exe tool uvx --from git+https://github.com/oraios/serena.git@949a27e serena start-mcp-server", "serena"]
