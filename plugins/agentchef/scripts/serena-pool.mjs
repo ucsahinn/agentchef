@@ -723,7 +723,8 @@ async function bindManager(server, token) {
     if (!lastError) return port;
     if (!["EADDRINUSE", "EACCES"].includes(lastError.code)) throw lastError;
     try {
-      const health = await requestJson({ port, pathName: "/health", token, timeoutMs: 500 });
+      // Giving up early on a busy machine would leave two managers running.
+      const health = await requestJson({ port, pathName: "/health", token, timeoutMs: 3000 });
       if (health?.profile === MANAGER_PROFILE) return null;
     } catch { /* a reserved port, a manager of another state directory, or another service: try the next */ }
   }

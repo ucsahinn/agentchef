@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
@@ -350,7 +351,7 @@ test("two managers that start at once with an unbindable preferred port end up a
   const managers = [0, 1].map(() => spawn(process.execPath, [fileURLToPath(moduleUrl), "manager"], { cwd: home, env, stdio: "ignore" }));
   const running = () => managers.filter((manager) => manager.exitCode === null);
   try {
-    await waitFor(() => running().length === 1 && portRecords(home).length === 1, 12000);
+    await waitFor(() => running().length === 1 && portRecords(home).length === 1, 30_000);
     const record = portRecord(home);
     assert.equal(record.pid, running()[0].pid, "the record belongs to the manager that stayed");
     assert.equal(managers.find((manager) => manager.exitCode !== null).exitCode, 0, "the loser of the race leaves cleanly");
@@ -361,6 +362,34 @@ test("two managers that start at once with an unbindable preferred port end up a
   } finally {
     await stopManager(home);
     await new Promise((resolve, reject) => blocker.server.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test("a manager leaves the port to a running one that is slow to answer", async () => {
+  const { MANAGER_PROFILE } = await import(moduleUrl.href);
+  const home = tempDir("serena-pool-slow-peer-");
+  const token = "a".repeat(43);
+  fs.mkdirSync(path.join(home, "serena-pool"), { recursive: true });
+  fs.writeFileSync(path.join(home, "serena-pool", "token"), token);
+  const { server, port } = await listenLoopback();
+  server.on("request", (request, response) => {
+    const url = new URL(request.url, "http://127.0.0.1");
+    const hello = url.pathname === "/hello";
+    const body = hello
+      ? { proof: crypto.createHmac("sha256", token).update(`agentchef-serena-pool-hello:${port}:${url.searchParams.get("nonce")}`).digest("hex") }
+      : { ok: true, profile: MANAGER_PROFILE };
+    // A busy machine: the answer takes longer than half a second.
+    setTimeout(() => response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body)), hello ? 1200 : 0);
+  });
+  const manager = spawn(process.execPath, [fileURLToPath(moduleUrl), "manager"], { cwd: home, env: { ...process.env, CODEX_HOME: home, AGENTCHEF_SERENA_POOL_PORT: String(port) }, stdio: "ignore" });
+  try {
+    await waitFor(() => manager.exitCode !== null || portRecords(home).length > 0, 20_000);
+    assert.equal(portRecords(home).length, 0, "no second manager stays");
+    assert.equal(manager.exitCode, 0);
+  } finally {
+    await stopManager(home);
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
   }
 });
 
