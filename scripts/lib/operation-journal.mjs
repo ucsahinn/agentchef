@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { identity, journalFileNames, schemaId } from "./identity.mjs";
+import { invokedDirectly } from "./invoked-directly.mjs";
 
 // The journal a backup root actually holds (current name first, then legacy).
 function existingJournalPath(backupRoot) {
@@ -82,6 +83,43 @@ function fingerprint(targetPath, { allowLink = false } = {}) {
 
 function sameFingerprint(left, right) {
   return left?.kind === right?.kind && left?.sha256 === right?.sha256 && left?.target === right?.target;
+}
+
+// Puts a backup in place of a target without deleting the target first: the copy
+// is staged beside it and swapped in by rename, so a missing backup or a locked
+// file leaves the target as it was. The target is moved aside rather than
+// renamed over, which Windows refuses for directories and read-only files.
+export function restoreFromBackup(backup, target) {
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const staged = `${target}.restore-${suffix}`;
+  const replaced = `${target}.replaced-${suffix}`;
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  try {
+    fs.cpSync(backup, staged, { recursive: true, force: true });
+    let current = null;
+    try {
+      current = fs.lstatSync(target);
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+    if (current) fs.renameSync(target, replaced);
+    try {
+      fs.renameSync(staged, target);
+    } catch (error) {
+      if (current) fs.renameSync(replaced, target);
+      throw error;
+    }
+    if (!current) return;
+    try {
+      // A link is removed as a link so the tree it points at is never touched.
+      if (current.isSymbolicLink()) fs.unlinkSync(replaced);
+      else fs.rmSync(replaced, { recursive: true, force: true });
+    } catch (error) {
+      console.error(`Restored ${target}, but could not remove ${replaced}: ${error.message}`);
+    }
+  } finally {
+    fs.rmSync(staged, { recursive: true, force: true });
+  }
 }
 
 function readInProgressJournal(backupRoot) {
@@ -207,7 +245,7 @@ export function createOperationJournal({ backupRoot, operation }) {
 
 // Shell installers use this narrow CLI only after a backup copy has completed.
 // It intentionally has no delete or recovery command.
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (invokedDirectly(import.meta.url)) {
   const [command, backupRoot, value, extra] = process.argv.slice(2);
   if (!backupRoot || !value || !["start", "record", "prepare", "applied", "track", "track-tree", "prepare-tree", "applied-tree", "finish", "rollback"].includes(command)) {
     console.error("Usage: node operation-journal.mjs <start|record|prepare|applied|track|track-tree|prepare-tree|applied-tree|finish|rollback> <backup-root> <operation|backup-path|target|complete|failed> [backup-path|source-root|allowed-root ...]");
@@ -300,47 +338,64 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         const allowedRoots = process.argv.slice(5).map((root) => path.resolve(root));
         if (allowedRoots.length === 0) throw new Error("Operation journal rollback requires at least one allowed root.");
         const unresolved = [];
+        const preserved = [];
         for (const mutation of [...journal.mutations].reverse()) {
           const target = path.resolve(mutation.target || "");
           if (!allowedRoots.some((root) => target === root || target.startsWith(`${root}${path.sep}`))) {
             unresolved.push(`refused target outside allowed roots: ${target}`);
             continue;
           }
-          const current = fingerprint(target, { allowLink: Boolean(mutation.link) });
-          const unmarkedCreate = mutation.output === null
-            && mutation.before?.kind === "absent"
-            && (current.kind === "file" || (mutation.link && current.kind === "link"))
-            && !mutation.backup;
-          if (!sameFingerprint(current, mutation.output) && !unmarkedCreate) {
-            unresolved.push(`preserved changed target: ${target}`);
-            continue;
-          }
-          // A file that existed before the change and has no backup cannot be
-          // restored; deleting it would remove the only copy left.
-          if (!mutation.backup && !mutation.link && current.kind !== "absent" && mutation.before && mutation.before.kind !== "absent") {
-            unresolved.push(`kept a replaced target that has no backup: ${target}`);
-            continue;
-          }
-          // A deleted target with no backup is gone for good; say so instead of
-          // reporting a clean rollback.
-          if (!mutation.backup && !mutation.link && current.kind === "absent" && mutation.before && mutation.before.kind !== "absent") {
-            unresolved.push(`could not restore a deleted target that has no backup: ${target}`);
-            continue;
-          }
-          // A link is removed as a link so the managed tree it points at is never touched.
-          if (current.kind === "link") fs.unlinkSync(target);
-          else fs.rmSync(target, { recursive: true, force: true });
-          if (mutation.backup) {
-            fs.mkdirSync(path.dirname(target), { recursive: true });
-            fs.cpSync(mutation.backup, target, { recursive: true, force: true });
-          } else if (mutation.link && mutation.before?.kind === "link" && mutation.before.target) {
-            // A removed link has no file backup; its target was recorded
-            // before the change, so the link itself is recreated.
-            fs.mkdirSync(path.dirname(target), { recursive: true });
-            fs.symlinkSync(mutation.before.target, target, process.platform === "win32" ? "junction" : "dir");
+          // One entry that cannot be restored is reported; the others still run.
+          try {
+            const current = fingerprint(target, { allowLink: Boolean(mutation.link) });
+            // The write never happened, or was already undone.
+            if (mutation.before && sameFingerprint(current, mutation.before)) continue;
+            // Never marked applied, so other content is a partial or interrupted write.
+            const interrupted = mutation.phase === "prepared" && mutation.output === null;
+            const unmarkedCreate = mutation.output === null
+              && mutation.before?.kind === "absent"
+              && (current.kind === "file" || (mutation.link && current.kind === "link"))
+              && !mutation.backup;
+            if (!sameFingerprint(current, mutation.output) && !unmarkedCreate && !(interrupted && mutation.backup)) {
+              unresolved.push(`preserved changed target: ${target}`);
+              continue;
+            }
+            // A file that existed before the change and has no backup cannot be
+            // restored; deleting it would remove the only copy left.
+            if (!mutation.backup && !mutation.link && current.kind !== "absent" && mutation.before && mutation.before.kind !== "absent") {
+              unresolved.push(`kept a replaced target that has no backup: ${target}`);
+              continue;
+            }
+            // A deleted target with no backup is gone for good; say so instead of
+            // reporting a clean rollback.
+            if (!mutation.backup && !mutation.link && current.kind === "absent" && mutation.before && mutation.before.kind !== "absent") {
+              unresolved.push(`could not restore a deleted target that has no backup: ${target}`);
+              continue;
+            }
+            if (interrupted && (current.kind === "file" || current.kind === "directory")) {
+              const copy = path.join(fs.mkdtempSync(path.join(resolvedBackupRoot, "rollback-kept-")), path.basename(target));
+              fs.cpSync(target, copy, { recursive: true });
+              preserved.push({ target, copy });
+              console.log(`kept a copy of ${target} at ${copy}`);
+            }
+            if (mutation.backup) {
+              restoreFromBackup(mutation.backup, target);
+              continue;
+            }
+            // A link is removed as a link so the managed tree it points at is never touched.
+            if (current.kind === "link") fs.unlinkSync(target);
+            else fs.rmSync(target, { recursive: true, force: true });
+            if (mutation.link && mutation.before?.kind === "link" && mutation.before.target) {
+              // A removed link has no file backup; its target was recorded
+              // before the change, so the link itself is recreated.
+              fs.mkdirSync(path.dirname(target), { recursive: true });
+              fs.symlinkSync(mutation.before.target, target, process.platform === "win32" ? "junction" : "dir");
+            }
+          } catch (error) {
+            unresolved.push(`could not restore ${target}: ${error.message}`);
           }
         }
-        journal.reconciliation = { attemptedAt: new Date().toISOString(), unresolved };
+        journal.reconciliation = { attemptedAt: new Date().toISOString(), unresolved, preserved };
         atomicWrite(journalPath, journal);
         if (unresolved.length > 0) {
           console.error(unresolved.join("\n"));

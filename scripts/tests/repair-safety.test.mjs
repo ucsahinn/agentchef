@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { acquireOperationLock } from "../lib/operation-lock.mjs";
 import { scaledTimeout } from "../lib/test-timeouts.mjs";
 import { tempDir } from "./fixtures/temp-dir.mjs";
@@ -263,4 +263,68 @@ test("unsafe Serena targets fail before earlier managed files are written", (t) 
   assert.match(payload.failures.join("\n"), /unsafe managed path/i);
   assert.equal(fs.readFileSync(outside, "utf8"), "// outside sentinel\n");
   assert.equal(fs.existsSync(path.join(target.codexHome, "AGENTS.md")), false);
+});
+
+test("repair reconciliation keeps a written target when its backup cannot be copied", () => {
+  const target = fixture("reconcile-unreadable-backup");
+  const agentsPath = path.join(target.codexHome, "AGENTS.md");
+  write(agentsPath, "# user-managed prior content\n");
+  // Stands in for a missing or locked backup: copying out of backups/ fails.
+  const preload = path.join(target.root, "fail-restore.mjs");
+  write(preload, [
+    'import fs from "node:fs";',
+    "const copy = fs.cpSync;",
+    "fs.cpSync = (source, ...rest) => {",
+    '  if (/[\\\\/]backups[\\\\/]agentchef-repair-/.test(source)) throw new Error("Injected restore copy failure");',
+    "  return copy(source, ...rest);",
+    "};"
+  ].join("\n"));
+
+  const result = runRepair(target, ["--apply"], {
+    AGENTCHEF_TEST_MODE: "1",
+    AGENTCHEF_TEST_REPAIR_FAIL_AFTER_WRITES: "1",
+    NODE_OPTIONS: `--import ${pathToFileURL(preload).href}`
+  });
+  const payload = report(result);
+  assert.equal(result.status, 1);
+  assert.match(payload.failures.join("\n"), /could not be reconciled: Injected restore copy failure/);
+  assert.equal(fs.existsSync(agentsPath), true);
+});
+
+// A codex CLI that lists one installed plugin and accepts "plugin add" without
+// changing anything.
+function fakeCodexListing(target, plugin) {
+  const listing = path.join(target.root, "plugins.json");
+  write(listing, JSON.stringify({ installed: [{ pluginId: "agentchef@agentchef", name: "agentchef", marketplaceName: "agentchef", installed: true, enabled: true, ...plugin }] }));
+  const windows = process.platform === "win32";
+  const command = path.join(target.root, windows ? "codex-listing.cmd" : "codex-listing.sh");
+  write(command, windows ? `@echo off\r\ntype "${listing}"\r\n` : `#!/bin/sh\ncat '${listing}'\n`);
+  if (!windows) fs.chmodSync(command, 0o755);
+  return { AGENTCHEF_CODEX_COMMAND: command };
+}
+
+const pluginVersion = JSON.parse(fs.readFileSync(path.join(root, "plugins", "agentchef", ".codex-plugin", "plugin.json"), "utf8")).version;
+
+for (const flags of [["--preview"], ["--apply", "--no-backup"]]) {
+  test(`repair ${flags.join(" ")} reports plugin cache content drift as attention`, () => {
+    const target = fixture("cache-drift");
+    const source = path.join(target.root, "plugin-source");
+    write(path.join(source, "script.mjs"), "new\n");
+    write(path.join(target.codexHome, "plugins", "cache", "agentchef", "agentchef", pluginVersion, "script.mjs"), "old\n");
+
+    const result = runRepair(target, flags, fakeCodexListing(target, { version: pluginVersion, source: { source: "local", path: source } }));
+    const payload = report(result);
+    assert.equal(payload.pluginRefresh.status, "content-drift", result.stdout);
+    assert.equal(payload.status, "attention");
+    assert.match(payload.attentionReasons.join("\n"), /plugin cache differs/i);
+  });
+}
+
+test("repair reports an unverified plugin cache refresh as attention", () => {
+  const target = fixture("cache-refresh-uncertain");
+  const result = runRepair(target, ["--apply"], fakeCodexListing(target, { version: "0.0.0-stale" }));
+  const payload = report(result);
+  assert.equal(payload.pluginRefresh.status, "refresh-uncertain", result.stdout);
+  assert.equal(payload.status, "attention");
+  assert.match(payload.attentionReasons.join("\n"), /verification is uncertain/i);
 });
