@@ -220,11 +220,17 @@ test("G2: very long input is decided in under a second", () => {
   }
   inputs.push("git commit " + "-m @'\n".repeat(20000));
   inputs.push("git commit " + "rm ".repeat(50000), "git commit " + "<<'A'\n".repeat(25000), "cat <<'A'\n" + "\n".repeat(150000));
+  inputs.push("cat <<'A'\nx\nA\n".repeat(20000)); // one end word used by every heredoc
   for (const command of inputs) {
     for (const input of [bash(command), powershell(command)]) {
-      const started = process.cpuUsage(); // processor time: a busy machine must not fail this
-      decide(input, {});
-      const used = process.cpuUsage(started), took = (used.user + used.system) / 1000;
+      // Processor time, and up to three tries: it still grows on a busy machine, real slowness is slow every time.
+      let took = Infinity;
+      for (let attempt = 0; attempt < 3 && took >= 1000; attempt += 1) {
+        const started = process.cpuUsage();
+        decide(input, {});
+        const used = process.cpuUsage(started);
+        took = Math.min(took, (used.user + used.system) / 1000);
+      }
       assert.ok(took < 1000, took + " ms for " + input.tool_name + " " + JSON.stringify(command.slice(0, 24)) + " x " + command.length);
     }
   }

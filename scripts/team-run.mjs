@@ -588,14 +588,16 @@ function superviseCommand(options) {
       // kill healthy workers: retry the tick, and fail closed only after repeated consecutive failures.
       tickFailures += 1;
       if (tickFailures < SUPERVISOR_TICK_FAILURE_LIMIT) { timer = setTimeout(tick, 2000); return; }
-      for (const entry of active.values()) stopChild(entry.child, { createdAt: entry.createdAt });
+      // A worker that could not be stopped may still write, so it keeps its write scope; abort releases it later.
+      const unstopped = new Set();
+      for (const [taskId, entry] of active) if (!stopChild(entry.child, { createdAt: entry.createdAt }) && isPidAlive(entry.child?.pid)) unstopped.add(taskId);
       const message = String(error?.message || error).slice(0, 500);
       let failure = message;
       try { assertTeamTextSafe(failure); } catch { failure = "supervisor error omitted by content safety filter"; }
       // The tick's own run snapshot is out of scope here: take the stranded workers from the live map and the record.
       const stranded = new Set(active.keys());
       try { updateRunRecord(file, (current) => ({ ...current, status: "failed", failure, history: [...current.history, { at: now(), event: "supervisor_tick_failed" }], workers: current.workers.map((worker) => ["spawning", "running"].includes(worker.status) ? (stranded.add(worker.taskId), { ...worker, status: "failed", failure, finishedAt: now() }) : worker) })); } catch { /* the original supervisor failure is already fail-closed */ }
-      for (const taskId of stranded) releaseFailedWorkerLease(options.state, options.run, taskId);
+      for (const taskId of stranded) if (!unstopped.has(taskId)) releaseFailedWorkerLease(options.state, options.run, taskId);
       active.clear();
     }
   };
@@ -758,7 +760,7 @@ function worktreeState(cwd) {
     return JSON.stringify([git(["rev-parse", "HEAD"], cwd), ...names.map((name) => {
       const file = path.join(cwd, name);
       let stat; try { stat = fs.lstatSync(file); } catch { return [name]; }
-      return [name, stat.mode, stat.isSymbolicLink() ? fs.readlinkSync(file) : stat.isFile() ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : null];
+      return [name, stat.mode, stat.isSymbolicLink() ? fs.readlinkSync(file) : stat.isFile() ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : stat.isDirectory() ? git(["rev-parse", "HEAD"], file) : null]; // a directory here is a submodule or a nested repository
     })]);
   } catch { return null; }
 }
@@ -808,10 +810,11 @@ function settleWorker(file, taskId, status, exitCode, failure, result = {}) {
 }
 function appendEvent(file, taskId, event) { const location = path.join(path.dirname(file), path.basename(file, ".json"), taskId, "events.jsonl"); fs.mkdirSync(path.dirname(location), { recursive: true }); fs.appendFileSync(location, `${JSON.stringify(event)}\n`); }
 function abortWorkers(state, file, run, reason) {
-  // An aborted run is never collected or merged, so none of its cards may keep a write scope.
+  // An aborted run is never collected or merged, so its cards give up their write scope. Only a worker that may still be
+  // writing keeps it; aborting the run again once that worker is gone releases it.
   const unstopped = [];
   for (const w of run.workers) {
-    if (["planned", "queued", "running", "spawning", "paused_limit"].includes(w.status) && !stopRecordedWorker(w) && workerProcessAlive(w)) unstopped.push(w.taskId);
+    if (["planned", "queued", "running", "spawning", "paused_limit", "failed", "aborted"].includes(w.status) && !stopRecordedWorker(w) && workerProcessAlive(w)) { unstopped.push(w.taskId); continue; }
     releaseFailedWorkerLease(state, run.runId, w.taskId, "Team run was aborted; release its write scope.");
   }
   updateRunRecord(file, (current) => ({ ...current, status: "aborted", workers: current.workers.map((w) => ["planned", "queued", "running", "spawning", "paused_limit"].includes(w.status) ? { ...w, status: "aborted", finishedAt: now(), failure: reason } : w), history: [...current.history, ...unstopped.map((taskId) => ({ at: now(), event: "worker could not be stopped", taskId })), { at: now(), event: "aborted", reason }] }));

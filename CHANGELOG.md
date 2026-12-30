@@ -18,6 +18,8 @@
   list work. A failed follow-up turn no longer discards the finished first turn.
   Stopping a worker or a timed-out check on Windows stops its child processes too,
   but only those proven to belong to it.
+  A worker that could not be stopped keeps its write scope until it is gone and the
+  run is aborted again.
 - Routing hint: words inside a link no longer choose the route; a bot that fails on
   a YouTube link is a bug, not channel work.
 

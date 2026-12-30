@@ -91,6 +91,8 @@ function withoutStoredHeredocs(text, raw) {
   }
   const rawLines = new Map();
   for (const line of raw.split("\n")) rawLines.set(line.trim(), (rawLines.get(line.trim()) ?? 0) + 1);
+  const exact = new Map(); // counted once per word, however many heredocs reuse it
+  for (const [word, lines] of words) exact.set(word, lines.filter((line) => line.exact).length);
   let out = "", kept = 0, resume = 0, lineEnd = -1;
   for (const opener of text.matchAll(/(?<!<)<<-?\s*(['"])(\w+)\1/g)) {
     if (opener.index < resume) continue;
@@ -107,7 +109,7 @@ function withoutStoredHeredocs(text, raw) {
     const closer = lines[low];
     if (!closer) continue;
     // Normalizing can turn another line into the end word: count them in the raw text.
-    if (!closer.exact || lines.filter((line) => line.exact).length !== (rawLines.get(opener[2]) ?? 0)) return text;
+    if (!closer.exact || exact.get(opener[2]) !== (rawLines.get(opener[2]) ?? 0)) return text;
     const line = text.slice(text.lastIndexOf("\n", opener.index) + 1, opener.index);
     const tail = text.slice(after, lineEnd);
     if (insideText(line, tail)) return text;

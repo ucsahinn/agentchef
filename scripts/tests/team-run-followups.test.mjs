@@ -418,4 +418,10 @@ test("R8: abort records a live worker it could not stop",async(t)=>{
   const record=JSON.parse(node(cli,["status","--state",state,"--json","--run",run.runId]).stdout).run;
   assert.ok(record.history.some((item)=>item.event==="worker could not be stopped"&&item.taskId==="TASK-STUCK"));
   assert.equal(isProcessAlive(sleeper.pid),true);
+  // It may still write, so its scope stays taken until the worker is gone and the run is aborted again.
+  const card=()=>JSON.parse(fs.readFileSync(state,"utf8")).tasks.find((task)=>task.id==="TASK-STUCK").status;
+  assert.notEqual(card(),"cancelled");
+  const ended=new Promise((res)=>sleeper.once("exit",res)); sleeper.kill(); await ended;
+  const again=node(cli,["abort","--state",state,"--json","--run",run.runId,"--reason","worker is gone"],{env}); assert.equal(again.status,0,again.stderr||again.stdout);
+  assert.equal(card(),"cancelled");
 });
