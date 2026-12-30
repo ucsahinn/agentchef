@@ -379,3 +379,8 @@ test("the second review: text that only looks like a message or a heredoc is che
   ]) assert.ok(decide(powershell(command), {}), command);
   assert.equal(decide(bash(`gh pr create --title "Fix #12" --body-file - <<'EOF'\nNever run git commit ${flag}.\nEOF`), {}), null);
 });
+
+test("known limit: a short flag after a closed PowerShell here-string message is not seen", () => {
+  // The released guard has the same gap. Close it only with another reading in decide, never by dropping text.
+  assert.equal(decide(powershell("git commit -m @'\nnote\n'@ -n"), {}), null);
+});

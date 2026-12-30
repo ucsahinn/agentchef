@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Git guard: a quoted or split `-n`, a quoted verb, `bash -cm`, `pwsh -com`, and
+  alias values are checked, and very long commands no longer outlast its time
+  limit. Commands that write the guard's own flags in a heredoc are blocked more
+  often; write such text with the Write tool. A PowerShell here-string message
+  that names a flag is still blocked.
+- Guard hooks on Claude Code have 60 s; a hook that ran out of time let the call
+  through. The Codex hook is unchanged, so it needs no new review.
+- Config guard: asks before a hook timeout is lowered, a guard hook is moved to
+  the background, or the sandbox is loosened.
+- Verifier gate: finds the prompt of a very long turn, counts edits by a
+  coordinator's worker, and ignores failed edits and failed verifier runs.
+
 ## 1.14.9 - 2026-12-28
 
 - Team runs: a worker that moves a file out of its write scope is caught; the old
