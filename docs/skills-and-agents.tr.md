@@ -248,7 +248,7 @@ Durumlar `backlog`, `todo`, `in_progress`, `review`, `done`, `blocked` ve
 | `review` -> `in_progress` (yeniden çalışma) | `--reason`; `in_progress` kontrolleri yeniden uygulanır |
 | `in_progress` -> `todo` (bırakma) | `--reason`; kirayı temizler |
 | herhangi bir açık durum -> `blocked` | `--reason`; engellenen görev yalnızca engellendiği duruma döner ve o durumun kontrolleri uygulanır |
-| herhangi bir açık durum veya `blocked` -> `cancelled` | `--reason`; kesindir |
+| herhangi bir açık durum veya `blocked` -> `cancelled` | `--reason`; kesindir, ama yeni bir görev aynı kimliği kullanabilir ve eski kartı `replaced` altında saklar |
 
 - İki yol aynı repodaysa ve biri diğerine eşitse ya da diğeriyle başlayıp `/`
   ile devam ediyorsa çakışır; repo ve yol büyük/küçük harf duyarsız

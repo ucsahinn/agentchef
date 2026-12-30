@@ -1,17 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isProcessAlive, processCreatedAt } from "../lib/codex-exec.mjs";
+import { updateRunRecord } from "../lib/team-runtime.mjs";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const cli=path.join(root,"scripts/team-run.mjs"), boardCli=path.join(root,"scripts/coordination-board.mjs"), fakeCodex=path.join(root,"scripts/tests/fixtures/fake-codex/fake-codex.cjs");
 function node(file,args,options={}) { return spawnSync(process.execPath,[file,...args],{cwd:root,encoding:"utf8",windowsHide:true,...options}); }
 function git(cwd,...args) { const result=spawnSync("git",args,{cwd,encoding:"utf8",windowsHide:true}); assert.equal(result.status,0,result.stderr); return result.stdout.trim(); }
 function initRepo(dir) { fs.mkdirSync(dir,{recursive:true}); git(dir,"init","-b","main"); git(dir,"config","user.name","AgentChef Test"); git(dir,"config","user.email","agentchef-test@example.invalid"); fs.writeFileSync(path.join(dir,"README.md"),"base\n"); git(dir,"add","README.md"); git(dir,"commit","-m","base"); }
-function makeRun(temp,runId,workers,scenario="ok",extraEnv={},setupRepo=()=>{}) {
+function makeRun(temp,runId,workers,scenario="ok",extraEnv={},setupRepo=()=>{},workerFields={}) {
   const repo=path.join(temp,"repo"),state=path.join(temp,"board.json"); initRepo(repo); setupRepo(repo); assert.equal(node(boardCli,["init","--state",state,"--json"]).status,0);
   const wrapper=path.join(temp,process.platform==="win32"?"fake-codex.cmd":"fake-codex");
   if(process.platform==="win32") fs.writeFileSync(wrapper,`@echo off\r\n"${process.execPath}" "${fakeCodex}" %*\r\nexit /b %ERRORLEVEL%\r\n`);
@@ -20,7 +22,7 @@ function makeRun(temp,runId,workers,scenario="ok",extraEnv={},setupRepo=()=>{}) 
   const capacity=path.join(temp,"kapasite.json"); fs.writeFileSync(capacity,JSON.stringify({v:1,ts:new Date().toISOString(),onerilen:8,tavan:8,neden:"test default"}));
   const env={...process.env,AGENTCHEF_TEAM_MODE:"experimental",AGENTCHEF_TEAM_CODEX_COMMAND:wrapper,FAKE_CODEX_SCENARIO:scenario,AGENTCHEF_TEAM_PANE:"off",TEMP:isolatedTemp,TMP:isolatedTemp,TMPDIR:isolatedTemp,AGENTCHEF_TEAM_RESOURCE_FILE:capacity,...extraEnv};
   const brief=path.join(temp,"brief.md"); fs.writeFileSync(brief,["Goal: complete", "Evidence: fixture", "Write scope: src/", "Boundaries: stay in scope", "Done when: collected", "Return format: JSON", "User's words: complete"].join("\n"));
-  const plan=path.join(temp,"plan.json"); fs.writeFileSync(plan,JSON.stringify({workers:workers.map(taskId=>({taskId,role:"docs_author",briefFile:"brief.md",writeScope:[extraEnv.FAKE_CODEX_FILE_BY_TASK?`src/${taskId}/`:"src/"]}))}));
+  const plan=path.join(temp,"plan.json"); fs.writeFileSync(plan,JSON.stringify({workers:workers.map(taskId=>({taskId,role:"docs_author",briefFile:"brief.md",writeScope:[extraEnv.FAKE_CODEX_FILE_BY_TASK?`src/${taskId}/`:"src/"],...workerFields}))}));
   const planned=node(cli,["plan","--state",state,"--json","--repo",repo,"--plan-file",plan,"--run",runId],{env}); assert.equal(planned.status,0,planned.stderr||planned.stdout); return {repo,state,env,run:JSON.parse(planned.stdout).run};
 }
 function approveStart(state,run) { const dir=path.join(path.dirname(state),"approvals"); fs.mkdirSync(dir,{recursive:true}); fs.writeFileSync(path.join(dir,`${run.runId}.baslat.json`),JSON.stringify({v:2,taskId:run.runId,runId:run.runId,tur:"baslat",nonce:"test-nonce",approvedAt:new Date().toISOString(),kanal:"sohbet",ajan:"claude",session:"test",kullanildi:"",kullanan:""})); }
@@ -345,4 +347,75 @@ test("abort stops a worker that is still running in a paused run",async(t)=>{
   assert.equal(paused.workers.find(w=>w.taskId==="TASK-SLOW").status,"running","the other worker keeps running");
   assert.equal(node(cli,["abort","--state",state,"--json","--run",run.runId,"--reason","test abort while paused"],{env}).status,0);
   assert.ok(await waitFor(r=>r.status==="aborted"&&r.workers.every(w=>w.status!=="running"),12000),"abort was not applied while paused");
+});
+for (const [scenario,label] of [["fixup-fail-clean","keeps the first result and its handoff when it changed nothing"],["fixup-fail-nohandoff","keeps no handoff of its own when the first turn left none"],["fixup-fail","fails the worker and keeps the worktree when it changed files"]]) test(`R4: a failed fix-up turn ${label}`,async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),`team-${scenario}-`)); t.after(cleanup(temp));
+  const {state,env,run}=makeRun(temp,`R-${scenario}`,["TASK-FF"],scenario);
+  approveStart(state,run); assert.equal(node(cli,["start","--state",state,"--json","--run",run.runId],{env}).status,0);
+  const done=(await waitStatus(state,run.runId,(r)=>["finished","failed"].includes(r.workers[0].status))).workers[0];
+  const result=path.join(run.worktreeRoot,"TASK-FF.final.json");
+  assert.equal(done.fixupTurns,1);
+  if(scenario==="fixup-fail") {
+    assert.equal(done.status,"failed"); assert.match(done.failure,/after changing the worktree/);
+    assert.equal(fs.readFileSync(path.join(done.worktree,"src","change.txt"),"utf8"),"worker output after fix-up\n");
+    return;
+  }
+  assert.equal(done.status,"finished",done.failure); assert.equal(done.failure,null);
+  if(scenario==="fixup-fail-clean") assert.equal(JSON.parse(fs.readFileSync(result,"utf8")).outcome,"first turn");
+  else assert.equal(fs.existsSync(result),false,"the failed turn's handoff is not kept");
+});
+for (const [tier,key] of [["strong","model"],["cheap","effort"]]) test(`T4: the fix-up turn keeps the first turn's ${key} and retries a transient failure (${tier} tier)`,async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),`team-fixup-${tier}-`)); t.after(cleanup(temp));
+  const stateDir=path.join(temp,"fake-state"); fs.mkdirSync(stateDir); const log=path.join(temp,"args.log");
+  const {state,env,run}=makeRun(temp,`R-fixup-${tier}`,["TASK-FT"],"fixup-transient",{FAKE_CODEX_STATE_DIR:stateDir,FAKE_CODEX_ARGS_LOG:log},()=>{},{tier});
+  approveStart(state,run); assert.equal(node(cli,["start","--state",state,"--json","--run",run.runId],{env}).status,0);
+  const done=await waitStatus(state,run.runId,(r)=>["finished","failed"].includes(r.workers[0].status));
+  assert.equal(done.workers[0].status,"finished",done.workers[0].failure);
+  const turns=fs.readFileSync(log,"utf8").trim().split("\n").map((line)=>JSON.parse(line));
+  assert.deepEqual(turns.map((turn)=>turn.resumed),[false,true,true]);
+  assert.deepEqual(turns.map((turn)=>turn[key]),Array(3).fill(turns[0][key]));
+  const collected=node(cli,["collect","--state",state,"--json","--run",run.runId],{env}); assert.equal(collected.status,0,collected.stderr||collected.stdout);
+});
+
+for (const [scenario,turn,event] of [["fixup-slow","fix-up","worker_fixup_turn"],["transient-slow","retried",null]]) test(`R5: the run record names the live process of a ${turn} turn`,async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),`team-pid-${scenario}-`)); t.after(cleanup(temp));
+  const stateDir=path.join(temp,"fake-state"); fs.mkdirSync(stateDir);
+  const {state,env,run}=makeRun(temp,`R-pid-${scenario}`,["TASK-PID"],scenario,{FAKE_CODEX_STATE_DIR:stateDir});
+  approveStart(state,run); assert.equal(node(cli,["start","--state",state,"--json","--run",run.runId],{env}).status,0);
+  const second=(r)=>event?r.history.some((item)=>item.event===event):fs.existsSync(path.join(stateDir,"lost"));
+  try {
+    const current=await waitStatus(state,run.runId,(r)=>second(r)&&isProcessAlive(r.workers[0].pid));
+    const worker=current.workers[0];
+    assert.equal(worker.status,"running"); assert.equal(worker.processCreatedAt,processCreatedAt(worker.pid)); assert.equal(worker.cmdShim,process.platform==="win32");
+  } finally {
+    assert.equal(node(cli,["abort","--state",state,"--json","--run",run.runId,"--reason","end of pid test"],{env}).status,0);
+    await waitStatus(state,run.runId,(r)=>r.workers[0].status==="aborted",40000);
+  }
+});
+
+test("R2: repeated supervisor tick failures fail the run and release the running worker's card",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-tick-fail-")); t.after(cleanup(temp));
+  const {state,env,run}=makeRun(temp,"R-tick-fail",["TASK-TICK"],"slow");
+  approveStart(state,run); assert.equal(node(cli,["start","--state",state,"--json","--run",run.runId],{env}).status,0);
+  await waitStatus(state,run.runId,(r)=>r.workers[0].status==="running");
+  // A second card on the same scope makes every lease renewal, and so every tick, fail.
+  const board=JSON.parse(fs.readFileSync(state,"utf8")); board.tasks.push({...board.tasks[0],id:"TASK-OTHER",owner:null}); fs.writeFileSync(state,JSON.stringify(board));
+  updateRunRecord(path.join(temp,"team-runs",`${run.runId}.json`),(current)=>({...current,workers:current.workers.map((w)=>({...w,leaseRenewedAt:"2000-01-01T00:00:00.000Z"}))}));
+  const failed=await waitStatus(state,run.runId,(r)=>r.status==="failed",40000);
+  assert.equal(failed.workers[0].status,"failed"); assert.match(failed.failure,/TASK-OTHER/);
+  const card=()=>JSON.parse(fs.readFileSync(state,"utf8")).tasks.find((task)=>task.id==="TASK-TICK").status;
+  const until=Date.now()+5000; while(card()!=="cancelled"&&Date.now()<until) await new Promise((res)=>setTimeout(res,100));
+  assert.equal(card(),"cancelled");
+});
+
+test("R8: abort records a live worker it could not stop",async(t)=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"team-unstoppable-")); t.after(cleanup(temp));
+  const {state,env,run}=makeRun(temp,"R-unstoppable",["TASK-STUCK"]);
+  // A live process of this test with no recorded start time: unproven, so abort must leave it alone and say so.
+  const sleeper=spawn(process.execPath,["-e","setTimeout(()=>{},60000)"],{stdio:"ignore",windowsHide:true}); t.after(()=>sleeper.kill());
+  updateRunRecord(path.join(temp,"team-runs",`${run.runId}.json`),(current)=>({...current,workers:current.workers.map((w)=>({...w,status:"running",pid:sleeper.pid,processCreatedAt:null}))}));
+  const aborted=node(cli,["abort","--state",state,"--json","--run",run.runId,"--reason","unstoppable"],{env}); assert.equal(aborted.status,0,aborted.stderr||aborted.stdout);
+  const record=JSON.parse(node(cli,["status","--state",state,"--json","--run",run.runId]).stdout).run;
+  assert.ok(record.history.some((item)=>item.event==="worker could not be stopped"&&item.taskId==="TASK-STUCK"));
+  assert.equal(isProcessAlive(sleeper.pid),true);
 });

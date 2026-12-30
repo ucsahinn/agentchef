@@ -13,6 +13,11 @@
   the background, or the sandbox is loosened.
 - Verifier gate: finds the prompt of a very long turn, counts edits by a
   coordinator's worker, and ignores failed edits and failed verifier runs.
+- Team runs: a stopped or failed worker no longer keeps its write scope locked, a
+  cancelled task id can be planned again, and write scopes written as a markdown
+  list work. A failed follow-up turn no longer discards the finished first turn.
+  Stopping a worker or a timed-out check on Windows stops its child processes too,
+  but only those proven to belong to it.
 
 ## 1.14.9 - 2026-12-28
 

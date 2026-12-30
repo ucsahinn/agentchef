@@ -373,7 +373,9 @@ export function acquireCoordinationStateLock(statePath, { attempts = 40, waitMs 
 
 export function createTask(state, input) {
   const id = safeId(input.id, "Task id");
-  if (state.tasks.some((task) => task.id === id)) fail(`Task already exists: ${id}`);
+  // A cancelled card may be replaced; the new card keeps the old ones whole under `replaced`.
+  const previous = state.tasks.findIndex((task) => task.id === id);
+  if (previous >= 0 && state.tasks[previous].status !== "cancelled") fail(`Task already exists: ${id}`);
   if (input.writePaths && !input.writeRepo) fail("--write-paths needs --write-repo.");
   const task = {
     id,
@@ -403,7 +405,12 @@ export function createTask(state, input) {
   };
   if (task.writeScope && task.writeScope.paths.length === 0) fail("A write scope needs at least one path.");
   record(task, input, { action: "create" });
-  state.tasks.push(task);
+  if (previous < 0) state.tasks.push(task);
+  else {
+    const { replaced = [], ...old } = state.tasks[previous];
+    task.replaced = [...replaced, old];
+    state.tasks[previous] = task;
+  }
   return task;
 }
 

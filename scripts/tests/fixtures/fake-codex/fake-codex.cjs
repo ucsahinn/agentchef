@@ -24,6 +24,12 @@ const scenarioFile = path.join(worktree, ".fake-scenario");
 const scenario = JSON.parse(process.env.FAKE_CODEX_SCENARIO_BY_TASK || "{}")[process.env.AGENTCHEF_TEAM_TASK] || process.env.FAKE_CODEX_SCENARIO || (fs.existsSync(scenarioFile) ? fs.readFileSync(scenarioFile, "utf8").trim() : "ok");
 if (scenario === "crash") { console.error("simulated crash"); process.exit(9); }
 if (scenario === "slow") { setTimeout(() => process.exit(0), 30000); return; }
+// The first attempt loses its stream; the retry stays busy.
+if (scenario === "transient-slow") {
+  const seen = path.join(process.env.FAKE_CODEX_STATE_DIR, "lost");
+  if (fs.existsSync(seen)) { setTimeout(() => process.exit(0), 30000); return; }
+  fs.writeFileSync(seen, "1"); console.log(JSON.stringify({ type: "thread.started", thread_id: "fake-thread-lost" })); console.log(JSON.stringify({ type: "error", message: "stream disconnected before completion" })); process.exit(1);
+}
 if (scenario === "usage-limit") { console.log(JSON.stringify({ type: "thread.started", thread_id: "fake-thread-limit" })); console.log(JSON.stringify({ type: "error", message: "weekly limit reached" })); process.exit(1); }
 // Fix-up edge cases: fixup-still-secret writes a secret on both turns; fixup-limit hits a usage limit on its first
 // resumed turn and fixes on the next resume (FAKE_CODEX_STATE_DIR counts turns; FAKE_CODEX_PROMPT_LOG records whether a
@@ -42,6 +48,28 @@ if (["fixup-still-secret", "fixup-limit", "fixup-slow", "noop-pass"].includes(sc
   const none = scenario === "noop-pass";
   const value = { outcome: none ? "nothing needed to change" : "turn", evidence: ["fixture evidence"], changedScope: none ? [] : ["src/change.txt"], risks: [], openQuestions: [], needs: [], nextVerification: "none", verdict: "pass", mutationCheck: { claimedPaths: none ? [] : ["src/change.txt"], outsideScope: [] } };
   fs.writeFileSync(output, JSON.stringify(value));
+  console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 11, cached_input_tokens: 3, output_tokens: 7 } }));
+  process.exit(0);
+}
+if (process.env.FAKE_CODEX_ARGS_LOG) fs.appendFileSync(process.env.FAKE_CODEX_ARGS_LOG, `${JSON.stringify({ resumed, model: args[args.indexOf("-m") + 1], effort: args.find((arg) => arg.startsWith("model_reasoning_effort=")) || null })}\n`);
+// The first turn leaves a literal secret. fixup-fail: the fix-up turn repairs the file, then fails for good and leaves a
+// broken handoff. fixup-transient: the first fix-up attempt loses its stream, the retry repairs the file.
+if (scenario === "fixup-fail" || scenario === "fixup-fail-clean" || scenario === "fixup-fail-nohandoff" || scenario === "fixup-transient") {
+  const file = path.join(worktree, "src", "change.txt");
+  const fail = (message) => { console.log(JSON.stringify({ type: "thread.started", thread_id: threadId })); console.log(JSON.stringify({ type: "error", message })); process.exit(1); };
+  if (scenario === "fixup-transient" && resumed) {
+    const seen = path.join(process.env.FAKE_CODEX_STATE_DIR, "lost");
+    if (!fs.existsSync(seen)) { fs.writeFileSync(seen, "1"); fail("stream disconnected before completion"); }
+  }
+  // fixup-fail-clean and fixup-fail-nohandoff: the fix-up turn fails without touching the worktree.
+  if (scenario === "fixup-fail-clean" && resumed) { fs.writeFileSync(output, "{"); fail("bad request"); }
+  if (scenario === "fixup-fail-nohandoff" && resumed) { fs.writeFileSync(output, JSON.stringify({ outcome: "failed turn", evidence: ["fixture evidence"], changedScope: ["src/change.txt"], risks: [], openQuestions: [], needs: [], nextVerification: "none", verdict: "pass", mutationCheck: { claimedPaths: ["src/change.txt"], outsideScope: [] } })); fail("bad request"); }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, resumed ? "worker output after fix-up\n" : `${["pass", "word"].join("")}: ${"x".repeat(16)}\n`);
+  if (scenario === "fixup-fail" && resumed) { fs.writeFileSync(output, "{"); fail("bad request"); }
+  const value = { outcome: resumed ? "fixed" : "first turn", evidence: ["fixture evidence"], changedScope: ["src/change.txt"], risks: [], openQuestions: [], needs: [], nextVerification: "none", verdict: "pass", mutationCheck: { claimedPaths: ["src/change.txt"], outsideScope: [] } };
+  if (scenario !== "fixup-fail-nohandoff") fs.writeFileSync(output, JSON.stringify(value));
+  console.log(JSON.stringify({ type: "thread.started", thread_id: resumed ? threadId : "fake-thread-fixup" }));
   console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 11, cached_input_tokens: 3, output_tokens: 7 } }));
   process.exit(0);
 }

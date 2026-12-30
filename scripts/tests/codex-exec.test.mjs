@@ -7,7 +7,7 @@ import { EventEmitter } from "node:events";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as codexRuntime from '../lib/codex-exec.mjs';
-const { buildExecArgs, buildViewerPaneArgs, classifyFailure, isProcessAlive, parseExecEvent, processCreatedAt, resolveCodexCommand, retryTransient, spawnCodexExec, stopChild, workerEnv } = codexRuntime;
+const { buildExecArgs, processDescendants, buildViewerPaneArgs, classifyFailure, isProcessAlive, parseExecEvent, processCreatedAt, resolveCodexCommand, retryTransient, spawnCodexExec, stopChild, workerEnv } = codexRuntime;
 
 const fixture = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "fake-codex", "fake-codex.cjs");
 
@@ -289,4 +289,61 @@ test("a worker the supervisor stopped is not retried, even when its error looks 
     await run;
     assert.equal(starts, 1, when);
   }
+});
+
+test("T6: only a process proven to descend from the worker joins the kill list", () => {
+  const at = (second) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
+  const rows = [
+    { pid: 20, parent: 10, createdAt: at(11) },
+    { pid: 21, parent: 20, createdAt: at(12) },
+    { pid: 30, parent: 10, createdAt: at(1) },   // older than the worker: its parent id was reused
+    { pid: 31, parent: 30, createdAt: at(15) },  // below a process that is not ours
+    { pid: 40, parent: 20, createdAt: at(5) },   // older than its parent
+    { pid: 50, parent: 10, createdAt: null },    // unknown time proves nothing
+    { pid: 51, parent: 50, createdAt: at(20) }
+  ];
+  assert.deepEqual(processDescendants(rows, 10, at(10)).map((entry) => [entry.pid, entry.depth]), [[20, 1], [21, 2]]);
+  assert.deepEqual(processDescendants(rows, 10, null), []);
+});
+
+test("T5: stopping a Windows worker started through node also stops the processes under it", { skip: process.platform !== "win32" }, async (t) => {
+  // wrapper -> middle -> leaf, each printing the next pid; detached so only an explicit tree stop can reach them.
+  const idle = "setInterval(() => {}, 1000);";
+  const parent = (next) => `const c = require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(next)}], { detached: true, stdio: ["ignore", "inherit", "ignore"] }); console.log(c.pid); ${idle}`;
+  const worker = spawn(process.execPath, ["-e", parent(parent(idle))], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+  const pids = [worker.pid];
+  t.after(() => { for (const pid of pids) try { process.kill(pid); } catch { /* already stopped */ } });
+  await new Promise((resolve) => {
+    let text = "";
+    worker.stdout.on("data", (chunk) => { text += chunk; const lines = text.split("\n").filter(Boolean); if (lines.length >= 2) { pids.push(...lines.map(Number)); resolve(); } });
+  });
+  const createdAt = processCreatedAt(worker.pid);
+  assert.ok(createdAt);
+  assert.equal(stopChild(worker, { createdAt }), true);
+  const until = Date.now() + 10_000;
+  while (pids.some((pid) => isProcessAlive(pid)) && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.deepEqual(pids.filter((pid) => isProcessAlive(pid)), []);
+});
+
+test("R7: stopChild takes every identity from one query and tells an ended process from a failed query", () => {
+  const at = (second) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
+  // Ids no real process can have, so nothing is signalled even if the injected functions are ignored.
+  const root = 2147483001, middle = 2147483002, leaf = 2147483003;
+  const rows = [{ pid: root, parent: 1, createdAt: at(10) }, { pid: middle, parent: root, createdAt: at(11) }, { pid: leaf, parent: middle, createdAt: at(12) }];
+  const run = (answers, { cmdShim = false } = {}) => {
+    const signalled = []; let queries = 0, handle = 0;
+    const processRows = () => { const answer = answers[queries++]; if (answer instanceof Error) throw answer; return answer; };
+    const stopped = stopChild({ pid: root, kill() { handle += 1; return true; } }, { createdAt: at(10), cmdShim, platform: "win32", processRows, signal: (pid) => signalled.push(pid) });
+    return { stopped, signalled, queries, handle };
+  };
+  const down = new Error("query timed out");
+  assert.deepEqual(run([rows]), { stopped: true, signalled: [leaf, middle, root], queries: 1, handle: 0 });
+  assert.deepEqual(run([down, rows]), { stopped: true, signalled: [leaf, middle, root], queries: 2, handle: 0 });
+  assert.deepEqual(run([down, down]), { stopped: false, signalled: [], queries: 2, handle: 1 }, "a failed query proves nothing about the tree; only our own handle is stopped");
+  assert.deepEqual(run([down, down], { cmdShim: true }), { stopped: false, signalled: [], queries: 2, handle: 0 }, "a shim handle would leave the worker running");
+  assert.deepEqual(run([[], []]), { stopped: false, signalled: [], queries: 2, handle: 1 }, "an empty process list is a failed query");
+  const ended = [{ pid: 4, parent: 0, createdAt: at(1) }];
+  assert.deepEqual(run([ended], { cmdShim: true }), { stopped: false, signalled: [], queries: 1, handle: 0 });
+  const reused = [{ pid: root, parent: 1, createdAt: at(30) }, rows[1]];
+  assert.deepEqual(run([reused], { cmdShim: true }), { stopped: false, signalled: [], queries: 1, handle: 0 }, "a reused root id is not ours");
 });

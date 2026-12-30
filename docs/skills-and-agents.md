@@ -242,7 +242,7 @@ and `cancelled`. The allowed moves:
 | `review` -> `in_progress` (rework) | `--reason`; the `in_progress` checks apply again |
 | `in_progress` -> `todo` (release) | `--reason`; clears the lease |
 | any open status -> `blocked` | `--reason`; a blocked task returns only to the status it was blocked from, and that status's checks apply |
-| any open or `blocked` status -> `cancelled` | `--reason`; final |
+| any open or `blocked` status -> `cancelled` | `--reason`; final, but a new task may reuse the id and keeps the old card under `replaced` |
 
 - Paths overlap when they are in the same repository and one path equals the
   other or starts with it followed by `/`; repository and path compare

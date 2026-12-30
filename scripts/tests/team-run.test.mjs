@@ -382,7 +382,7 @@ test("collect detects actual outside-scope mutations and leaves the card out of 
   await waitForWorker(state, run.runId);
   const result = runCli(state, "collect", ["--run", run.runId], env); assert.equal(result.status, 4);
   assert.equal(result.json.run.workers[0].status, "scope_violation");
-  assert.equal(JSON.parse(fs.readFileSync(state, "utf8")).tasks[0].status, "todo");
+  assert.equal(JSON.parse(fs.readFileSync(state, "utf8")).tasks[0].status, "cancelled");
   assert.equal(JSON.parse(fs.readFileSync(state, "utf8")).tasks[0].leaseUntil, null);
   await waitForSupervisorStopped(state, run.runId, t);
 });
@@ -515,7 +515,7 @@ test("usage limits pause the run and abort reaches a slow worker", async (t) => 
   const aborted = await waitForRunStatus(slowState, slow.run.runId, "aborted");
   assert.equal(aborted.workers[0].status, "aborted");
   const abortedTask = JSON.parse(fs.readFileSync(slowState, "utf8")).tasks[0];
-  assert.equal(abortedTask.status, "todo"); assert.equal(abortedTask.leaseUntil, null);
+  assert.equal(abortedTask.status, "cancelled"); assert.equal(abortedTask.leaseUntil, null);
   await waitForSupervisorStopped(slowState, slow.run.runId, t);
 });
 
@@ -1015,11 +1015,136 @@ test("G04 plan keeps each worker's tier in the run record", () => {
 
 test("a plan that fails part-way cancels the board tasks it already created", () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-plan-rollback-")); const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
+  // OTHER holds docs/, so TASK-A is created and TASK-B then fails on its scope.
+  const card = runNode(boardCli, ["create", "--state", state, "--id", "OTHER", "--title", "Holds docs", "--owner-coordinator", "qa_coordinator", "--owner-agent", "codex", "--write-repo", "repo", "--write-paths", "docs", "--json"]);
+  assert.equal(card.status, 0, card.stderr || card.stdout);
+  const todo = runNode(boardCli, ["transition", "--state", state, "--task", "OTHER", "--status", "todo", "--json"]);
+  assert.equal(todo.status, 0, todo.stderr || todo.stdout);
+  const planned = planRun({ temp, state, repo, runId: "R-rollback", allowFailure: true, workers: [{ taskId: "TASK-A", role: "docs_author", briefFile: "brief.md", writeScope: ["src/"] }, { taskId: "TASK-B", role: "docs_author", briefFile: "brief.md", writeScope: ["docs/"] }] });
+  assert.notEqual(planned.planned.status, 0);
+  assert.match(planned.planned.stdout + planned.planned.stderr, /OTHER/);
+  assert.equal(boardTask(state, "TASK-A").status, "cancelled");
+});
+
+test("T3: a taken task id is refused before any card or run record is created", () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-plan-taken-")); const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
   const existing = runNode(boardCli, ["create", "--state", state, "--id", "TASK-B", "--title", "Already on the board", "--owner-coordinator", "qa_coordinator", "--json"]);
   assert.equal(existing.status, 0, existing.stderr || existing.stdout);
-  const planned = planRun({ temp, state, repo, runId: "R-rollback", allowFailure: true, workers: [{ taskId: "TASK-A", role: "code_reviewer", briefFile: "brief.md" }, { taskId: "TASK-B", role: "code_reviewer", briefFile: "brief.md" }] });
+  const planned = planRun({ temp, state, repo, runId: "R-taken", allowFailure: true, workers: [{ taskId: "TASK-A", role: "code_reviewer", briefFile: "brief.md" }, { taskId: "TASK-B", role: "code_reviewer", briefFile: "brief.md" }] });
   assert.notEqual(planned.planned.status, 0);
   assert.match(planned.planned.stdout + planned.planned.stderr, /Task already exists: TASK-B/);
-  const board = JSON.parse(fs.readFileSync(state, "utf8"));
-  assert.equal(board.tasks.find((t) => t.id === "TASK-A").status, "cancelled");
+  assert.equal(boardTask(state, "TASK-A"), undefined);
+  assert.equal(fs.existsSync(path.join(temp, "team-runs", "R-taken.json")), false);
+});
+
+test("T3: the same brief can be planned again after an abort, and the old card is kept", (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-replan-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
+  const { env } = planRun({ temp, state, repo, runId: "R-first", workers: oneWorker("TASK-SAME") });
+  assert.equal(runCli(state, "abort", ["--run", "R-first", "--reason", "replan"], env).status, 0);
+  const oldHistory = boardTask(state, "TASK-SAME").history;
+  planRun({ temp, state, repo, runId: "R-second", workers: oneWorker("TASK-SAME") });
+  assert.equal(JSON.parse(fs.readFileSync(state, "utf8")).tasks.length, 1);
+  assert.equal(boardTask(state, "TASK-SAME").status, "todo");
+  assert.deepEqual(boardTask(state, "TASK-SAME").replaced.map((old) => [old.status, old.history]), [["cancelled", oldHistory]]);
+  // Aborting the old run again must not cancel the card the new run owns.
+  runCli(state, "abort", ["--run", "R-first", "--reason", "again"], env);
+  assert.equal(boardTask(state, "TASK-SAME").status, "todo");
+});
+
+test("T1: a bulleted, backticked write scope is stored as clean paths and overlap is detected", (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-bullets-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
+  const bulleted = (list) => brief.replace("Write scope: src/", `Write scope:\n${list}`);
+  fs.writeFileSync(path.join(temp, "list.md"), bulleted("- `src/a.txt`\n* docs/**\n1. `lib/`"));
+  const first = planRun({ temp, state, repo, runId: "R-bullets", workers: [{ taskId: "TASK-LIST", role: "docs_author", briefFile: "list.md" }] });
+  assert.deepEqual(first.run.workers[0].writeScope, ["src/a.txt", "docs", "lib"]);
+  fs.writeFileSync(path.join(temp, "overlap.md"), bulleted("- `src/`"));
+  const second = planRun({ temp, state, repo, runId: "R-bullets-overlap", workers: [{ taskId: "TASK-OVERLAP", role: "docs_author", briefFile: "overlap.md" }], allowFailure: true });
+  assert.notEqual(second.planned.status, 0);
+  assert.match(second.planned.stdout + second.planned.stderr, /scope/i);
+});
+
+function boardTask(state, id) { return JSON.parse(fs.readFileSync(state, "utf8")).tasks.find((task) => task.id === id); }
+const oneWorker = (taskId) => [{ taskId, role: "docs_author", briefFile: "brief.md", writeScope: ["src/"] }];
+
+test("T2: aborting a planned run releases its write scope", (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-abort-scope-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
+  const { env } = planRun({ temp, state, repo, runId: "R-abort-planned", workers: oneWorker("TASK-OLD") });
+  assert.equal(runCli(state, "abort", ["--run", "R-abort-planned", "--reason", "not needed"], env).status, 0);
+  assert.equal(boardTask(state, "TASK-OLD").status, "cancelled");
+  planRun({ temp, state, repo, runId: "R-abort-next", workers: oneWorker("TASK-NEXT") });
+});
+
+test("T2: collecting a failed worker releases its write scope and keeps the card history", async (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "team-run-failed-scope-")); t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, "repo"), state = path.join(temp, "board.json"); initRepo(repo); writeBoard(state);
+  const { env, run } = planRun({ temp, state, repo, runId: "R-failed", scenario: "outside-scope", workers: oneWorker("TASK-OLD") });
+  validApproval(state, run.runId, "baslat", run.plannedAt);
+  assert.equal(runCli(state, "start", ["--run", run.runId], env).status, 0);
+  await waitForWorker(state, run.runId);
+  assert.equal(runCli(state, "collect", ["--run", run.runId], env).status, 4);
+  assert.equal(boardTask(state, "TASK-OLD").status, "cancelled");
+  assert.ok(boardTask(state, "TASK-OLD").history.length > 1);
+  await waitForSupervisorStopped(state, run.runId, t);
+  planRun({ temp, state, repo, runId: "R-failed-next", workers: oneWorker("TASK-NEXT") });
+});
+
+test('R1: a run with a failed worker is verified, lead-reviewed and merged after --covers', async t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-covers-verify-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'), runId = 'R-covers-verify'; initRepo(repo); writeBoard(state);
+  const { env } = planRun({ temp, state, repo, runId, workers: [writer('TASK-OK'), writer('TASK-BAD')], extraEnv: { FAKE_CODEX_FILE_BY_TASK: '1', FAKE_CODEX_SCENARIO_BY_TASK: JSON.stringify({ 'TASK-BAD': 'crash' }) } });
+  validApproval(state, runId, 'baslat', readRun(state, runId).plannedAt);
+  assert.equal(runCli(state, 'start', ['--run', runId], env).status, 0);
+  const deadline = Date.now() + scaledTimeout(30000);
+  while (Date.now() < deadline && !readRun(state, runId).workers.every(w => ['finished', 'failed'].includes(w.status))) await new Promise(resolve => setTimeout(resolve, 20));
+  const collected = runCli(state, 'collect', ['--run', runId], env); assert.equal(collected.status, 4, collected.stderr || collected.stdout);
+  await waitForSupervisorStopped(state, runId, t);
+  assert.equal(boardTask(state, 'TASK-BAD').status, 'cancelled');
+  const integrated = runCli(state, 'integrate', ['--run', runId], env); assert.equal(integrated.status, 4, integrated.stderr || integrated.stdout);
+  const worktree = readRun(state, runId).integrationWorktree;
+  fs.mkdirSync(path.join(worktree, 'src', 'TASK-BAD'), { recursive: true });
+  fs.writeFileSync(path.join(worktree, 'src', 'TASK-BAD', 'change.txt'), 'conductor repair\n');
+  git(worktree, 'add', '-A'); git(worktree, 'commit', '-m', 'conductor repair');
+  const covered = runCli(state, 'integrate', ['--run', runId, '--recheck', '--covers', 'TASK-BAD'], env); assert.equal(covered.status, 0, covered.stderr || covered.stdout);
+  env.FAKE_CODEX_SCENARIO = 'verifier-pass';
+  const verified = verifyWithLead(state, 'verify', ['--run', runId], env); assert.equal(verified.status, 0, verified.stderr || verified.stdout);
+  const run = readRun(state, runId);
+  assert.equal(run.status, 'verified');
+  assert.ok(run.leadReview?.evidence?.length, 'the lead review stays on the run record');
+  assert.ok(boardTask(state, 'TASK-OK').evidence.some(entry => entry.text.startsWith('verified-by: ')));
+  assert.ok(!boardTask(state, 'TASK-BAD').evidence.some(entry => /verified-by|lead review/.test(entry.text)));
+  validApproval(state, runId, 'birlestir', run.plannedAt);
+  const merged = runCli(state, 'merge', ['--cleanup-approved', '--run', runId], env); assert.equal(merged.status, 0, merged.stderr || merged.stdout);
+  assert.match(fs.readFileSync(path.join(repo, 'src', 'TASK-BAD', 'change.txt'), 'utf8'), /conductor repair/);
+});
+
+test('R3: abort cancels only cards stamped with its run session, including one that was never assigned', t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-card-owner-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'), runId = 'R-card-owner'; initRepo(repo); writeBoard(state);
+  const { env } = planRun({ temp, state, repo, runId, workers: [writer('TASK-NOOWNER'), writer('TASK-HAND'), writer('TASK-UNASSIGNED')] });
+  const board = JSON.parse(fs.readFileSync(state, 'utf8')), card = id => board.tasks.find(task => task.id === id);
+  card('TASK-NOOWNER').owner = null;
+  card('TASK-HAND').owner = { agent: 'claude', session: null };
+  // What a plan that died right after createTask leaves behind: the card is in backlog, stamped but never assigned.
+  card('TASK-UNASSIGNED').status = 'backlog';
+  fs.writeFileSync(state, JSON.stringify(board));
+  const aborted = runCli(state, 'abort', ['--run', runId, '--reason', 'owner check'], env); assert.equal(aborted.status, 0, aborted.stderr || aborted.stdout);
+  assert.equal(boardTask(state, 'TASK-NOOWNER').status, 'todo');
+  assert.equal(boardTask(state, 'TASK-HAND').status, 'todo');
+  assert.equal(boardTask(state, 'TASK-UNASSIGNED').status, 'cancelled');
+});
+
+test('R6: a plan refused for a taken task id leaves no snapshot ref', t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-taken-snapshot-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  const repo = path.join(temp, 'repo'), state = path.join(temp, 'board.json'); initRepo(repo); writeBoard(state);
+  planRun({ temp, state, repo, runId: 'R-first' });
+  fs.writeFileSync(path.join(repo, 'notes.txt'), 'work\n');
+  const { planned } = planRun({ temp, state, repo, runId: 'R-second', planArgs: ['--snapshot'], allowFailure: true });
+  assert.notEqual(planned.status, 0); assert.match(planned.stdout + planned.stderr, /Task already exists: TASK-043/);
+  assert.equal(git(repo, 'for-each-ref', 'refs/agentchef/snapshots'), '');
 });

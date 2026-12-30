@@ -353,22 +353,31 @@ export function openViewerPane({ root, state, worktree, runId, taskId, title = `
   try { spawn(invocation.command, invocation.args, { detached: true, stdio: "ignore", windowsHide: true, windowsVerbatimArguments: invocation.options?.windowsVerbatimArguments }).unref(); return true; } catch { return null; }
 }
 
-export function stopChild(child, { createdAt, cmdShim = child?.agentChefCmdShim === true, platform = process.platform } = {}) {
+export function stopChild(child, { createdAt, cmdShim = child?.agentChefCmdShim === true, platform = process.platform, processRows = readProcessRows, signal = (pid) => process.kill(pid) } = {}) {
   if (!child || !Number.isInteger(child.pid)) return false;
   child.agentChefStopped = true; // retryTransient must not bring a stopped worker back
-  if (cmdShim && platform === "win32") {
-    try {
-      if (!createdAt) return false;
-      const identity = childProcessIdentity(child.pid);
-      if (!identity || Date.parse(identity.createdAt) !== Date.parse(createdAt)) return false;
-      const tree = childProcessTree(child.pid);
-      const descendants = tree.filter((entry) => entry.pid !== child.pid).sort((a, b) => b.depth - a.depth);
-      for (const entry of descendants) {
-        const current = childProcessIdentity(entry.pid);
-        if (current && Date.parse(current.createdAt) === Date.parse(entry.createdAt)) { try { process.kill(entry.pid); } catch {} }
-      }
-      try { process.kill(child.pid); return true; } catch { return false; }
-    } catch { return false; }
+  // Windows stops one process at a time: a worker behind a shim or a node wrapper is a tree, and all of it must go.
+  if (platform === "win32" && (cmdShim || createdAt)) {
+    if (!createdAt) return false;
+    // One query identifies the root and every descendant at once, right before they are stopped. A failed query says
+    // nothing about the descendants, so they are left alone. The handle of a direct child is still ours to stop: a worker
+    // past its limit must not keep running. The answer stays false, because its descendants may live on.
+    const rows = queryTwice(processRows);
+    if (!rows) {
+      if (!cmdShim) { try { child.kill(); } catch { /* it already ended */ } }
+      return false;
+    }
+    const root = rows.find((row) => row.pid === child.pid);
+    // The query worked, so a missing or younger root has ended. Without a tree stop only the handle of a direct child is
+    // safe to signal; a shim's handle would leave the worker running.
+    if (!root || Date.parse(root.createdAt) !== Date.parse(createdAt)) {
+      if (cmdShim) return false;
+      try { return child.kill(); } catch { return false; }
+    }
+    for (const entry of processDescendants(rows, child.pid, createdAt).sort((a, b) => b.depth - a.depth)) {
+      try { signal(entry.pid); } catch { /* it already ended */ }
+    }
+    try { signal(child.pid); return true; } catch { return false; }
   }
   if (platform !== "win32") {
     if (!createdAt || processCreatedAt(child.pid, platform) !== createdAt) return false;
@@ -392,14 +401,31 @@ function childProcessIdentity(pid) {
   const value = execFileSync("powershell.exe", ["-NoProfile", "-Command", `(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')`], { encoding: "utf8", timeout: 3000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).trim();
   return { createdAt: new Date(value).toISOString() };
 }
-function childProcessTree(rootPid) {
-  const script = "$rows = Get-CimInstance Win32_Process | ForEach-Object { if ($_.CreationDate -is [datetime]) { [pscustomobject]@{ pid=[int]$_.ProcessId; parent=[int]$_.ParentProcessId; createdAt=$_.CreationDate.ToUniversalTime().ToString('o') } } }; ConvertTo-Json -InputObject $rows -Compress";
-  const value = execFileSync("powershell.exe", ["-NoProfile", "-Command", script], { encoding: "utf8", timeout: 5000, windowsHide: true }).trim();
-  const parsed = JSON.parse(value || "[]"), rows = Array.isArray(parsed) ? parsed : [parsed];
+// Windows keeps a dead parent's id on its children and reuses process ids, so a matching parent id alone proves nothing:
+// a child cannot be older than its parent. With either time unknown the process is left alone, and so is everything below it.
+export function processDescendants(rows, rootPid, rootCreatedAt) {
   const result = [], seen = new Set([rootPid]);
-  const visit = (parent, depth) => { for (const row of rows.filter((entry) => entry.parent === parent)) if (!seen.has(row.pid)) { seen.add(row.pid); result.push({ pid: row.pid, createdAt: row.createdAt, depth }); visit(row.pid, depth + 1); } };
-  visit(rootPid, 1);
-  return [{ pid: rootPid, createdAt: childProcessIdentity(rootPid).createdAt, depth: 0 }, ...result];
+  const visit = (parent, since, depth) => {
+    for (const row of rows.filter((entry) => entry.parent === parent)) {
+      if (seen.has(row.pid) || !(Date.parse(row.createdAt) >= since)) continue;
+      seen.add(row.pid); result.push({ pid: row.pid, createdAt: row.createdAt, depth }); visit(row.pid, Date.parse(row.createdAt), depth + 1);
+    }
+  };
+  visit(rootPid, Date.parse(rootCreatedAt), 1);
+  return result;
+}
+// Parent id and start time of every process. There are always processes, so an empty list is a failed query too.
+function readProcessRows() {
+  const script = "$ErrorActionPreference = 'Stop'; $rows = Get-CimInstance Win32_Process | ForEach-Object { if ($_.CreationDate -is [datetime]) { [pscustomobject]@{ pid=[int]$_.ProcessId; parent=[int]$_.ParentProcessId; createdAt=$_.CreationDate.ToUniversalTime().ToString('o') } } }; ConvertTo-Json -InputObject @($rows) -Compress";
+  // Both attempts together stay inside the check watchdog's 30 s stop grace.
+  const value = execFileSync("powershell.exe", ["-NoProfile", "-Command", script], { encoding: "utf8", timeout: 10_000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).trim();
+  return JSON.parse(value || "[]");
+}
+function queryTwice(query) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try { const rows = query(); if (rows.length) return rows; } catch { /* one more try */ }
+  }
+  return null;
 }
 export function processCreatedAt(pid, platform = process.platform) {
   if (!Number.isInteger(pid)) return null;

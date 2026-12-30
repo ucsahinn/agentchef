@@ -10,6 +10,7 @@ import { CliUsageError, emitCliError, redactCliPaths } from "./lib/cli-error-con
 import { codexBinariesOnPath, isProcessAlive, openViewerPane, processCreatedAt, resolveCodexCommand, retryTransient, spawnCodexExec, stopChild, workerModelCheck } from "./lib/codex-exec.mjs";
 import { createStuckDetector, nudgePrompt } from "./lib/stuck-detector.mjs";
 import { cmdShimInvocation, resolveWindowsCli } from "./lib/platform-command.mjs";
+import { runCheck } from "./lib/check-runner.mjs";
 import {
   acquireTeamOperationLock, teamOperationLockIsStale, assignTask, assertTeamTextSafe, approvalIsValid, consumeApprovalWith, createTask,
   addEvidence, attachReport, effectiveSandbox, headCommit, loadTeamContract, maxConcurrency, parseWorkerHandoff,
@@ -114,10 +115,12 @@ function readPlan(file) {
   return data;
 }
 function normalizeScope(scope, repo) {
+  // A brief lists its scope as markdown: "- `src/a.txt`" means the path src/a.txt.
+  const unmarked = (x) => String(x).trim().replace(/^(?:[-*+]|\d+[.)])(?:\s+|$)/, "").replace(/`/g, "").trim();
   const raw = Array.isArray(scope) ? scope : String(scope ?? "").split(/[;,\n]/);
-  if (!raw.length || raw.some((x) => !String(x).trim())) throw new Error("Each worker must define writeScope as one or more paths.");
+  if (!raw.length || raw.some((x) => !unmarked(x))) throw new Error("Each worker must define writeScope as one or more paths.");
   return raw.map((entry) => {
-    const value = String(entry).trim().replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
+    const value = unmarked(entry).replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
     if (!value || path.posix.isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.split("/").includes("..")) throw new Error(`Invalid repository-relative write scope: ${entry}`);
     // "src/**" means the src folder. Scopes are paths, not globs: any other wildcard would match no file at collect.
     const folder = value.replace(/(?:(?:^|\/)\*\*)+\/?$/, "").replace(/\/$/, "") || ".";
@@ -218,6 +221,10 @@ function planCommand(options) {
   const canonicalTemp = fs.realpathSync(os.tmpdir());
   if (containsPath(canonicalTemp, canonicalRoot) || containsPath(canonicalRepo, canonicalRoot) || containsPath(canonicalRoot, canonicalRepo)) throw new Error("Resolved worktree root is not permitted.");
   if (fs.existsSync(runFile(options.state, id))) throw new Error(`Run already exists: ${id}.`);
+  // Refuse every taken id before anything is written, so a refused plan leaves no card, run record or snapshot ref behind.
+  const boardTasks = fs.existsSync(options.state) ? JSON.parse(fs.readFileSync(options.state, "utf8")).tasks || [] : [];
+  const taken = workers.map((w) => w.taskId).filter((taskId) => boardTasks.some((task) => task.id === taskId && task.status !== "cancelled"));
+  if (taken.length) throw new Error(`Task already exists: ${taken.join(", ")}`);
   // Snapshot last, after every refusal above, so a refused plan leaves no ref behind.
   const snapshot = dirty ? createSnapshot(repo, id) : null;
   const run = { schemaVersion: 1, revision: 0, runId: id, status: "planned", planHash: hashPlan(workers), repo, repoName: path.basename(repo), baseBranch, baseCommit: snapshot ? snapshot.commit : headCommit(repo), baseHead: headCommit(repo), snapshot, integrationBranch: `${CONTRACT.branches.integrationPrefix}${id}`, integrationWorktree: path.join(root, "_integration"), worktreeRoot: root, planFile: path.resolve(options["plan-file"]), profile, model: "gpt-6-luna", maxWorkers: workerCap, capacity: { recommended: capacity.recommended, ceiling: capacity.ceiling, source: capacity.source, reason: capacity.reason, measuredAt: capacity.measuredAt, requested: options["max-workers"] == null ? null : Number(options["max-workers"]), ownerOverride: options["max-workers"] != null && Number(options["max-workers"]) > capacity.recommended }, maxMinutes, checks: [...new Set(workers.flatMap((w) => w.checks))], plannedAt, startedAt: null, approvals: { start: null, merge: null }, supervisor: { pid: null, createdAt: null, heartbeatAt: null }, workers: workers.map((w) => ({ taskId: w.taskId, role: w.role, coordinator: w.coordinator, sandbox: w.sandbox, tier: w.tier || null, writeScope: w.writeScope, worktree: null, branch: null, promptHash: null, status: "planned", pid: null, cmdShim: null, processCreatedAt: null, codexThreadId: null, pane: null, startedAt: null, finishedAt: null, lastEventAt: null, exitCode: null, failure: null, usage: null, durationMs: null, outcome: null, verdict: null, changedPaths: [], outsideScope: [], leaseRenewedAt: null })), usage: {}, history: [{ at: plannedAt, event: "planned" }] };
@@ -585,8 +592,10 @@ function superviseCommand(options) {
       const message = String(error?.message || error).slice(0, 500);
       let failure = message;
       try { assertTeamTextSafe(failure); } catch { failure = "supervisor error omitted by content safety filter"; }
-      try { updateRunRecord(file, (current) => ({ ...current, status: "failed", failure, history: [...current.history, { at: now(), event: "supervisor_tick_failed" }], workers: current.workers.map((worker) => ["spawning", "running"].includes(worker.status) ? { ...worker, status: "failed", failure, finishedAt: now() } : worker) })); } catch { /* the original supervisor failure is already fail-closed */ }
-      for (const worker of run.workers) if (["spawning", "running"].includes(worker.status)) releaseFailedWorkerLease(options.state, worker.taskId);
+      // The tick's own run snapshot is out of scope here: take the stranded workers from the live map and the record.
+      const stranded = new Set(active.keys());
+      try { updateRunRecord(file, (current) => ({ ...current, status: "failed", failure, history: [...current.history, { at: now(), event: "supervisor_tick_failed" }], workers: current.workers.map((worker) => ["spawning", "running"].includes(worker.status) ? (stranded.add(worker.taskId), { ...worker, status: "failed", failure, finishedAt: now() }) : worker) })); } catch { /* the original supervisor failure is already fail-closed */ }
+      for (const taskId of stranded) releaseFailedWorkerLease(options.state, options.run, taskId);
       active.clear();
     }
   };
@@ -658,12 +667,47 @@ function superviseCommand(options) {
     // H24: an "Exact change" brief runs on the cheap tier; H17: a scheduled fix round may carry its own effort.
     let activityAt = 0; // one record write a second is enough for the idle limit
     const execBase = { worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: tierModel(worker.tier) || run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, effort: reasoningEffortFor({ briefText: item.briefText, worker }), onUsage: onBudgetUsage, onEvent, onActivity: () => { if (Date.now() - activityAt < 1000) return; updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })); activityAt = Date.now(); } };
+    // Every turn of a worker, the first and each follow-up, runs with the same model, effort and transient retry.
+    // Every turn, retries included, is a new process: the record must name the live one, or abort and resume after a
+    // supervisor crash miss it and a second worker can start in the same worktree.
+    const identities = new Map();
+    const createdAtOf = (pid) => { if (!identities.has(pid)) identities.set(pid, processCreatedAt(pid) || null); return identities.get(pid); };
+    const processFields = (child) => ({ pid: child?.pid || null, cmdShim: child?.agentChefCmdShim === true, processCreatedAt: createdAtOf(child?.pid) });
+    let spawned = 0;
+    const spawnTurn = (turnOptions) => {
+      const turn = spawnCodexExec(turnOptions);
+      // The first process is recorded below, together with the move to "running".
+      if (spawned++ && turn.child?.pid) { try { const fields = processFields(turn.child); updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, ...fields } : w) })); } catch { /* the child stays owned and monitored */ } }
+      return turn;
+    };
+    const runTurn = (threadId, turnPrompt) => retryTransient(({ attempt, threadId: retryThread }) => spawnTurn({ ...execBase, resumeThreadId: retryThread || threadId || undefined, prompt: attempt > 0 && retryThread ? TRANSIENT_RETRY_PROMPT : turnPrompt }), { onRetry: ({ attempt, delay, failure }) => appendEvent(file, worker.taskId, { type: "transient_retry", at: now(), attempt, delayMs: delay, message: failure?.message }) });
+    const track = (execution) => { activeMap.set(worker.taskId, { get child() { return execution.child; }, get createdAt() { return createdAtOf(execution.child?.pid); } }); };
+    // A follow-up turn repairs or nudges. When it fails after a successful turn without touching the worktree, that turn
+    // and its handoff stand and collect judges them. A failed turn that changed files leaves half-done work, so the worker
+    // fails and keeps its worktree. A usage limit still pauses the worker.
+    const followUp = async (result, turnPrompt, label) => {
+      const handoff = fs.existsSync(resultPath) ? fs.readFileSync(resultPath) : null;
+      const before = worktreeState(worker.worktree);
+      let second;
+      try { const next = runTurn(result.threadId, turnPrompt); track(next); second = await next; }
+      catch (error) { second = { exitCode: 1, failure: { kind: "exec_failed", message: `${label} failed: ${error.message}` } }; }
+      const usage = addUsage(result.usage, second.usage);
+      if (result.exitCode === 0 && !result.failure && second.failure?.kind !== "usage_limit" && (second.exitCode !== 0 || second.failure)) {
+        // The failed turn's handoff never stands, whether or not the first turn left one.
+        if (handoff) fs.writeFileSync(resultPath, handoff); else fs.rmSync(resultPath, { force: true });
+        const unchanged = before !== null && before === worktreeState(worker.worktree);
+        try { appendEvent(file, worker.taskId, { type: "followup_failed", at: now(), turn: label, unchanged, message: second.failure?.message || null }); } catch { /* the outcome below does not depend on the log */ }
+        if (unchanged) return { ...result, usage };
+        const message = `${label} failed after changing the worktree; the worktree is kept: ${second.failure?.message || `exit ${second.exitCode}`}`;
+        return { ...second, exitCode: second.exitCode || 1, threadId: second.threadId || result.threadId, usage, failure: { kind: second.failure?.kind || "exec_failed", message } };
+      }
+      return { ...second, threadId: second.threadId || result.threadId, usage };
+    };
     let execution;
-    try { execution = retryTransient(({ attempt, threadId }) => spawnCodexExec({ ...execBase, resumeThreadId: threadId || worker.resumeThreadId || undefined, prompt: attempt > 0 && threadId ? TRANSIENT_RETRY_PROMPT : prompt }), { onRetry: ({ attempt, delay, failure }) => appendEvent(file, worker.taskId, { type: "transient_retry", at: now(), attempt, delayMs: delay, message: failure?.message }) }); }
+    try { execution = runTurn(worker.resumeThreadId, prompt); }
     catch (error) { settleWorker(file, worker.taskId, "failed", 1, error.message); return; }
-    const child = execution.child; const createdAt = processCreatedAt(child?.pid) || null;
-    activeMap.set(worker.taskId, { get child() { return execution.child; }, get createdAt() { return execution.child?.pid === child?.pid ? createdAt : processCreatedAt(execution.child?.pid) || null; } });
-    try { updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...transitionWorker(w, "running"), pid: child?.pid || null, cmdShim: child?.agentChefCmdShim === true, processCreatedAt: createdAt, startedAt: now() } : w) })); }
+    const fields = processFields(execution.child); track(execution);
+    try { updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...transitionWorker(w, "running"), ...fields, startedAt: now() } : w) })); }
     catch { /* keep the spawned child owned and monitored */ }
     try {
       const pane = openViewerPane({ root: ROOT, state: path.resolve(options.state), worktree: worker.worktree, runId: run.runId, taskId: worker.taskId });
@@ -678,10 +722,7 @@ function superviseCommand(options) {
         try {
           appendEvent(file, worker.taskId, { type: "stuck_nudge", at: now(), kind: hit.kind });
           updateRunRecord(file, (current) => ({ ...current, history: [...current.history, { at: now(), event: "worker_stuck_nudge", taskId: worker.taskId, kind: hit.kind }] }));
-          const nudge = spawnCodexExec({ ...execBase, resumeThreadId: result.threadId, prompt: nudgePrompt(hit) });
-          activeMap.set(worker.taskId, { child: nudge.child, createdAt: processCreatedAt(nudge.child?.pid) || null });
-          const second = await nudge;
-          result = { ...second, threadId: second.threadId || result.threadId, usage: addUsage(result.usage, second.usage) };
+          result = await followUp(result, nudgePrompt(hit), "stuck nudge");
         } catch (error) { result = { ...result, failure: { kind: "exec_failed", message: `stuck nudge failed: ${error.message}` }, exitCode: 1 }; }
       }
       const fixupDone = worker.pendingFixup && worker.resumeThreadId;
@@ -693,12 +734,9 @@ function superviseCommand(options) {
           if (problem) updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, fixupTurns: (w.fixupTurns || 0) + 1, pendingFixup: problem, lastEventAt: now() } : w), history: [...current.history, { at: now(), event: "worker_fixup_turn", taskId: worker.taskId, reason: problem.kind }] }));
         } catch { problem = null; /* the collector still checks everything */ }
         if (problem) {
-          try {
-            const fixup = spawnCodexExec({ resumeThreadId: result.threadId, prompt: fixupPrompt(problem), worktree: worker.worktree, runDir: path.join(path.dirname(file), run.runId, worker.taskId), schema, output: resultPath, runId: run.runId, taskId: worker.taskId, role: worker.role, boardState: path.resolve(options.state), sandbox: worker.sandbox, model: run.model, profile: run.profile, maxWorkers: run.maxWorkers, resources: worker.resources, onUsage: onBudgetUsage, onActivity: () => updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((w) => w.taskId === worker.taskId ? { ...w, lastEventAt: now(), idleWarningAt: null } : w) })) });
-            activeMap.set(worker.taskId, { child: fixup.child, createdAt: processCreatedAt(fixup.child?.pid) || null });
-            const second = await fixup;
-            result = { ...second, threadId: second.threadId || result.threadId, usage: addUsage(result.usage, second.usage) };
-          } catch (error) { result = { ...result, failure: { kind: "exec_failed", message: `fix-up turn failed: ${error.message}` }, exitCode: 1 }; }
+          detector.reset();
+          try { result = await followUp(result, fixupPrompt(problem), "fix-up turn"); }
+          catch { /* bookkeeping only: the first result stands */ }
         }
       }
       // The fix-up prompt stays pending only while a usage limit pauses it; resume then sends it instead of the task.
@@ -711,6 +749,18 @@ function superviseCommand(options) {
   };
   tick();
   return new Promise((resolve) => { const poll = () => { if (!timer && active.size === 0 && Date.now() - started > 500) resolve(0); else setTimeout(poll, 250); }; poll(); }).finally(releaseSupervisorLock);
+}
+// Fingerprint of everything Git does not ignore. It hashes file contents itself, so no object (and no literal secret) is
+// written to the repository. null: the state is unknown.
+function worktreeState(cwd) {
+  try {
+    const names = [...git(["diff", "--name-only", "-z", "--no-renames", "HEAD"], cwd).split("\0"), ...git(["ls-files", "-z", "--others", "--exclude-standard"], cwd).split("\0")].filter(Boolean).sort();
+    return JSON.stringify([git(["rev-parse", "HEAD"], cwd), ...names.map((name) => {
+      const file = path.join(cwd, name);
+      let stat; try { stat = fs.lstatSync(file); } catch { return [name]; }
+      return [name, stat.mode, stat.isSymbolicLink() ? fs.readlinkSync(file) : stat.isFile() ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : null];
+    })]);
+  } catch { return null; }
 }
 // Suggests a writing role for a brief from the routing catalog (the same scorer as the routing hint).
 // The delivery problems the collector would reject, found while the worker's thread can still fix them.
@@ -758,13 +808,13 @@ function settleWorker(file, taskId, status, exitCode, failure, result = {}) {
 }
 function appendEvent(file, taskId, event) { const location = path.join(path.dirname(file), path.basename(file, ".json"), taskId, "events.jsonl"); fs.mkdirSync(path.dirname(location), { recursive: true }); fs.appendFileSync(location, `${JSON.stringify(event)}\n`); }
 function abortWorkers(state, file, run, reason) {
+  // An aborted run is never collected or merged, so none of its cards may keep a write scope.
+  const unstopped = [];
   for (const w of run.workers) {
-    if (["planned", "queued", "running", "spawning", "paused_limit"].includes(w.status)) {
-      stopRecordedWorker(w);
-      try { transitionTask(state, { taskId: w.taskId, status: "todo", reason: "Team run work was aborted; release its lease." }); } catch { /* task may already be terminal */ }
-    } else if (["failed", "timed_out", "scope_violation", "rejected_content", "aborted"].includes(w.status)) releaseFailedWorkerLease(state, w.taskId);
+    if (["planned", "queued", "running", "spawning", "paused_limit"].includes(w.status) && !stopRecordedWorker(w) && workerProcessAlive(w)) unstopped.push(w.taskId);
+    releaseFailedWorkerLease(state, run.runId, w.taskId, "Team run was aborted; release its write scope.");
   }
-  updateRunRecord(file, (current) => ({ ...current, status: "aborted", workers: current.workers.map((w) => ["planned", "queued", "running", "spawning", "paused_limit"].includes(w.status) ? { ...w, status: "aborted", finishedAt: now(), failure: reason } : w), history: [...current.history, { at: now(), event: "aborted", reason }] }));
+  updateRunRecord(file, (current) => ({ ...current, status: "aborted", workers: current.workers.map((w) => ["planned", "queued", "running", "spawning", "paused_limit"].includes(w.status) ? { ...w, status: "aborted", finishedAt: now(), failure: reason } : w), history: [...current.history, ...unstopped.map((taskId) => ({ at: now(), event: "worker could not be stopped", taskId })), { at: now(), event: "aborted", reason }] }));
 }
 function stopRecordedWorker(worker) {
   if (!Number.isInteger(worker.pid) || !worker.processCreatedAt) return false;
@@ -925,11 +975,19 @@ function findAddedSecret(diff) {
   }
   return null;
 }
-function releaseFailedWorkerLease(state, taskId) {
-  try { transitionTask(state, { taskId, status: "todo", reason: "Worker did not produce a collectable change; release its lease." }); } catch { /* already transitioned or terminal */ }
+// A todo card still blocks its write scope, so a card whose worker is over is cancelled; its evidence and reports stay on it.
+// A later plan may reuse the task id, so only the run that owns the card may cancel it.
+function releaseFailedWorkerLease(state, runId, taskId, reason = "Worker did not produce a collectable change; release its write scope.") {
+  try {
+    const task = JSON.parse(fs.readFileSync(state, "utf8")).tasks.find((item) => item.id === taskId);
+    // Only a card stamped with this run's session is ours; one without it was made or recreated by hand. planCommand
+    // stamps the session in createTask, so a card that was created but never assigned is still cancelled here.
+    if (task?.owner?.session !== `team-${runId}`) return;
+    transitionTask(state, { taskId, status: "cancelled", reason });
+  } catch { /* already cancelled or done */ }
 }
 function releaseRunFailedLeases(state, run) {
-  for (const worker of run.workers) if (["failed", "timed_out", "scope_violation", "rejected_content", "aborted"].includes(worker.status)) releaseFailedWorkerLease(state, worker.taskId);
+  for (const worker of run.workers) if (["failed", "timed_out", "scope_violation", "rejected_content", "aborted"].includes(worker.status)) releaseFailedWorkerLease(state, run.runId, worker.taskId);
 }
 function collectCommand(options) {
   const lock = acquireTeamOperationLock(path.join(path.dirname(runFile(options.state, options.run)), options.run, 'collect.lock'));
@@ -952,12 +1010,12 @@ function collectCommandLocked(options) {
   let partial = false;
   for (const worker of selected) {
     if (worker.status === "collected") continue;
-    if (worker.status !== "finished") { partial = true; if (["failed", "timed_out", "scope_violation", "rejected_content", "aborted"].includes(worker.status)) releaseFailedWorkerLease(options.state, worker.taskId); continue; }
+    if (worker.status !== "finished") { partial = true; if (["failed", "timed_out", "scope_violation", "rejected_content", "aborted"].includes(worker.status)) releaseFailedWorkerLease(options.state, run.runId, worker.taskId); continue; }
     const final = workerFinalPath(run, worker);
-    if (!final) { partial = true; settleWorker(file, worker.taskId, "failed", 1, "final handoff file is missing"); releaseFailedWorkerLease(options.state, worker.taskId); continue; }
+    if (!final) { partial = true; settleWorker(file, worker.taskId, "failed", 1, "final handoff file is missing"); releaseFailedWorkerLease(options.state, run.runId, worker.taskId); continue; }
     let handoff;
     try { handoff = parseWorkerHandoff(fs.readFileSync(final, "utf8")).data; }
-    catch (error) { partial = true; settleWorker(file, worker.taskId, "failed", 1, `invalid final handoff: ${error.message}`); releaseFailedWorkerLease(options.state, worker.taskId); continue; }
+    catch (error) { partial = true; settleWorker(file, worker.taskId, "failed", 1, `invalid final handoff: ${error.message}`); releaseFailedWorkerLease(options.state, run.runId, worker.taskId); continue; }
     const warnings = collectWarnings(file, run, worker, handoff);
     const delivery = worker.sandbox === 'read-only' ? null : deliveryPatch(worker, worker.deliveryBase || run.baseCommit, path.join(path.dirname(file), run.runId, 'reports'), { scan: true });
     // A read-only worker that inherited patches is compared with what it inherited, not with the base commit.
@@ -971,7 +1029,7 @@ function collectCommandLocked(options) {
     if (outside.length) {
       partial = true;
       updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "scope_violation"), changedPaths: changed, outsideScope: [...new Set([...outside, ...handoff.mutationCheck.outsideScope])], verdict: handoff.verdict, failure: "actual worktree changes exceed the declared write scope" } : item), history: [...current.history, { at: now(), event: "scope_violation", taskId: worker.taskId }] }));
-      releaseFailedWorkerLease(options.state, worker.taskId);
+      releaseFailedWorkerLease(options.state, run.runId, worker.taskId);
       continue;
     }
     const reportOnly = worker.sandbox === "read-only" || (!changed.length && reportsNoChange(handoff));
@@ -991,13 +1049,14 @@ function collectCommandLocked(options) {
       } catch (error) {
         partial = true;
         updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "failed"), failure: `coordination board rejected collection: ${error.message}` } : item) }));
+        releaseFailedWorkerLease(options.state, run.runId, worker.taskId);
         continue;
       }
       updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "collected"), verdict: handoff.verdict, warnings, changedPaths: [], outsideScope: [], reportId, commit: null } : item), history: [...current.history, { at: now(), event: "worker_collected_read_only", taskId: worker.taskId }] }));
       if (handoff.verdict !== "pass") partial = true;
       continue;
     }
-    if (!changed.length) { partial = true; settleWorker(file, worker.taskId, "failed", 1, "worker produced no Git changes"); releaseFailedWorkerLease(options.state, worker.taskId); continue; }
+    if (!changed.length) { partial = true; settleWorker(file, worker.taskId, "failed", 1, "worker produced no Git changes"); releaseFailedWorkerLease(options.state, run.runId, worker.taskId); continue; }
     const commitWarning = priorCommit ? 'Worker commits were folded into the delivery patch; workers must not commit.' : null;
     if (commitWarning) warnings.push(commitWarning);
     const reportDir = path.join(path.dirname(file), run.runId, 'reports');
@@ -1013,7 +1072,7 @@ function collectCommandLocked(options) {
       if (!/contains a .+ and was rejected\.$/.test(error.message)) throw error;
       partial = true;
       updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "rejected_content"), failure: error.message } : item), history: [...current.history, { at: now(), event: "worker_content_rejected", taskId: worker.taskId }] }));
-      releaseFailedWorkerLease(options.state, worker.taskId);
+      releaseFailedWorkerLease(options.state, run.runId, worker.taskId);
       continue;
     }
     const commit = null;
@@ -1033,6 +1092,7 @@ function collectCommandLocked(options) {
     } catch (error) {
       partial = true;
       updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "failed"), failure: `coordination board rejected collection: ${error.message}` } : item) }));
+      releaseFailedWorkerLease(options.state, run.runId, worker.taskId);
       continue;
     }
     updateRunRecord(file, (current) => ({ ...current, workers: current.workers.map((item) => item.taskId === worker.taskId ? { ...transitionWorker(item, "collected"), diffBytes: patch.length, verdict: handoff.verdict, warnings, testsClaim: claimsTestsPassed(handoff), changedPaths: changed, outsideScope: [], reportId, commit, patchFile, patchHash } : item), history: [...current.history, { at: now(), event: priorCommit ? "worker_collected_existing_commit" : "worker_collected", taskId: worker.taskId, ...(commitWarning ? { warning: commitWarning } : {}) }] }));
@@ -1041,6 +1101,7 @@ function collectCommandLocked(options) {
   if (readRun(options.state, options.run).workers.some((worker) => outcomeLabel(worker) && outcomeLabel(worker) !== worker.outcome)) updateRunRecord(file, (record) => ({ ...record, workers: record.workers.map(withOutcome) }));
   const current = readRun(options.state, options.run);
   if (current.workers.every((worker) => ["collected", "scope_violation", "rejected_content", "failed", "aborted", "timed_out", "paused_limit"].includes(worker.status))) {
+    for (const worker of current.workers) if (worker.status === "paused_limit") releaseFailedWorkerLease(options.state, run.runId, worker.taskId, "Run was collected while the worker was paused; release its write scope.");
     if (current.status !== "collected") updateRunRecord(file, (record) => ({ ...transitionRun(record, "collected"), history: [...record.history, { at: now(), event: "collection_complete" }] }));
     // A run whose workers are all read-only has nothing to integrate, verify or merge: its reports are the result. It used
     // to stay "collected" forever, so beyin merkez kept offering integrate. Collecting it again completes an older run.
@@ -1073,20 +1134,6 @@ function collectWarnings(file, run, worker, handoff) {
 }
 const warningSection = (warnings) => warnings.length ? `\n\n## Collect warnings\n${warnings.map((item) => `- ${item}`).join("\n")}` : "";
 function conflictPaths(cwd) { return gitBytes(["diff", "--name-only", "--diff-filter=U", "-z"], cwd).toString("utf8").split("\0").filter(Boolean).map((item) => item.replace(/\\/g, "/")); }
-function runCheck(command, cwd, timeoutMs) {
-  const parts = command.match(/(?:[^\s"]+|"[^"]*")+/g)?.map((part) => part.replace(/^"|"$/g, "")) || [];
-  if (!parts.length) throw new Error("An integration check cannot be empty.");
-  let invocation = { command: parts[0], args: parts.slice(1) };
-  if (process.platform === "win32") {
-    // Node ignores PATHEXT, so "npm" or "npx" must be resolved to its .cmd shim. cmdShimInvocation refuses what cmd.exe would reinterpret.
-    const resolved = /[\\/.]/.test(invocation.command) ? invocation.command : resolveWindowsCli(invocation.command) || invocation.command;
-    try { invocation = /\.(?:cmd|bat)$/i.test(resolved) ? cmdShimInvocation(resolved, invocation.args) : { command: resolved, args: invocation.args }; }
-    catch (error) { return { command, status: 1, signal: null, stdout: "", stderr: "", error: error.message.split(":")[0] }; }
-  }
-  const result = spawnSync(invocation.command, invocation.args, { cwd, encoding: "utf8", timeout: timeoutMs, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true, windowsVerbatimArguments: invocation.options?.windowsVerbatimArguments });
-  const safeOutput = (value) => { try { return assertTeamTextSafe(String(value || "")).slice(-10_000); } catch { return "[sensitive command output omitted]"; } };
-  return { command, status: result.status ?? 1, signal: result.signal || null, stdout: safeOutput(result.stdout), stderr: safeOutput(result.stderr), error: result.error?.message ? safeOutput(result.error.message) : null };
-}
 function integrateCommand(options) {
   const lock = acquireTeamOperationLock(path.join(path.dirname(runFile(options.state, options.run)), options.run, 'integrate.lock'));
   try { return integrateCommandLocked(options); } finally { lock.release(); }
@@ -1452,7 +1499,7 @@ async function verifyCommand(options) {
   const reportId = `verification-${run.runId}-${verifierRole}.md`, reportDir = path.join(path.dirname(file), run.runId, "reports"); fs.mkdirSync(reportDir, { recursive: true });
   fs.writeFileSync(path.join(reportDir, reportId), `# Independent verification\n\nVerdict: ${verdict}\n\nOutcome: ${handoff?.outcome || "Verifier did not provide a valid handoff."}\n\nEvidence:\n${(handoff?.evidence || []).map((item) => `- ${item}`).join("\n") || "- None"}\n\nRisks:\n${(handoff?.risks || []).map((item) => `- ${item}`).join("\n") || "- None"}\n\nSpec verdict: ${handoff?.specVerdict ?? "n/a"}\n\nQuality findings:\n${(handoff?.qualityFindings || []).map((item) => `- [${item.severity}] ${item.text}`).join("\n") || "- None"}\n\nChecks: ${run.checks.join(", ") || "No commands specified; integration diff compared with briefs."}\n\n${failure || "No execution failure."}\n`, "utf8");
   if (review.ledger.length) fs.appendFileSync(path.join(reportDir, "quality-ledger.md"), `## ${verifierRole} ${now()}\n${review.ledger.map((item) => `- [minor] ${item.text}`).join("\n")}\n\n`, "utf8");
-  if (verdict === "pass" || verdict === "warn") for (const worker of run.workers) addEvidence(options.state, { taskId: worker.taskId, evidence: `verified-by: ${verifierRole} - ${verdict}` });
+  if (verdict === "pass" || verdict === "warn") addRunEvidence(options.state, run, `verified-by: ${verifierRole} - ${verdict}`);
   // H17 bounded fix loop: a failed verification that produced a real review schedules a fix round (1-2 resume the worker thread,
   // 3 starts a new thread at high effort); after that the run stops as failed. Verifier crashes and timeouts do not use up a round.
   let scheduled = null, exhausted = false;
@@ -1578,6 +1625,15 @@ function cleanupCommand(options) {
   if (options["purge-logs"]) fs.rmSync(path.join(path.dirname(file), run.runId), { recursive: true, force: true });
   output({ ok: true, removedWorktrees: removed, removedSnapshotRef: snapshotRef, purgedLogs: Boolean(options["purge-logs"]) }, options.json); return 0;
 }
+// Run-wide evidence goes only to cards this run still owns and can write to: a failed worker's card is cancelled, and its
+// id may since belong to another run. The evidence itself stays on the run record (verificationResults, leadReview).
+function addRunEvidence(state, run, evidence) {
+  const { tasks } = JSON.parse(fs.readFileSync(state, "utf8"));
+  for (const { taskId } of run.workers) {
+    const task = tasks.find((item) => item.id === taskId);
+    if (task && !["done", "cancelled"].includes(task.status) && task.owner?.session === `team-${run.runId}`) addEvidence(state, { taskId, evidence });
+  }
+}
 function leadReviewCommand(options) {
   const file = runFile(options.state, options.run), run = readRun(options.state, options.run);
   if (!['integrated', 'verified'].includes(run.status) || !run.integration?.ok) throw new Error('Lead review requires successful integration.');
@@ -1585,7 +1641,7 @@ function leadReviewCommand(options) {
   const review = JSON.parse(fs.readFileSync(options['review-file'], 'utf8'));
   validateLeadReview(run, review);
   if (git(['rev-parse', 'HEAD'], run.integrationWorktree) !== review.integrationCommit) throw new Error('Integration commit changed.');
-  for (const worker of run.workers) addEvidence(options.state, { taskId: worker.taskId, evidence: boardEvidence('Claude lead review: ' + review.evidence.join('; ')) });
+  addRunEvidence(options.state, run, boardEvidence('Claude lead review: ' + review.evidence.join('; ')));
   updateRunRecord(file, current => ({ ...current, leadReview: { ...review, at: now() }, history: [...current.history, { event: 'lead_review', at: now(), commit: review.integrationCommit }] }));
   output({ ok: true, run: readRun(options.state, options.run) }, options.json); return 0;
 }
