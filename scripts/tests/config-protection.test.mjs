@@ -101,3 +101,50 @@ test("a byte order mark does not hide a removed guard, and a removed ask rule as
   assert.equal(change(`\uFEFF${JSON.stringify({ permissions: { deny: ["Read(x)"] } })}`, {})?.decision, "ask");
   assert.equal(change(JSON.stringify({ permissions: { ask: ["Bash(x *)"] } }), {})?.decision, "ask");
 });
+
+// Claude Code runs the tool call when a PreToolUse hook passes its timeout, so a
+// guard with a short limit is no guard on a busy machine.
+test("every PreToolUse guard in the Claude manifest has at least 60 seconds", () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL("../../plugins/agentchef/.claude-plugin/plugin.json", import.meta.url), "utf8"));
+  const guards = manifest.hooks.PreToolUse.flatMap((group) => group.hooks);
+  assert.ok(guards.length >= 3);
+  for (const guard of guards) assert.ok(guard.timeout >= 60, `${guard.args.join(" ")}: ${guard.timeout}`);
+});
+
+const settingsPath = "/h/.claude/settings.json";
+const rewrite = (before, after) => decide({ tool_name: "Write", tool_input: { file_path: settingsPath, content: after } }, {}, yes, () => before)?.decision ?? null;
+
+test("G8: lowering a hook timeout or switching the sandbox off asks", () => {
+  const settings = (timeout, sandbox) => JSON.stringify({
+    sandbox: sandbox === undefined ? undefined : { enabled: sandbox },
+    hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "node guard.mjs", timeout }] }] }
+  });
+  assert.equal(rewrite(settings(60), settings(1)), "ask");
+  assert.equal(rewrite(settings(undefined), settings(5)), "ask");
+  assert.equal(rewrite(settings(30), settings(60)), null);
+  assert.equal(rewrite(settings(60), settings(undefined)), null);
+  assert.equal(rewrite(settings(60, true), settings(60, false)), "ask");
+  assert.equal(rewrite(settings(60, true), settings(60)), "ask");
+  assert.equal(rewrite(settings(60, false), settings(60, true)), null);
+});
+
+test("G8: an unrelated env entry next to a disabled hook list does not ask, whatever the layout", () => {
+  const before = JSON.stringify({ env: { AGENTCHEF_HOOKS_DISABLED: "skill-usage" } }, null, 2);
+  const added = JSON.stringify({ env: { AGENTCHEF_HOOKS_DISABLED: "skill-usage", FOO: "1" } }, null, 2);
+  const crlf = (text) => text.replace(/\n/g, "\r\n");
+  assert.equal(rewrite(before, added), null);
+  assert.equal(rewrite(crlf(before), added), null);
+  assert.equal(rewrite(before, JSON.stringify(JSON.parse(added))), null);
+  const editFoo = { file_path: settingsPath, old_string: '"skill-usage"', new_string: '"skill-usage",\n    "FOO": "1"' };
+  assert.equal(decide({ tool_name: "Edit", tool_input: editFoo }, {}, yes, () => crlf(before)), null);
+  assert.equal(rewrite(crlf(before), added.replace("skill-usage", "skill-usage,git-bypass-guard")), "ask");
+  const command = (value) => JSON.stringify({ env: { NOTE: "AGENTCHEF_HOOKS_DISABLED=" + value + " node x" } });
+  assert.equal(rewrite(command('"a"'), command('"a,git-bypass-guard"')), "ask");
+});
+
+test("letting commands leave a strict sandbox asks", () => {
+  const strict = JSON.stringify({ sandbox: { enabled: true, allowUnsandboxedCommands: false } });
+  assert.equal(rewrite(strict, JSON.stringify({ sandbox: { enabled: true, allowUnsandboxedCommands: true } })), "ask");
+  assert.equal(rewrite(strict, JSON.stringify({ sandbox: { enabled: true } })), "ask");
+  assert.equal(rewrite(JSON.stringify({ sandbox: { enabled: true } }), strict), null);
+});

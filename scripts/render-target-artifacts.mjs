@@ -92,7 +92,7 @@ export const claudePluginHooks = Object.freeze({
           type: "command",
           command: "node",
           args: ["${CLAUDE_PLUGIN_ROOT}/scripts/agent-spawn-guard.mjs"],
-          timeout: 10
+          timeout: 60
         }
       ]
     },
@@ -105,7 +105,7 @@ export const claudePluginHooks = Object.freeze({
           type: "command",
           command: "node",
           args: ["${CLAUDE_PLUGIN_ROOT}/scripts/git-bypass-guard.mjs"],
-          timeout: 30
+          timeout: 60
         }
       ]
     },
@@ -118,7 +118,7 @@ export const claudePluginHooks = Object.freeze({
           type: "command",
           command: "node",
           args: ["${CLAUDE_PLUGIN_ROOT}/scripts/config-protection.mjs"],
-          timeout: 10
+          timeout: 60
         }
       ]
     }
@@ -236,6 +236,8 @@ export const codexRoutingHintHook = Object.freeze({
 // calls as Bash; the other names are the ones older releases used. Codex blocks
 // only on exit code 2, and powershell.exe -Command turns that into 1 unless the
 // code is passed on.
+// Codex hooks are trust-gated: changing this definition can leave the guard off
+// until the user reviews it again, so the timeout stays as it shipped.
 export const codexGitBypassGuardHook = Object.freeze({
   description: "Before a shell command runs, block commands that switch off Git hooks and the pre-commit secret scan (--no-verify, git commit -n, core.hooksPath changes); it reads only the tool input, stores nothing, and lets unreadable input through.",
   hooks: {

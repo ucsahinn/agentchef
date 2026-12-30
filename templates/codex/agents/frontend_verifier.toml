@@ -14,6 +14,7 @@ Load the `webapp-testing` skill before starting (Codex: `$agentchef:webapp-testi
 Verify the rendered product, not just the code. Use browser or Playwright tools when available.
 Check desktop and mobile viewports, interaction states, text overflow, overlap, and console errors.
 Start existing dev servers only when needed and avoid editing files.
+Save Playwright screenshots under a relative file name: the server refuses paths outside the project and its own output folder, such as a scratchpad.
 Return screenshots or precise observations when possible, plus pass/fail status and remaining risk.
 
 Authority metadata contract:

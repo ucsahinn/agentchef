@@ -21,7 +21,7 @@ const STATE_DIRECTORIES = ["agentchef-routing"];
 const SETTINGS_FILE = /[\\/]\.(?:claude|codex)[\\/](?:settings(?:\.local)?\.json|hooks\.json|config\.toml)$/i;
 const LOOSENING = [
   [/"disableAllHooks"\s*:\s*true/, "switches every hook off"],
-  [/\bAGENTCHEF_(?:HOOKS_DISABLED"?\s*[:=][^\n}]*|HOOK_PROFILE"?\s*[:=]\s*"?minimal|(?!TEAM_MODE\b)[A-Z_]+"?\s*[:=]\s*"?off\b)/i, "switches an AgentChef guard off"],
+  [/\bAGENTCHEF_(?:HOOKS_DISABLED"?\s*[:=]\s*(?:"[^"\n]*"|'[^'\n]*'|\\"[^"\\\n]*\\"|[^\s"'\\}]*)|HOOK_PROFILE"?\s*[:=]\s*"?minimal|(?!TEAM_MODE\b)[A-Z_]+"?\s*[:=]\s*"?off\b)/i, "switches an AgentChef guard off"],
   [/"agentchef@[^"]+"\s*:\s*false/, "disables the AgentChef plugin"],
   [/"defaultMode"\s*:\s*"bypassPermissions"/, "skips every permission question"],
   [/^[ \t]*(?:features[ \t]*\.[ \t]*)?(?:codex_)?hooks[ \t]*=[ \t]*false/m, "switches the Codex hooks off"],
@@ -45,11 +45,20 @@ function guardsIn(text, toml) {
   let data;
   try { data = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { return null; }
   const guards = new Set();
+  guards.timeouts = new Map();
+  if (data?.sandbox?.enabled === true) guards.add("sandbox.enabled setting");
+  if (data?.sandbox?.allowUnsandboxedCommands === false) guards.add("sandbox.allowUnsandboxedCommands limit");
   for (const rule of data?.permissions?.deny || []) guards.add(`deny rule ${rule}`);
   for (const rule of data?.permissions?.ask || []) guards.add(`ask rule ${rule}`);
   for (const [event, groups] of Object.entries(data?.hooks || {})) {
     for (const group of Array.isArray(groups) ? groups : []) {
-      for (const hook of group?.hooks || []) guards.add(`${event} hook (${group.matcher || "every call"}, ${hook.type}) ${[hook.command, ...(hook.args || [])].join(" ")}`);
+      for (const hook of group?.hooks || []) {
+        const guard = `${event} hook (${group.matcher || "every call"}, ${hook.type}) ${[hook.command, ...(hook.args || [])].join(" ")}`;
+        guards.add(guard);
+        // A hook past its timeout lets the call run. Without one the limit is 600 s.
+        const timeout = typeof hook.timeout === "number" ? hook.timeout : 600;
+        guards.timeouts.set(guard, Math.max(guards.timeouts.get(guard) ?? 0, timeout));
+      }
     }
   }
   return guards;
@@ -75,16 +84,25 @@ function editedText(before, input) {
   return text;
 }
 
+// Parsed JSON in one layout, so line endings, indentation and a new neighbouring
+// entry do not read as a change.
+function canonical(text, toml) {
+  if (toml) return text;
+  try { return JSON.stringify(JSON.parse(text.replace(/^\uFEFF/, ""))); } catch { return text; }
+}
+
 export function loosenedGuard(before, after, toml = false) {
   for (const [pattern, effect] of LOOSENING) {
     const found = (text) => [...text.matchAll(new RegExp(pattern, `${pattern.flags}g`))].map(([match]) => match);
-    const already = found(before);
-    if (found(after).some((match) => !already.includes(match))) return effect;
+    const already = found(canonical(before, toml));
+    if (found(canonical(after, toml)).some((match) => !already.includes(match))) return effect;
   }
   const had = guardsIn(before, toml), has = guardsIn(after, toml);
   if (had && !has) return "leaves the file unreadable, so none of its guards load";
   const removed = had && has ? [...had].find((guard) => !has.has(guard)) : null;
-  return removed ? `removes the ${removed.slice(0, 160)}` : null;
+  if (removed) return `removes the ${removed.slice(0, 160)}`;
+  const lowered = [...(had?.timeouts ?? [])].find(([guard, timeout]) => has?.timeouts.get(guard) < timeout);
+  return lowered ? `lowers the timeout of the ${lowered[0].slice(0, 160)}` : null;
 }
 
 export function decide(input, env = process.env, exists = fs.existsSync, read = (file) => fs.readFileSync(file, "utf8")) {

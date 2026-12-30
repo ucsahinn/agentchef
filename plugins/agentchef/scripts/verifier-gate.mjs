@@ -25,8 +25,10 @@ const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const AGENT_TOOLS = new Set(["Agent", "Task"]);
 const TRANSCRIPT_TAIL_BYTES = 8 * 1024 * 1024;
+// How far back a long turn is read to find its prompt.
+const TRANSCRIPT_MAX_BYTES = 64 * 1024 * 1024;
 const STDIN_LIMIT = 1_000_000;
-const SYNTHETIC_PREFIXES = ["<task-notification>", "<agent-message", "<command-name>", "<local-command-stdout>", "<system-reminder", "[subagent hand-back]", "[system notification", "<cross-session-message", "another claude session sent a message"];
+const SYNTHETIC_PREFIXES = ["<task-notification>", "<agent-message", "<command-name>", "<local-command-stdout>", "<system-reminder", "[subagent hand-back]", "[system notification", "<cross-session-message", "another claude session sent a message", "[request interrupted by user", "<bash-input>", "<bash-stdout>", "<bash-stderr>"];
 const MIN_PROMPT_CHARS = 8;
 
 function promptText(message) {
@@ -50,11 +52,11 @@ function verifierRole(subagentType) {
   return match ? match[1].replace(/-/g, "_") : null;
 }
 
-function readTranscriptTail(file) {
+function readTranscriptTail(file, bytes = TRANSCRIPT_TAIL_BYTES) {
   const handle = fs.openSync(file, "r");
   try {
     const size = fs.fstatSync(handle).size;
-    const length = Math.min(size, TRANSCRIPT_TAIL_BYTES);
+    const length = Math.min(size, bytes);
     const buffer = Buffer.alloc(length);
     fs.readSync(handle, buffer, 0, length, size - length);
     const lines = buffer.toString("utf8").split(/\r?\n/);
@@ -65,11 +67,50 @@ function readTranscriptTail(file) {
   }
 }
 
+function promptRecord(line) {
+  if (!line.includes('"user"')) return null;
+  let record;
+  try { record = JSON.parse(line); } catch { return null; }
+  if (record?.type !== "user" || record.isSidechain || record.isMeta || record.isCompactSummary) return null;
+  return isRealPrompt(promptText(record.message)) ? record : null;
+}
+
+// The tail of the session, widened while it does not reach back to a prompt.
+function readSession(file) {
+  for (let bytes = TRANSCRIPT_TAIL_BYTES; ; bytes *= 2) {
+    const lines = readTranscriptTail(file, bytes);
+    if (bytes >= TRANSCRIPT_MAX_BYTES || bytes >= fs.statSync(file).size || lines.findLast(promptRecord)) return lines;
+  }
+}
+
+// Ids of the tool calls that failed or were rejected: they changed nothing.
+function failedCalls(lines) {
+  const ids = new Set();
+  for (const line of lines) {
+    if (!line.includes('"is_error"')) continue;
+    let content;
+    try { content = JSON.parse(line)?.message?.content; } catch { continue; }
+    for (const part of Array.isArray(content) ? content : []) {
+      if (part?.type === "tool_result" && part.is_error === true && part.tool_use_id) ids.add(part.tool_use_id);
+    }
+  }
+  return ids;
+}
+
+function toolUses(line) {
+  if (!line.includes('"tool_use"')) return [];
+  let record;
+  try { record = JSON.parse(line); } catch { return []; }
+  const content = record?.message?.content;
+  return record?.type === "assistant" && Array.isArray(content) ? content.filter((part) => part?.type === "tool_use") : [];
+}
+
 // Claude Code keeps each helper's transcript beside the session's, with a meta
 // file that names the Agent call that started it. Returns the id of each call
 // whose helper edited files, with the time of its last edit.
-function editingHelperCalls(transcriptPath, since) {
+function editingHelperCalls(transcriptPath, since, verifiers) {
   const calls = new Map();
+  const helpers = [];
   const directory = path.join(transcriptPath.replace(/\.jsonl$/i, ""), "subagents");
   let names;
   try { names = fs.readdirSync(directory).filter((name) => name.endsWith(".meta.json")); } catch { return calls; }
@@ -79,31 +120,35 @@ function editingHelperCalls(transcriptPath, since) {
       if (fs.statSync(path.join(directory, name.replace(/\.meta\.json$/, ".jsonl"))).mtimeMs < since) continue;
       const { toolUseId } = JSON.parse(fs.readFileSync(path.join(directory, name), "utf8"));
       const lines = toolUseId ? readTranscriptTail(path.join(directory, name.replace(/\.meta\.json$/, ".jsonl"))) : [];
-      const last = lines.findLast(holdsEdit);
+      const failed = failedCalls(lines);
+      const last = lines.findLast((line) => toolUses(line).some((part) => EDIT_TOOLS.has(part.name) && !failed.has(part.id)));
       if (last) calls.set(toolUseId, Date.parse(JSON.parse(last).timestamp));
+      const children = lines.flatMap(toolUses).filter((part) => AGENT_TOOLS.has(part.name) && !verifiers.has(verifierRole(part.input?.subagent_type))).map((part) => part.id);
+      if (children.length) helpers.push({ toolUseId, children });
     } catch { /* a helper that cannot be read demands nothing */ }
   }
+  // A coordinator's worker has its own transcript: its edits count for the call
+  // that started the coordinator.
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const { toolUseId, children } of helpers) {
+      for (const child of children) {
+        if (!calls.has(child) || (calls.has(toolUseId) && !(calls.get(toolUseId) < calls.get(child)))) continue;
+        calls.set(toolUseId, calls.get(child));
+        changed = true;
+      }
+    }
+  }
   return calls;
-}
-
-function holdsEdit(line) {
-  if (!line.includes('"tool_use"')) return false;
-  let record;
-  try { record = JSON.parse(line); } catch { return false; }
-  const content = record?.message?.content;
-  return record?.type === "assistant" && Array.isArray(content) && content.some((part) => part?.type === "tool_use" && EDIT_TOOLS.has(part.name));
 }
 
 // When the latest prompt was written, if its route needs a verifier; else null.
 // Asked first, so a turn that cannot be stopped never reads helper transcripts.
 export function gatedSince(lines, profiles) {
   for (let index = lines.length - 1; index >= 0; index -= 1) {
-    if (!lines[index].includes('"user"')) continue;
-    let record;
-    try { record = JSON.parse(lines[index]); } catch { continue; }
-    if (record?.type !== "user" || record.isSidechain || record.isMeta || record.isCompactSummary) continue;
+    const record = promptRecord(lines[index]);
+    if (!record) continue;
     const text = promptText(record.message);
-    if (!isRealPrompt(text)) continue;
     const top = recommendProfiles(profiles, text, 1)[0];
     if (!(top && top.confidence === "high" && top.profile.autoVerify === true && top.profile.verifier)) return null;
     return Date.parse(record.timestamp) || 0;
@@ -120,6 +165,7 @@ export function decide(lines, profiles, editingCalls = new Map()) {
   const helperEdits = [];
   const times = [];
   const verifiers = new Set(profiles.map((profile) => profile.verifier).filter(Boolean));
+  const failed = failedCalls(lines);
   lines.forEach((line, index) => {
     if (!line) return;
     let record;
@@ -145,7 +191,7 @@ export function decide(lines, profiles, editingCalls = new Map()) {
         // A verifier may write its own notes; that is not a change to verify.
         const helperEdit = agent && !verifiers.has(role) && editingCalls.has(part.id);
         if (helperEdit) helperEdits.push(editingCalls.get(part.id));
-        if (EDIT_TOOLS.has(part.name) || helperEdit) {
+        if ((EDIT_TOOLS.has(part.name) && !failed.has(part.id)) || helperEdit) {
           lastEdit = position;
           if (prompts.length) prompts[prompts.length - 1].lastEdit = position;
         }
@@ -220,9 +266,9 @@ function main() {
   try {
     const index = JSON.parse(fs.readFileSync(path.join(scriptDirectory, "routing-index.json"), "utf8"));
     if (!Array.isArray(index.profiles)) return;
-    const lines = readTranscriptTail(input.transcript_path);
+    const lines = readSession(input.transcript_path);
     const since = gatedSince(lines, index.profiles);
-    reason = since === null ? null : decide(lines, index.profiles, editingHelperCalls(input.transcript_path, since));
+    reason = since === null ? null : decide(lines, index.profiles, editingHelperCalls(input.transcript_path, since, new Set(index.profiles.map((profile) => profile.verifier).filter(Boolean))));
     if (!reason) {
       const warning = evasionWarning(lines);
       if (warning) process.stdout.write(`${JSON.stringify({ systemMessage: warning })}\n`);

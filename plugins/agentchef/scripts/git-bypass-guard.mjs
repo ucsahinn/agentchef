@@ -43,8 +43,9 @@ function normalize(text) {
     // git called by its full path, or quoted, is still git. The quoted text stays
     // on a line of its own: it may be a command that only ends in such a path.
     .replace(/(["'])((?:[A-Za-z]:|[\\/~.$])[^"'\n]*[\\/]git(?:\.exe)?)\1(?=\s)/gi, "$2\ngit")
-    .replace(/[^\s"';&|()=]*\\git(?:\.exe)?(?=\s)/gi, "git")
-    .replace(/(^|[;&|(\n]\s*)(["'])git(?:\.exe)?\2(?=\s)/gi, "$1git")
+    // Both patterns start only where a word or a line starts, so long input stays linear.
+    .replace(/(?<![^\s"';&|()=])[^\s"';&|()=]*\\git(?:\.exe)?(?=\s)/gi, "git")
+    .replace(/(^|[;&|(\n][^\S\n]*)(["'])git(?:\.exe)?\2(?=\s)/gi, "$1git")
     .replace(/(\s-(?:[a-z]*m|C))(?=["'])/g, "$1 ")     // -m"note" is -m "note"
     .replace(/["']\s*\+\s*["']/g, "")               // "--no-" + "verify"
     .replace(/(?<=[\w-])[`^]+(?=[\w-])/g, "")        // --no-ve^rify, --no-ve`rify
@@ -57,7 +58,8 @@ function normalize(text) {
 // too. A value that still runs a command substitution is kept and checked.
 // A double-quoted value may hold a $(command) with quotes of its own.
 const QUOTED = String.raw`"(?:[^"\\$]|\\.|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'`;
-const MESSAGE = new RegExp(String.raw`(?:^|\s)(-[a-z]*m|--(?:message|body|title|notes))(?:=|\s+)(${QUOTED}|[^\s;&|]+)`, "g");
+// -com and -comm are pwsh -Command, not a message.
+const MESSAGE = new RegExp(String.raw`(?:^|\s)(-(?!comm?\b)[a-z]*m|--(?:message|body|title|notes))(?:=|\s+)(${QUOTED}|[^\s;&|]+)`, "g");
 // Only git's own -C names a folder; for pwsh -C is the command to run. The value
 // ends at the first quote: PowerShell reads the backslash in "C:\repo\" literally.
 const GIT_OPTION_VALUE = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-[Cc]\s+[^\s"'()]+\s+|-(?![Cc]\s)[^\s"'()]+\s+)*?-(?:C\s*|c\s+[\w.-]+=))("(?:[^"$]|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'|\$\([^()]*\))`, "g");
@@ -65,16 +67,38 @@ const GIT_OPTION_VALUE = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-[
 const SHELL_NAME = String.raw`(?:[^\s;&|]*[\\/])?(?:bash|sh|zsh|dash|ksh|pwsh|powershell|cmd|ssh)(?:\.exe)?\b`;
 const SHELL_READS = new RegExp(String.raw`^\s*(?:\w+=\S*\s+|(?:sudo|env|exec|command|time|nohup)\s+)*${SHELL_NAME}`, "i");
 const SHELL_AFTER = new RegExp(String.raw`\|\s*(?:sudo\s+)?${SHELL_NAME}`, "i");
-function dropStoredHeredoc(match, quote, tag, tail, offset, whole) {
+function dropStoredHeredoc(match, quote, tag, tail, closed, offset, whole) {
+  if (closed === undefined) return match; // no terminator: nothing is dropped
   const before = whole.slice(whole.lastIndexOf("\n", offset) + 1, offset).split(/[;&|(]/).pop();
   return SHELL_READS.test(before) || SHELL_AFTER.test(tail) ? match : ` ${tail}`; // the rest of the opening line still runs
 }
-function withoutMessages(text) {
+// PowerShell escapes with a backtick and reads a backslash literally.
+const PS_QUOTED = String.raw`"(?:[^"\x60$]|\x60[\s\S]|""|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'(?:[^']|'')*'`;
+const PS_MESSAGE = new RegExp(MESSAGE.source.replace(QUOTED, () => PS_QUOTED), MESSAGE.flags);
+// The shell drops the quotes around a whole flag: '-n' and $'-n' reach git as -n.
+const QUOTED_FLAG = /(?<!\S)\$?(["'])(-[a-zA-Z]+|--[\w-]+)\1(?![^\s;&|)])/g;
+
+// PowerShell tokens that may hold an @' which opens nothing, and the here-strings
+// themselves. An unterminated token takes the rest, so the scan stays linear.
+const PS_TOKEN = /\x60[\s\S]|<#[\s\S]*?(?:#>|$)|(?<![^\s;|&(){},])#[^\n]*|@(["'])[ \t\r]*(?=\n)(?:[\s\S]*?\n\1@|[\s\S]*$)|'(?:[^']|'')*(?:'|$)|"(?:[^"\x60]|\x60[\s\S]|"")*(?:"|$)/g;
+const MESSAGE_SLOT = /\b(?:git|gh)(?:\.exe)?["']?\s[^\n]*(?<=\s)(?:-[a-z]*m|--(?:message|body|title|notes))(?:=|\s*)$/;
+// A here-string given to git or gh as a message is stored text. Any other one may
+// be run (iex, a shell, a variable), and an expandable one with $( ) does run.
+function withoutHereStringMessages(text) {
+  return text.replace(PS_TOKEN, (token, quote, offset, whole) => {
+    if (!quote || !token.endsWith(`\n${quote}@`) || (quote === '"' && token.includes("$("))) return token;
+    const statement = whole.slice(Math.max(0, offset - 500), offset).replace(/\x60\r?\n/g, " ").split(/[;|&\n]/).pop();
+    return MESSAGE_SLOT.test(statement) ? "''" : token;
+  });
+}
+
+function withoutMessages(text, powershell) {
   const executed = [];
   let rest = text
-    .replace(/<<-?\s*(['"])(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2\b/g, dropStoredHeredoc)
+    .replace(/<<-?\s*(['"])(\w+)\1([^\n]*)\n[\s\S]*?(?:\n[^\S\n]*\2\b()|$)/g, dropStoredHeredoc)
     .replace(/[\\`]\r?\n/g, " ")                      // a continued line is one command
-    .replace(MESSAGE, (match, flag, value) => {
+    .replace(QUOTED_FLAG, "$2")
+    .replace(powershell ? PS_MESSAGE : MESSAGE, (match, flag, value) => {
       if (/\$\(|`/.test(value)) executed.push(value);
       return skipsHooks(flag) ? " -n " : " ";
     });
@@ -108,7 +132,7 @@ function withoutPrintedText(text) {
   const unquoted = text.replace(/"[^"\n]*"|'[^'\n]*'/g, "''");
   if (/>/.test(unquoted.replace(/\d?>\s*(?:&\d|\/dev\/null|\$null)/g, ""))) return text;
   if (unquoted.replace(/\|\|/g, ";").split("|").slice(1).some((part) => !TEXT_FILTER.test(part))) return text;
-  return text.replace(/(^|[;&|\n])(\s*(?:echo|printf|grep|egrep|rg|Write-Output|Write-Host|Select-String)\b)((?:"[^"\n]*"|'[^'\n]*'|[^;&|\n"'])*)/gi,
+  return text.replace(/(^|[;&|\n])([^\S\n]*(?:echo|printf|grep|egrep|rg|Write-Output|Write-Host|Select-String)\b)((?:"[^"\n]*"|'[^'\n]*'|[^;&|\n"'])*)/gi,
     (match, lead, head, rest) => lead + head + rest.replace(/"[^"\n]*"|'[^'\n]*'/g, "''"));
 }
 
@@ -125,7 +149,8 @@ function commitShortNoVerify(text) {
   for (const segment of segments(text)) {
     const match = gitVerb(segment, "commit");
     if (!match) continue;
-    if (match[1].split(/\s+/).some(skipsHooks)) return true;
+    // The shell joins "-"n and -\n back into -n.
+    if (match[1].split(/\s+/).some((token) => skipsHooks(token.replace(/["'\\]/g, "")))) return true;
   }
   return false;
 }
@@ -134,7 +159,7 @@ function commitShortNoVerify(text) {
 // environment pair, or a git config call that writes (a value or an unset).
 function hooksPathChange(whole) {
   // A search for the setting (grep -c core.hooksPath file) does not change it.
-  const text = whole.replace(/(^|[;&|\n])\s*(?:grep|egrep|rg)\b[^;&|\n]*/gi, (match, lead) => (/[(`]|--(?:pre|hostname-bin)\b/.test(match) ? match : lead));
+  const text = whole.replace(/(^|[;&|\n])[^\S\n]*(?:grep|egrep|rg)\b[^;&|\n]*/gi, (match, lead) => (/[(`]|--(?:pre|hostname-bin)\b/.test(match) ? match : lead));
   if (/(?:^|\s)(?:-c\s*["']?|--config-env[=\s]["']?)core\.hookspath/i.test(text)) return true;
   if (/GIT_CONFIG_(?:KEY_\d+|PARAMETERS)\b[^\n;]*core\.hookspath/i.test(text)) return true;
   for (const segment of segments(text)) {
@@ -147,6 +172,16 @@ function hooksPathChange(whole) {
     if (/\S/.test(afterKey.replace(/^["']/, ""))) return true;
   }
   return false;
+}
+
+const REMOVES = /(?<![-.\w])(?:rm|rmdir|rd|unlink|del|erase|mv|move|ren|rename|Remove-Item|Move-Item|Rename-Item|ri|mi|rni)\b/i;
+const HOOKS_DIRECTORY = /(?:\.git[\\/]+hooks|\.githooks)\b/i;
+// Only the first such word of a command matters; its tail holds the later ones.
+function removesHooksDirectory(text) {
+  return text.split(/[;&|\n]/).some((part) => {
+    const match = REMOVES.exec(part);
+    return match !== null && HOOKS_DIRECTORY.test(part.slice(match.index + match[0].length));
+  });
 }
 
 // An assignment that turns off global config or a hook manager (HUSKY=0,
@@ -165,15 +200,17 @@ export function decide(input, env = process.env) {
   if (!SHELL_TOOLS.has(String(input.tool_name || "").toLowerCase()) && typeof command !== "string" && !Array.isArray(command)) return null;
   const raw = commandText(input.tool_input);
   if (!raw) return null;
-  const text = normalize([raw, ...decodedPayloads(raw)].join("\n"));
-  const checked = withoutPrintedText(withoutMessages(text));
+  const powershell = String(input.tool_name || "").toLowerCase() === "powershell";
+  const source = powershell ? withoutHereStringMessages(raw) : raw;
+  const text = normalize([source, ...decodedPayloads(raw)].join("\n"));
+  const checked = withoutPrintedText(withoutMessages(text, powershell));
   const block = (what) => `agentchef git guard: blocked ${what}. Git hooks, including the pre-commit secret scan, must run. If you really mean to skip them, run the command yourself in your own terminal.`;
 
   // Git accepts any unambiguous prefix of a long option, so --no-ve and
   // --no-verif skip hooks too; a flag built from a variable is treated alike.
   if (HOOK_VERBS.test(checked) && /--no-ve(?:r(?:i(?:f(?:y)?)?)?)?(?![\w-])|--no-[$%{(]/i.test(checked)) return block("--no-verify");
   if (HOOK_VERBS.test(checked) && OVERRIDE_ASSIGNMENT.test(checked)) return block("a Git config or hook-manager override around a hook-running command");
-  if (/(?<![-.\w])(?:rm|rmdir|rd|unlink|del|erase|mv|move|ren|rename|Remove-Item|Move-Item|Rename-Item|ri|mi|rni)\b[^;&|\n]*(?:\.git[\\/]+hooks|\.githooks)\b/i.test(checked)) return block("removing or moving the Git hooks directory");
+  if (removesHooksDirectory(checked)) return block("removing or moving the Git hooks directory");
   if (commitShortNoVerify(checked)) return block("git commit -n (no-verify)");
   if (hooksPathChange(checked)) return block("a core.hooksPath change");
   return null;

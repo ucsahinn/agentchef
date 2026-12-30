@@ -183,3 +183,39 @@ test("helper transcripts are read only when the latest prompt can be gated", asy
   assert.equal(gatedSince([said("security review of the auth middleware please"), said("thanks, write a short summary")], profiles), null);
   assert.equal(gatedSince([], profiles), null);
 });
+
+const withId = (record, id) => { record.message.content[0].id = id; return record; };
+const failed = (id) => ({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, is_error: true, content: "rejected" }] } });
+
+test("interrupt and shell-mode records are not the latest prompt", () => {
+  for (const text of ["[Request interrupted by user]", "[Request interrupted by user for tool use]", "<bash-input>git status</bash-input>", "<bash-stdout>clean tree</bash-stdout>"]) {
+    assert.equal(run([frontendPrompt, edit(), user(text)]).status, 2, text);
+  }
+});
+
+test("a turn longer than the first tail read still finds its prompt", () => {
+  const filler = { type: "attachment", attachment: { text: "x".repeat(1024 * 1024) } };
+  assert.equal(run([frontendPrompt, edit(), ...Array(10).fill(filler)]).status, 2);
+});
+
+test("edits by a coordinator's worker count for the main call", () => {
+  const main = [frontendPrompt, withId(tool("Agent", { subagent_type: "agentchef:engineering-coordinator" }), "h1")];
+  const worker = (type) => [withId(tool("Agent", { subagent_type: type }), "w1")];
+  assert.equal(run(main, {}, {}, { h1: worker("agentchef:frontend-gelistirici"), w1: [edit()] }).status, 2);
+  assert.equal(run(main, {}, {}, { h1: worker("agentchef:frontend-gelistirici"), w1: [tool("Read", { file_path: "a" })] }).status, 0);
+  assert.equal(run(main, {}, {}, { h1: worker("agentchef:frontend-verifier"), w1: [edit()] }).status, 0);
+});
+
+test("a failed or rejected edit is not a change", () => {
+  const rejected = () => withId(edit(), "e1");
+  assert.equal(run([frontendPrompt, rejected(), failed("e1")]).status, 0);
+  assert.equal(run([frontendPrompt, rejected(), failed("e1"), edit()]).status, 2);
+  const helper = withId(tool("Agent", { subagent_type: "frontend-gelistirici" }), "h1");
+  assert.equal(run([frontendPrompt, helper], {}, {}, { h1: [rejected(), failed("e1")] }).status, 0);
+});
+
+test("a Done when heading counts as the line", () => {
+  const input = (prompt) => ({ tool_name: "Agent", tool_input: { subagent_type: "agentchef:test-verifier", prompt } });
+  for (const prompt of ["## Done when\n- npm test", "### **Done when**: x", "Goal: x\n# Bitti kriteri\ny"]) assert.equal(briefWarning(input(prompt)), null, prompt);
+  assert.match(briefWarning(input("## Not done when")), /no "Done when" line/);
+});

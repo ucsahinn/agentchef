@@ -59,7 +59,7 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/agent-spawn-guard.mjs"
             ],
-            "timeout": 10
+            "timeout": 60
           }
         ]
       },
@@ -72,7 +72,7 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/git-bypass-guard.mjs"
             ],
-            "timeout": 30
+            "timeout": 60
           }
         ]
       },
@@ -85,7 +85,7 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/config-protection.mjs"
             ],
-            "timeout": 10
+            "timeout": 60
           }
         ]
       }

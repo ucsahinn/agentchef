@@ -200,3 +200,86 @@ test("G2: reading, searching, and describing hooks is not switching them off", (
     '& "C:\\Program Files\\Git\\cmd\\git.exe" status'
   ]) assert.equal(decide(bash(command), {}), null, command);
 });
+
+const powershell = (command) => ({ tool_name: "PowerShell", tool_input: { command } });
+
+test("G2: a quoted short flag is the same flag, and a message that is only -n is not one", () => {
+  for (const command of ["git commit '-n' -m x", 'git commit "-n"', "git commit '-anm' x", "git commit -m x '-n'"]) {
+    assert.ok(decide(bash(command), {}), command);
+  }
+  for (const command of ['git commit -m "-n"', "git commit -m '-n'", "git commit '-m' \"-n\""]) {
+    assert.equal(decide(bash(command), {}), null, command);
+  }
+});
+
+test("G2: very long input is decided in under a second", () => {
+  const inputs = [];
+  for (const size of [150000, 300000]) {
+    for (const unit of ["A", "\\", "a\\", "\n", " ", "; \n"]) inputs.push("echo " + unit.repeat(Math.ceil(size / unit.length)));
+    inputs.push("git commit -m x " + "A".repeat(size));
+  }
+  inputs.push("git commit " + "-m @'\n".repeat(20000));
+  inputs.push("git commit " + "rm ".repeat(50000), "git commit " + "<<'A'\n".repeat(25000), "cat <<'A'\n" + "\n".repeat(150000));
+  for (const command of inputs) {
+    for (const input of [bash(command), powershell(command)]) {
+      const started = process.cpuUsage(); // processor time: a busy machine must not fail this
+      decide(input, {});
+      const used = process.cpuUsage(started), took = (used.user + used.system) / 1000;
+      assert.ok(took < 1000, took + " ms for " + input.tool_name + " " + JSON.stringify(command.slice(0, 24)) + " x " + command.length);
+    }
+  }
+});
+
+test("G2: a PowerShell here-string message may name the flags", () => {
+  for (const command of [
+    "git commit -m @'\nban --no-verify and core.hooksPath\n'@",
+    "git commit -m @\"\nban --no-verify\n\"@",
+    "git commit -am @'\r\nit's about git commit -n\r\n'@\r\ngit status",
+    "git add a; git commit `\n  -m @'\n--no-verify\n'@",
+    "gh pr create --title x --body @'\ngit push --no-verify is blocked\n'@"
+  ]) assert.equal(decide(powershell(command), {}), null, command);
+});
+
+test("G2: a here-string does not hide what runs", () => {
+  for (const command of [
+    "git commit -m @'\nnote\n'@ --no-verify",
+    "git commit -m @'\nnote --no-verify\n'@ -n",
+    "git commit -nm @'\nnote\n'@",
+    "@'\ngit commit --no-verify\n'@ | iex",
+    "@'\ngit commit --no-verify\n'@ | pwsh -",
+    "$s = @'\ngit commit --no-verify\n'@; iex $s",
+    "git status; pwsh -com @'\ngit commit --no-verify\n'@",
+    "git commit -m @\"\n$(git commit --no-verify)\n\"@",
+    "# git commit -m @'\ngit commit --no-verify\n'@'",
+    "git commit -m \"a @'\n\"; git commit --no-verify; \"\n'@\""
+  ]) assert.ok(decide(powershell(command), {}), command);
+  // Bash ends a single-quoted string at the first quote, so nothing is skipped there.
+  assert.ok(decide(bash("git commit -m @'\na' --no-verify 'b\n'@"), {}));
+});
+
+test("G2: PowerShell reads a backslash before a quote literally", () => {
+  const command = 'git commit -m "C:\\dir\\" --no-verify; echo "done"';
+  assert.ok(decide(powershell(command), {}), command);
+  assert.equal(decide(bash('git commit -m "say \\" --no-verify \\" here"'), {}), null);
+  assert.equal(decide(powershell('git commit -m "say ""no"" to --no-verify"'), {}), null);
+  assert.equal(decide(powershell("git commit -m 'it''s -n'"), {}), null);
+});
+
+test("a shell command prefix that ends in m is not a message, and an ANSI-C quoted flag is a flag", () => {
+  const flag = ["--no", "verify"].join("-");
+  const run = (command) => decide({ tool_name: "Bash", tool_input: { command } }, {});
+  for (const name of ["-com", "-comm", "-Com"]) assert.ok(run(`pwsh ${name} "git commit ${flag} -m x"`), name);
+  assert.ok(run("git commit $'-n' -m x"));
+  assert.equal(run(`git commit -am "why ${flag} is banned"`), null);
+});
+
+test("a short flag split by quotes or a backslash is the same flag", () => {
+  for (const command of ["git commit \"-\"n -m x", "git commit '-'n -m x", "git commit \\-n -m x", "git commit -\\n -m x"]) {
+    assert.ok(decide(bash(command), {}), command);
+  }
+  assert.equal(decide(bash("git commit -m \"\\-n in a note\""), {}), null);
+  // Known limit: a flag hidden in an escape code or a variable is not decoded.
+  for (const command of ["git commit $'\\x2dn' -m x", "F=-n; git commit $F -m x"]) {
+    assert.equal(decide(bash(command), {}), null, command);
+  }
+});

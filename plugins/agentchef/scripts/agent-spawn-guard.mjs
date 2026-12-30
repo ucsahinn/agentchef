@@ -133,7 +133,7 @@ export function spawnAdvice(input, dependencies = {}) {
 // A delegation brief to an AgentChef role must carry a "Done when" line (the
 // agent-brief skill's checkable stop condition). Warn-only: the spawn still
 // proceeds and the parent reads the line next to the tool result.
-const DONE_WHEN_LINE = /^[ \t]*(?:[-*>]\s*|\d+[.)]\s*)?\**(?:done when|bitti kriteri)\b/im;
+const DONE_WHEN_LINE = /^[ \t]*(?:(?:[-*>]|#{1,6}|\d+[.)])[ \t]*)?\**(?:done when|bitti kriteri)\b/im;
 export function briefWarning(input) {
   if (!["Agent", "Task"].includes(input?.tool_name)) return null;
   const target = roleName(input.tool_input?.subagent_type);
