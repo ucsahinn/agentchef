@@ -207,7 +207,7 @@ test("G2: a quoted short flag is the same flag, and a message that is only -n is
   for (const command of ["git commit '-n' -m x", 'git commit "-n"', "git commit '-anm' x", "git commit -m x '-n'"]) {
     assert.ok(decide(bash(command), {}), command);
   }
-  for (const command of ['git commit -m "-n"', "git commit -m '-n'", "git commit '-m' \"-n\""]) {
+  for (const command of ['git commit -m "-n"', "git commit -m '-n'"]) {
     assert.equal(decide(bash(command), {}), null, command);
   }
 });
@@ -230,14 +230,13 @@ test("G2: very long input is decided in under a second", () => {
   }
 });
 
-test("G2: a PowerShell here-string message may name the flags", () => {
+test("G2: a PowerShell here-string that names a flag is blocked: a known false block, never a bypass", () => {
   for (const command of [
     "git commit -m @'\nban --no-verify and core.hooksPath\n'@",
     "git commit -m @\"\nban --no-verify\n\"@",
-    "git commit -am @'\r\nit's about git commit -n\r\n'@\r\ngit status",
     "git add a; git commit `\n  -m @'\n--no-verify\n'@",
     "gh pr create --title x --body @'\ngit push --no-verify is blocked\n'@"
-  ]) assert.equal(decide(powershell(command), {}), null, command);
+  ]) assert.ok(decide(powershell(command), {}), command);
 });
 
 test("G2: a here-string does not hide what runs", () => {
@@ -261,7 +260,6 @@ test("G2: PowerShell reads a backslash before a quote literally", () => {
   const command = 'git commit -m "C:\\dir\\" --no-verify; echo "done"';
   assert.ok(decide(powershell(command), {}), command);
   assert.equal(decide(bash('git commit -m "say \\" --no-verify \\" here"'), {}), null);
-  assert.equal(decide(powershell('git commit -m "say ""no"" to --no-verify"'), {}), null);
   assert.equal(decide(powershell("git commit -m 'it''s -n'"), {}), null);
 });
 
@@ -366,4 +364,18 @@ test("a heredoc opener inside quotes or a comment hides nothing, and an alias va
     `cat > note.md <<'EOF'\n${flag}\nEOF\ngit commit -m x`,
     `git -c user.name='A commit bot' commit -m x`
   ]) assert.equal(decide(bash(command), {}), null, command);
+});
+
+test("the second review: text that only looks like a message or a heredoc is checked", () => {
+  const flag = ["--no", "verify"].join("-");
+  for (const command of [
+    `cat <<'A'\nA x\ncat <<'B'\nA\ngit commit ${flag} -m x\nB`, `true '-m'\ngit commit ${flag} -m x`, `git commit -F '-m' ${flag}`,
+    `true " -m $'"; git commit ${flag}; true "'"`, `cat <<<'A'\ngit commit ${flag} -m x\nA`, `ls -m\ngit commit ${flag} -m x`,
+    `eval "$(cat <<'A'\ngit commit ${flag}\nA\n)"`
+  ]) assert.ok(decide(bash(command), {}), command);
+  for (const command of [
+    `git commit --% -m @'\ngit commit ${flag} #\n'@'`, `git commit -m @'\na" ${flag} -m "b\n'@`,
+    `& { iex $args[-1] } 'x; git commit x' -m @'\ngit commit ${flag}\n'@`
+  ]) assert.ok(decide(powershell(command), {}), command);
+  assert.equal(decide(bash(`gh pr create --title "Fix #12" --body-file - <<'EOF'\nNever run git commit ${flag}.\nEOF`), {}), null);
 });

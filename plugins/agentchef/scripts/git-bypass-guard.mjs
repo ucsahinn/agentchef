@@ -57,9 +57,14 @@ function normalize(text) {
 // matching. A quoted-delimiter heredoc body is literal text, so it is dropped
 // too. A value that still runs a command substitution is kept and checked.
 // A double-quoted value may hold a $(command) with quotes of its own.
-const QUOTED = String.raw`\$'(?:[^'\\]|\\[\s\S])*'|"(?:[^"\\$]|\\.|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'`;
-// A cluster with c in it (bash -cm, pwsh -com) runs what follows; it is no message.
-const MESSAGE = new RegExp(String.raw`(?:^|\s)(-(?![a-z]*c)[a-z]*m|--(?:message|body|title|notes))(?:=|\s+)(${QUOTED}|[^\s;&|]+)`, "g");
+const QUOTED = String.raw`"(?:[^"\\$]|\\.|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'`;
+// A cluster with c in it (bash -cm, pwsh -com) names a command to run. A command is
+// read in more than one way, see decide.
+const messagePattern = (quoted, space) => new RegExp(String.raw`(?:^|\s)(-[abd-z]*m|--(?:message|body|title|notes))(?:=|${space}+)(${quoted}|[^\s;&|]+)`, "g");
+const MESSAGE = messagePattern(QUOTED, String.raw`\s`);
+const LINE_MESSAGE = messagePattern(QUOTED, String.raw`[^\S\n]`); // the value ends with its line
+// PowerShell escapes with a backtick and reads a backslash literally.
+const PS_MESSAGE = messagePattern(String.raw`"(?:[^"\x60$]|\x60[\s\S]|""|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'(?:[^']|'')*'`, String.raw`[^\S\n]`);
 // Only git's own -C names a folder; for pwsh -C is the command to run. The value
 // ends at the first quote: PowerShell reads the backslash in "C:\repo\" literally.
 const GIT_OPTION_VALUE = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-[Cc]\s+[^\s"'()]+\s+|-(?![Cc]\s)[^\s"'()]+\s+)*?-(?:C\s*|c\s+[\w.-]+=))("(?:[^"$]|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'[^']*'|\$\([^()]*\))`, "g");
@@ -67,30 +72,32 @@ const GIT_OPTION_VALUE = new RegExp(String.raw`(\b[Gg][Ii][Tt](?:\.exe)?\s+(?:-[
 const SHELL_NAME = String.raw`(?:[^\s;&|]*[\\/])?(?:bash|sh|zsh|dash|ksh|pwsh|powershell|cmd|ssh)(?:\.exe)?\b`;
 const SHELL_READS = new RegExp(String.raw`^\s*(?:\w+=\S*\s+|(?:sudo|env|exec|command|time|nohup)\s+)*${SHELL_NAME}`, "i");
 const SHELL_AFTER = new RegExp(String.raw`\|\s*(?:sudo\s+)?${SHELL_NAME}`, "i");
-// An opener after an open quote or a comment sign opens nothing. A $( starts
-// fresh, so -m "$(cat <<'EOF' is still a heredoc. When unsure, say yes.
+// True when an opener may sit in a quoted string or a comment, so it opens nothing.
+// A $( starts fresh: -m "$(cat <<'EOF' is a heredoc. When unsure, say yes.
 function insideText(before, tail) {
   const inner = before.slice(before.lastIndexOf("$(") + 1);
   const line = inner.includes(")") ? before : inner;
   const odd = (part, quote) => part.split(quote).length % 2 === 0;
-  return /(?:^|\s)#/.test(line) || odd(line, '"') || odd(line, "'") || (line === before && odd(tail, '"'));
+  return /(?:^|\s)#/.test(line.replace(/"[^"]*"|'[^']*'/g, "''")) || odd(line, '"') || odd(line, "'") || (line === before && odd(tail, '"'));
 }
-// Drops the body of each quoted-delimiter heredoc that is only stored. An opener
-// with no terminator drops nothing. Terminators and line ends are looked up, not
-// searched for again from every opener, so the scan stays linear.
-function withoutStoredHeredocs(text) {
-  const closers = new Map(); // word at a line start -> where those lines are, in order
-  for (const line of text.matchAll(/\n[^\S\n]*(\w+)\b/g)) {
-    if (!closers.has(line[1])) closers.set(line[1], []);
-    closers.get(line[1]).push({ at: line.index, end: line.index + line[0].length });
+// Drops the body of each quoted-delimiter heredoc that is only stored. Any doubt
+// about where a body ends keeps the whole text, so it is all checked. Line ends
+// are looked up, not searched for again from every opener: the scan stays linear.
+function withoutStoredHeredocs(text, raw) {
+  const words = new Map(); // first word of a line -> where those lines are, in order
+  for (const line of text.matchAll(/\n[^\S\n]*(\w+)\b([^\n]*)/g)) {
+    if (!words.has(line[1])) words.set(line[1], []);
+    words.get(line[1]).push({ at: line.index, end: line.index + line[0].length, exact: line[2].trim() === "" });
   }
+  const rawLines = new Map();
+  for (const line of raw.split("\n")) rawLines.set(line.trim(), (rawLines.get(line.trim()) ?? 0) + 1);
   let out = "", kept = 0, resume = 0, lineEnd = -1;
-  for (const opener of text.matchAll(/<<-?\s*(['"])(\w+)\1/g)) {
-    const after = opener.index + opener[0].length;
+  for (const opener of text.matchAll(/(?<!<)<<-?\s*(['"])(\w+)\1/g)) {
     if (opener.index < resume) continue;
+    const after = opener.index + opener[0].length;
     if (lineEnd < after) lineEnd = text.indexOf("\n", after);
     if (lineEnd < 0) break;
-    const lines = closers.get(opener[2]) ?? [];
+    const lines = words.get(opener[2]) ?? [];
     let low = 0, high = lines.length;
     while (low < high) {
       const middle = (low + high) >> 1;
@@ -99,51 +106,23 @@ function withoutStoredHeredocs(text) {
     }
     const closer = lines[low];
     if (!closer) continue;
-    resume = closer.end;
-    const before = text.slice(text.lastIndexOf("\n", opener.index) + 1, opener.index).split(/[;&|(]/).pop();
+    // Normalizing can turn another line into the end word: count them in the raw text.
+    if (!closer.exact || lines.filter((line) => line.exact).length !== (rawLines.get(opener[2]) ?? 0)) return text;
+    const line = text.slice(text.lastIndexOf("\n", opener.index) + 1, opener.index);
     const tail = text.slice(after, lineEnd);
-    if (insideText(text.slice(text.lastIndexOf("\n", opener.index) + 1, opener.index), tail)) continue;
-    if (SHELL_READS.test(before) || SHELL_AFTER.test(tail)) continue;
+    if (insideText(line, tail)) return text;
+    resume = closer.end;
+    if (/\b(?:eval|source)\b/.test(line) || SHELL_READS.test(line.split(/[;&|(]/).pop()) || SHELL_AFTER.test(tail)) continue;
     out += `${text.slice(kept, opener.index)} ${tail}`; // the rest of the opening line still runs
     kept = closer.end;
   }
   return out + text.slice(kept);
 }
-// PowerShell escapes with a backtick and reads a backslash literally.
-const PS_QUOTED = String.raw`"(?:[^"\x60$]|\x60[\s\S]|""|\$(?!\()|\$\((?:[^()]|\([^()]*\))*\))*"|'(?:[^']|'')*'`;
-const PS_MESSAGE = new RegExp(MESSAGE.source.replace(QUOTED, () => PS_QUOTED), MESSAGE.flags);
-// The shell drops the quotes around a whole word: '-n' and $'-n' reach git as -n,
-// "commit" as commit. A search or print command keeps its quotes, so that its
-// pattern is still recognised as text further down.
-const QUOTED_WORD = /(?<!\S)\$?(["'])(-[a-zA-Z]+|--[\w-]+|commit|config)\1(?![^\s;&|)])/g;
-const PRINTS = /^\s*(?:echo|printf|grep|egrep|rg|Write-Output|Write-Host|Select-String)\b/i;
-function unquoteWords(text) {
-  return text.split(/([;&|\n])/).map((part) => (PRINTS.test(part) ? part : part.replace(QUOTED_WORD, "$2"))).join("");
-}
-
-// PowerShell tokens that may hold an @' which opens nothing, and the here-strings
-// themselves. An unterminated token takes the rest, so the scan stays linear.
-const PS_TOKEN = /\x60[\s\S]|<#[\s\S]*?(?:#>|$)|(?<![^\s;|&(){},"'])#[^\n]*|(?<![^\s;|&(){},=])@(["'])[ \t\r]*(?=\n)(?:[\s\S]*?\n\1@|[\s\S]*$)|'(?:[^']|'')*(?:'|$)|"(?:[^"\x60]|\x60[\s\S]|"")*(?:"|$)/g;
-// Narrow on purpose: the statement itself starts with git or gh, names a command
-// that takes a message, and the here-string is a separate argument of the flag.
-const MESSAGE_SLOT = /^\s*(?:["'][^"'\n]*[\\/]|[^\s"']*[\\/])?(?:git|gh)(?:\.exe)?["']?\s(?:[^\n]*?\s)?(?:commit|tag|merge|notes|stash|pr|issue|release)\s(?:[^\n]*\s)?(?:-(?![a-z]*c)[a-z]*m|--(?:message|body|title|notes))\s+$/;
-// A here-string given to git or gh as a message is stored text. Any other one may
-// be run (iex, a shell, a variable), and an expandable one with $( ) does run.
-function withoutHereStringMessages(text) {
-  return text.replace(PS_TOKEN, (token, quote, offset, whole) => {
-    if (!quote || !token.endsWith(`\n${quote}@`) || (quote === '"' && token.includes("$("))) return token;
-    const parts = whole.slice(Math.max(0, offset - 500), offset).replace(/\x60\r?\n/g, " ").split(/[;|&\n]/);
-    // A statement longer than the look-back has no known start: keep the text.
-    if (offset > 500 && parts.length === 1) return token;
-    return MESSAGE_SLOT.test(parts.pop()) ? "''" : token;
-  });
-}
-
-function withoutMessages(text, powershell) {
+function withoutMessages(text, raw, message) {
   const executed = [];
-  const joined = withoutStoredHeredocs(text).replace(/[\\`]\r?\n/g, " "); // a continued line is one command
-  let rest = unquoteWords(joined)
-    .replace(powershell ? PS_MESSAGE : MESSAGE, (match, flag, value) => {
+  let rest = withoutStoredHeredocs(text, raw)
+    .replace(/[\\`]\r?\n/g, " ")                      // a continued line is one command
+    .replace(message, (match, flag, value) => {
       if (/\$\(|`/.test(value)) executed.push(value);
       return skipsHooks(flag) ? " -n " : " ";
     });
@@ -194,8 +173,8 @@ function commitShortNoVerify(text) {
   for (const segment of segments(text)) {
     const match = gitVerb(segment, "commit");
     if (!match) continue;
-    // The shell joins "-"n and -\n back into -n; PowerShell does so for `-n.
-    if (match[1].split(/\s+/).some((token) => skipsHooks(token.replace(/["'\\`]/g, "")))) return true;
+    // The shell joins '-n', $'-n', "-"n and \-n into -n; \'-n\' stays quoted text.
+    if (match[1].split(/\s+/).some((token) => skipsHooks(token.replace(/^\$(?=')/, "").replace(/(?<!\\)["']/g, "").replace(/[\\\x60](?=[\w-])/g, "")))) return true;
   }
   return false;
 }
@@ -245,10 +224,22 @@ export function decide(input, env = process.env) {
   if (!SHELL_TOOLS.has(String(input.tool_name || "").toLowerCase()) && typeof command !== "string" && !Array.isArray(command)) return null;
   const raw = commandText(input.tool_input);
   if (!raw) return null;
-  const powershell = String(input.tool_name || "").toLowerCase() === "powershell";
-  const source = powershell ? withoutHereStringMessages(raw) : raw;
-  const text = normalize([source, ...decodedPayloads(raw)].join("\n"));
-  const checked = withoutPrintedText(withoutMessages(text, powershell));
+  const source = [raw, ...decodedPayloads(raw)].join("\n");
+  const text = normalize(source);
+  // Where a message ends depends on the shell and is a guess, so every reading is
+  // checked and any of them can block. Add a reading here; never narrow one.
+  const patterns = String(input.tool_name || "").toLowerCase() === "powershell" ? [MESSAGE, LINE_MESSAGE, PS_MESSAGE] : [MESSAGE, LINE_MESSAGE];
+  for (const pattern of patterns) {
+    const reason = findBypass(withoutPrintedText(withoutMessages(text, source, pattern)).replace(QUOTED_VERB, "$2"));
+    if (reason) return reason;
+  }
+  return null;
+}
+
+// git "commit" is git commit.
+const QUOTED_VERB = /(?<=\s)(["'])(commit|push|merge|rebase|am|cherry-pick|config)\1(?=\s|$)/g;
+
+function findBypass(checked) {
   const block = (what) => `agentchef git guard: blocked ${what}. Git hooks, including the pre-commit secret scan, must run. If you really mean to skip them, run the command yourself in your own terminal.`;
 
   // Git accepts any unambiguous prefix of a long option, so --no-ve and

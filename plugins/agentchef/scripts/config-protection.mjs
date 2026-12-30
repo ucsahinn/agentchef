@@ -21,7 +21,7 @@ const STATE_DIRECTORIES = ["agentchef-routing"];
 const SETTINGS_FILE = /[\\/]\.(?:claude|codex)[\\/](?:settings(?:\.local)?\.json|hooks\.json|config\.toml)$/i;
 const LOOSENING = [
   [/"disableAllHooks"\s*:\s*true/, "switches every hook off"],
-  [/\bAGENTCHEF_(?:HOOKS_DISABLED"?\s*[:=]\s*(?:"[^"\n]*"|'[^'\n]*'|\\"[^"\\\n]*\\"|[^\s"'\\}]*)|HOOK_PROFILE"?\s*[:=]\s*"?minimal|(?!TEAM_MODE\b)[A-Z_]+"?\s*[:=]\s*"?off\b)/i, "switches an AgentChef guard off"],
+  [/\bAGENTCHEF_(?:HOOKS_DISABLED"?\s*[:=]\s*(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"[^"\n]*"|'[^'\n]*'|\\"[^"\\\n]*\\"|[^\s"'\\}]*)|HOOK_PROFILE"?\s*[:=]\s*"?minimal|(?!TEAM_MODE\b)[A-Z_]+"?\s*[:=]\s*"?off\b)/i, "switches an AgentChef guard off"],
   [/"agentchef@[^"]+"\s*:\s*false/, "disables the AgentChef plugin"],
   [/"defaultMode"\s*:\s*"bypassPermissions"/, "skips every permission question"],
   [/^[ \t]*(?:features[ \t]*\.[ \t]*)?(?:codex_)?hooks[ \t]*=[ \t]*false/m, "switches the Codex hooks off"],
@@ -58,13 +58,14 @@ function guardsIn(text, toml) {
   try { data = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { return null; }
   const guards = new Set();
   guards.timeouts = new Map();
+  guards.longest = new Map();
   if (data?.sandbox?.enabled === true) guards.add("sandbox.enabled setting");
   if (data?.sandbox?.allowUnsandboxedCommands === false) guards.add("sandbox.allowUnsandboxedCommands limit");
   for (const rule of list(data?.permissions?.deny)) guards.add(`deny rule ${rule}`);
   for (const rule of list(data?.permissions?.ask)) guards.add(`ask rule ${rule}`);
   for (const [event, groups] of Object.entries(data?.hooks || {})) {
-    for (const group of list(groups)) {
-      for (const hook of list(group?.hooks)) {
+    for (const group of list(groups).filter(Boolean)) {
+      for (const hook of list(group.hooks).filter(Boolean)) {
         const guard = `${event} hook (${group.matcher || "every call"}, ${hook.type}) ${[hook.command, ...list(hook.args)].join(" ")}`;
         guards.add(guard);
         // A background hook cannot block the call, so only the others guard it.
@@ -72,6 +73,9 @@ function guardsIn(text, toml) {
         // A hook past its timeout lets the call run.
         const timeout = typeof hook.timeout === "number" ? hook.timeout : defaultTimeout(event, hook.type);
         guards.timeouts.set(guard, Math.max(guards.timeouts.get(guard) ?? 0, timeout));
+        // Other events have either default, so a removed timeout may mean 600 s.
+        const longest = typeof hook.timeout !== "number" && timeout === 30 && hook.type === "command" ? 600 : timeout;
+        guards.longest.set(guard, Math.max(guards.longest.get(guard) ?? 0, longest));
       }
     }
   }
@@ -115,7 +119,7 @@ export function loosenedGuard(before, after, toml = false) {
   if (had && !has) return "leaves the file unreadable, so none of its guards load";
   const removed = had && has ? [...had].find((guard) => !has.has(guard)) : null;
   if (removed) return `removes the ${removed.slice(0, 160)}`;
-  const lowered = [...(had?.timeouts ?? [])].find(([guard, timeout]) => has?.timeouts.get(guard) < timeout);
+  const lowered = [...(had?.timeouts ?? [])].find(([guard, timeout]) => has?.longest.get(guard) < timeout);
   return lowered ? `lowers the timeout of the ${lowered[0].slice(0, 160)}` : null;
 }
 

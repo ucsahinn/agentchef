@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { tempDir } from "./fixtures/temp-dir.mjs";
-import { decide } from "../../plugins/agentchef/scripts/config-protection.mjs";
+import { decide, loosenedGuard } from "../../plugins/agentchef/scripts/config-protection.mjs";
 
 const hook = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "plugins", "agentchef", "scripts", "config-protection.mjs");
 const edit = (file_path, tool_name = "Edit") => ({ tool_name, tool_input: { file_path } });
@@ -156,6 +156,15 @@ test("G8: the default timeout depends on the event and the hook type", () => {
     assert.equal(rewrite(before, settings(event, { ...hook, timeout: seconds })), null, event + " " + seconds);
     assert.equal(rewrite(before, settings(event, { ...hook, timeout: seconds - 1 })), "ask", event + " below " + seconds);
   }
+});
+
+test("G8: a removed timeout, a null hook entry and a multi-line string are read correctly", () => {
+  const hook = (extra) => ({ matcher: "Bash", hooks: [{ type: "command", command: "node g.mjs", ...extra }] });
+  assert.equal(rewrite(JSON.stringify({ hooks: { PostToolUse: [hook({ timeout: 60 })] } }), JSON.stringify({ hooks: { PostToolUse: [hook({})] } })), null);
+  for (const list of [[null], [{ matcher: "Bash", hooks: [null] }]]) {
+    assert.equal(rewrite(JSON.stringify({ hooks: { PreToolUse: [hook({})] } }), JSON.stringify({ hooks: { PreToolUse: list } })), "ask");
+  }
+  assert.ok(loosenedGuard('AGENTCHEF_HOOKS_DISABLED = ""', 'AGENTCHEF_HOOKS_DISABLED = """git-bypass-guard"""', true));
 });
 
 test("G8: a permission list of the wrong type does not stop the check", () => {
