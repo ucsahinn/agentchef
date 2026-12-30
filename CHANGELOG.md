@@ -18,6 +18,8 @@
   list work. A failed follow-up turn no longer discards the finished first turn.
   Stopping a worker or a timed-out check on Windows stops its child processes too,
   but only those proven to belong to it.
+- Routing hint: words inside a link no longer choose the route; a bot that fails on
+  a YouTube link is a bug, not channel work.
 
 ## 1.14.9 - 2026-12-28
 

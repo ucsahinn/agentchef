@@ -167,7 +167,9 @@ function taskIndex(task) {
   const ends = new Set();
   const source = String(task ?? "");
   const plain = source.replace(/\r\n?/g, "\n").replace(STACK_FRAME, "");
-  for (const clause of plain.split(CLAUSE_END)) {
+  // The words inside a link describe the page, not the task: a music bot that
+  // fails on a YouTube link is not channel work.
+  for (const clause of plain.replace(/\bhttps?:\/\/[^\s<>"')\]]+/gi, " ").split(CLAUSE_END)) {
     const found = tokens(clause);
     if (!found.length) continue;
     for (const word of found) words.push(word);

@@ -241,3 +241,12 @@ test("watching a video is not channel work or editing, and a refused release or 
   assert.ok(ids("yeni sürüm çıkar").includes("release-or-publish"));
   assert.ok(!ids("veritabanına dokunma, sadece arayüzü düzelt").includes("database-engineering"));
 });
+
+test("words inside a link do not choose the route", () => {
+  const { profiles } = JSON.parse(fs.readFileSync(path.join(root, "plugins/agentchef/scripts/routing-index.json"), "utf8"));
+  const first = (task) => recommendProfiles(profiles, task, 1)[0]?.profile.id;
+  assert.equal(first("müzik botu bu bağlantıyı çalmıyor https://www.youtube.com/watch?v=abc123 hata veriyor düzelt"), "bug-root-cause");
+  assert.equal(first("şu kod çalışmıyor https://github.com/x/release-readiness/pull/3"), "bug-root-cause");
+  assert.equal(first("https://www.youtube.com/watch?v=abc123"), undefined);
+  assert.equal(first("youtube kanalım için bu ay ne yükleyeyim https://youtu.be/abc"), "youtube-channel");
+});
