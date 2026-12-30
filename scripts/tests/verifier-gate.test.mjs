@@ -219,3 +219,9 @@ test("a Done when heading counts as the line", () => {
   for (const prompt of ["## Done when\n- npm test", "### **Done when**: x", "Goal: x\n# Bitti kriteri\ny"]) assert.equal(briefWarning(input(prompt)), null, prompt);
   assert.match(briefWarning(input("## Not done when")), /no "Done when" line/);
 });
+
+test("a verifier call that failed or was rejected does not satisfy the gate", () => {
+  const call = () => withId(verifier("agentchef:frontend-verifier"), "v1");
+  assert.equal(run([frontendPrompt, edit(), call(), failed("v1")]).status, 2);
+  assert.equal(run([frontendPrompt, edit(), call()]).status, 0);
+});

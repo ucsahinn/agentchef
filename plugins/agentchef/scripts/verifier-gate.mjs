@@ -187,7 +187,7 @@ export function decide(lines, profiles, editingCalls = new Map()) {
         const position = index * 10000 + partIndex;
         const agent = AGENT_TOOLS.has(part.name);
         const role = agent ? verifierRole(part.input?.subagent_type) : null;
-        if (role) verifierCalls.push({ index: position, role });
+        if (role && !failed.has(part.id)) verifierCalls.push({ index: position, role });
         // A verifier may write its own notes; that is not a change to verify.
         const helperEdit = agent && !verifiers.has(role) && editingCalls.has(part.id);
         if (helperEdit) helperEdits.push(editingCalls.get(part.id));

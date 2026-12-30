@@ -40,6 +40,18 @@ function tomlGuards(text) {
   return guards;
 }
 
+// Seconds a hook may run when it sets no timeout
+// (https://code.claude.com/docs/en/hooks). A command hook gets 600 on the events
+// where it guards an action; elsewhere 30 is assumed, so that writing out a
+// short default is never taken for lowering it.
+const GATING_EVENTS = new Set(["PreToolUse", "PermissionRequest", "Stop", "SubagentStop"]);
+const TYPE_TIMEOUTS = { prompt: 30, agent: 60 };
+function defaultTimeout(event, type) {
+  if (event === "MessageDisplay") return 10;
+  return TYPE_TIMEOUTS[type] ?? (GATING_EVENTS.has(event) ? 600 : 30);
+}
+const list = (value) => (Array.isArray(value) ? value : []);
+
 function guardsIn(text, toml) {
   if (toml) return tomlGuards(text);
   let data;
@@ -48,15 +60,17 @@ function guardsIn(text, toml) {
   guards.timeouts = new Map();
   if (data?.sandbox?.enabled === true) guards.add("sandbox.enabled setting");
   if (data?.sandbox?.allowUnsandboxedCommands === false) guards.add("sandbox.allowUnsandboxedCommands limit");
-  for (const rule of data?.permissions?.deny || []) guards.add(`deny rule ${rule}`);
-  for (const rule of data?.permissions?.ask || []) guards.add(`ask rule ${rule}`);
+  for (const rule of list(data?.permissions?.deny)) guards.add(`deny rule ${rule}`);
+  for (const rule of list(data?.permissions?.ask)) guards.add(`ask rule ${rule}`);
   for (const [event, groups] of Object.entries(data?.hooks || {})) {
-    for (const group of Array.isArray(groups) ? groups : []) {
-      for (const hook of group?.hooks || []) {
-        const guard = `${event} hook (${group.matcher || "every call"}, ${hook.type}) ${[hook.command, ...(hook.args || [])].join(" ")}`;
+    for (const group of list(groups)) {
+      for (const hook of list(group?.hooks)) {
+        const guard = `${event} hook (${group.matcher || "every call"}, ${hook.type}) ${[hook.command, ...list(hook.args)].join(" ")}`;
         guards.add(guard);
-        // A hook past its timeout lets the call run. Without one the limit is 600 s.
-        const timeout = typeof hook.timeout === "number" ? hook.timeout : 600;
+        // A background hook cannot block the call, so only the others guard it.
+        if (hook.async !== true && hook.asyncRewake !== true) guards.add(`blocking ${guard}`);
+        // A hook past its timeout lets the call run.
+        const timeout = typeof hook.timeout === "number" ? hook.timeout : defaultTimeout(event, hook.type);
         guards.timeouts.set(guard, Math.max(guards.timeouts.get(guard) ?? 0, timeout));
       }
     }

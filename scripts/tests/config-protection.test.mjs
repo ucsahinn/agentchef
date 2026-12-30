@@ -148,3 +148,25 @@ test("letting commands leave a strict sandbox asks", () => {
   assert.equal(rewrite(strict, JSON.stringify({ sandbox: { enabled: true } })), "ask");
   assert.equal(rewrite(JSON.stringify({ sandbox: { enabled: true } }), strict), null);
 });
+
+test("G8: the default timeout depends on the event and the hook type", () => {
+  const settings = (event, hook) => JSON.stringify({ hooks: { [event]: [{ matcher: "Bash", hooks: [{ type: "command", command: "node g.mjs", ...hook }] }] } });
+  for (const [event, hook, seconds] of [["UserPromptSubmit", {}, 30], ["PreToolUse", { type: "prompt" }, 30], ["PreToolUse", { type: "agent" }, 60], ["PreToolUse", {}, 600], ["MessageDisplay", {}, 10]]) {
+    const before = settings(event, hook);
+    assert.equal(rewrite(before, settings(event, { ...hook, timeout: seconds })), null, event + " " + seconds);
+    assert.equal(rewrite(before, settings(event, { ...hook, timeout: seconds - 1 })), "ask", event + " below " + seconds);
+  }
+});
+
+test("G8: a permission list of the wrong type does not stop the check", () => {
+  assert.equal(rewrite(JSON.stringify({ permissions: { deny: ["Read(x)"] } }), JSON.stringify({ permissions: { deny: 5 } })), "ask");
+  assert.equal(rewrite(JSON.stringify({ permissions: { ask: ["Read(x)"] } }), JSON.stringify({ permissions: { ask: {} } })), "ask");
+});
+
+test("G8: moving a guard hook to the background asks, and bringing it back does not", () => {
+  const settings = (extra) => JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "node g.mjs", timeout: 60, ...extra }] }] } });
+  for (const key of ["async", "asyncRewake"]) {
+    assert.equal(rewrite(settings({}), settings({ [key]: true })), "ask", key);
+    assert.equal(rewrite(settings({ [key]: true }), settings({})), null, key);
+  }
+});

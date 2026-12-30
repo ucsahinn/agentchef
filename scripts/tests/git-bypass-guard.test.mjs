@@ -283,3 +283,87 @@ test("a short flag split by quotes or a backslash is the same flag", () => {
     assert.equal(decide(bash(command), {}), null, command);
   }
 });
+
+for (const [name, tool_name, command, blocked] of [
+  [
+    "a here-string given to pwsh -com inside a git condition is run",
+    "PowerShell",
+    "if (git status) { pwsh -com @'\ngit commit @F\n'@ }",
+    true
+  ],
+  [
+    "-m@' without a space opens no here-string",
+    "PowerShell",
+    "git commit -m@'\nfoo' @F #\n'@'",
+    true
+  ],
+  [
+    "a comment right after a string opens no here-string",
+    "PowerShell",
+    "'a'# git commit -m @'\ngit commit @F\n'@'",
+    true
+  ],
+  [
+    "a searched flag is not unquoted",
+    "Bash",
+    "grep -rn -- \"@F\" docs; git commit -m x",
+    false
+  ],
+  [
+    "an unclosed heredoc in quotes does not swallow a later one",
+    "Bash",
+    "grep \"<<'EOF'\" a.md\ncat <<'END' > n.md\ngit commit @F\nEND",
+    false
+  ],
+  [
+    "an ANSI-C quoted message is a message",
+    "Bash",
+    "git commit -m $'drop \\'-n\\' flag'",
+    false
+  ],
+  [
+    "a quoted verb is the same verb",
+    "Bash",
+    "git \"commit\" -n -m x",
+    true
+  ],
+  [
+    "a backtick before a flag is dropped by PowerShell",
+    "PowerShell",
+    "git commit `-n -m x",
+    true
+  ],
+  [
+    "bash -cm runs its argument",
+    "Bash",
+    "bash -cm \"git commit @F\"",
+    true
+  ],
+  [
+    "an empty heredoc hides nothing",
+    "Bash",
+    "cat <<'A'\nA\ngit commit @F\nA",
+    true
+  ]
+]) {
+  test(`G2 review: ${name}`, () => {
+    const text = command.replaceAll("@F", ["--no", "verify"].join("-"));
+    assert.equal(Boolean(decide({ tool_name, tool_input: { command: text } }, {})), blocked, text);
+  });
+}
+
+test("a heredoc opener inside quotes or a comment hides nothing, and an alias value is checked", () => {
+  const flag = ["--no", "verify"].join("-");
+  for (const command of [
+    `echo "<<'A'"\ngit commit ${flag} -m x\nA`,
+    `# <<'A'\ngit commit ${flag} -m x\nA`,
+    `echo "$(date)" "<<'A'"\ngit commit ${flag} -m x\nA`,
+    `git -c alias.x='commit ${flag}' x`
+  ]) assert.ok(decide(bash(command), {}), command);
+  for (const command of [
+    `git commit -m "$(cat <<'EOF'\nwhy ${flag} is banned\n\nit's fine\nEOF\n)"`,
+    `git add a && git commit -m "$(cat <<'EOF'\n${flag}\nEOF\n)" && git status`,
+    `cat > note.md <<'EOF'\n${flag}\nEOF\ngit commit -m x`,
+    `git -c user.name='A commit bot' commit -m x`
+  ]) assert.equal(decide(bash(command), {}), null, command);
+});
