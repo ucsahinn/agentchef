@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.10 - 2026-12-30
 
 - Git guard: a quoted or split `-n`, a quoted verb, `bash -cm`, `pwsh -com`, and
   alias values are checked, and very long commands no longer outlast its time

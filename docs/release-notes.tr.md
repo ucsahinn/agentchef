@@ -1,5 +1,29 @@
 # Sürüm Notları
 
+## v1.14.10 - 2026-12-30
+
+AgentChef 1.14.10, ikinci ve daha derin bir incelemede korumalarda, takım koşularında
+ve yönlendirme önerilerinde bulunan hataları düzeltir.
+
+### Neler Değişti
+
+- Git koruması, hook'larınızı atlamanın daha çok gizli yolunu yakalar; çok uzun
+  komutlar artık süre sınırını aşmaz.
+- Claude Code'da korumaların 60 saniyesi var. Yoğun bilgisayarda süresi dolan koruma
+  komutu geçiriyordu.
+- Bir korumanın süresi kısaltılmadan, koruma arka plana alınmadan ya da sandbox
+  gevşetilmeden önce Claude Code sorar.
+- Duran ya da başarısız olan takım işçisi dosyalarını kilitli tutmaz; ek tur
+  başarısız olursa biten işi korunur.
+- Windows'ta bir işçiyi durdurmak, onun başlattığı programları da durdurur; başka
+  hiçbir şeye dokunmaz.
+- Mesajınızdaki bir bağlantı artık hangi becerinin önerileceğini belirlemez.
+
+Bilinen sınır: korumanın kendi bayraklarını heredoc ya da PowerShell here-string
+içinde yazan bir komut yine engellenebilir. Böyle metni Write aracıyla yazın.
+
+Codex hook tanımları değişmedi; Codex'in yeniden onay istemesi beklenmez.
+
 ## v1.14.9 - 2026-12-28
 
 AgentChef 1.14.9, kodun baştan sona okunmasında bulunan hataları düzeltir. Çoğu takım

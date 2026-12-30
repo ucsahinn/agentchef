@@ -1,5 +1,29 @@
 # Release Notes
 
+## v1.14.10 - 2026-12-30
+
+AgentChef 1.14.10 fixes what a second, deeper review found in the guards, team runs,
+and routing suggestions.
+
+### What Changed
+
+- The Git guard catches more hidden ways to skip your hooks, and very long commands
+  no longer outlast its time limit.
+- On Claude Code the guards have 60 seconds. A guard that ran out of time on a busy
+  computer let the command through.
+- Claude Code asks before a guard's time limit is lowered, a guard is moved to the
+  background, or the sandbox is loosened.
+- A team worker that stopped or failed no longer keeps its files locked, and its
+  finished work is kept when a follow-up fails.
+- Stopping a worker on Windows also stops the programs it started, and nothing else.
+- A link in your message no longer decides which skill is suggested.
+
+Known limit: a command that writes the guard's own flags inside a heredoc or a
+PowerShell here-string can still be blocked. Write such text with the Write tool.
+
+The Codex hook definitions did not change, so Codex should not ask you to approve
+them again.
+
 ## v1.14.9 - 2026-12-28
 
 AgentChef 1.14.9 fixes what a full read of the code found, most of it in team runs,
